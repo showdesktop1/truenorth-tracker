@@ -894,8 +894,9 @@ $("statsbody").addEventListener("click",e=>{
   const i=ord.indexOf(k),j=i+d;if(i<0||j<0||j>=ord.length)return;[ord[i],ord[j]]=[ord[j],ord[i]];S.layout.statorder=ord;save();renderStats()});
 async function loadBalances(onlyMissing,only){
   const base=explorerBase(),list=(only||[...S.addresses.map(a=>a.addr),...S.wgroups.flatMap(g=>g.addrs),...S.rigs.list.map(r=>r.addr),...Object.values(S.poolwatch).flat(),...poolList.addrs]).filter((a,j,r)=>a&&r.indexOf(a)===j&&!(onlyMissing&&ADB[a]&&!ADB[a].err));let n=0;
+  const own=new Set([...S.addresses.map(a=>a.addr),...S.wgroups.flatMap(g=>g.addrs),...S.rigs.list.map(r=>r.addr),...Object.values(S.poolwatch).flat()]); // your own addresses stay live; pool miners come from the chain data
   const run=async()=>{while(n<list.length){const a=list[n++];
-    try{const j=await jget(base+"/api/address/"+encodeURIComponent(a)+"?limit=1&sort=desc",{live:true}),h=(j&&j.txHistory)||{};
+    try{const j=await jget(base+"/api/address/"+encodeURIComponent(a)+"?limit=1&sort=desc",{live:own.has(a)}),h=(j&&j.txHistory)||{};
       const id=Array.isArray(h.txids)&&h.txids.length&&typeof h.txids[0]==="string"?h.txids[0]:undefined;let lt;
       if(id&&!only){lt=TXT[id];if(lt===undefined){try{const tx=await jget(base+"/api/tx/"+encodeURIComponent(id)),t=tms(tx&&tx.time);if(t!==undefined){TXT[id]=t;lt=t}}catch(e){}}}
       ADB[a]={tx:Number(h.txCount)||0,recv:(Number(h.totalReceivedSat)||0)/1e8,sent:(Number(h.totalSentSat)||0)/1e8,bal:(Number(h.balanceSat)||0)/1e8,lastT:lt,lastX:id,at:Date.now()}}
@@ -1313,11 +1314,31 @@ function chainBlock(h){
   const l=CHB.get(h);if(!l||!CH.txs[l[0]][3])return undefined;
   const cb=chainTx(l[0]);
   return{height:h,time:cb.time,tx:l.map(p=>CH.txs[p][2]),coinbaseTx:cb,_chain:1}}
+/* The explorer's mining statistics (blocks found per pool or address over a period), counted from the chain-built block list */
+let CHM={at:0,tip:-1,rows:null,p:null};
+async function chainMinerRows(){
+  if(CHM.rows&&CHM.tip===CH.tip&&Date.now()-CHM.at<60000)return CHM.rows;
+  if(CHM.p)return CHM.p;
+  CHM.p=(async()=>{try{const rows=blParse(await csvBlocks(0));CHM={at:Date.now(),tip:CH.tip,rows,p:null};return rows}finally{CHM.p=null}})();
+  return CHM.p}
+async function chainMiner(qs){
+  if(!CHT||!CHI)return undefined;
+  let lo=0,hi=Infinity,since=-Infinity;
+  if(qs.get("since")){const m=/^(\d+)d$/.exec(qs.get("since"));if(!m)return undefined;since=Date.now()-Number(m[1])*864e5}
+  else if(qs.get("startHeight")!==null&&qs.get("endHeight")!==null){lo=Number(qs.get("startHeight"));hi=Number(qs.get("endHeight"));if(!Number.isFinite(lo)||!Number.isFinite(hi))return undefined}
+  else return undefined;
+  const rows=await chainMinerRows();if(!rows.length||rows[rows.length-1].h<CH.tip-30)return undefined;
+  const miners={};let n=0;
+  for(const r of rows){if(r.h<lo||r.h>hi||!(r.t>=since))continue;
+    const k=r.type==="pool"?r.who:"address-only:"+r.who;n++;
+    (miners[k]||(miners[k]={name:k,subsidyCount:0})).subsidyCount++}
+  return{overall:{blockCount:n},miners}}
 async function chainAnswer(url){
   if(!CHI)return undefined;
   const base=explorerBase();if(url.indexOf(base+"/api/")!==0)return undefined;
   const rest=url.slice(base.length+5),q=rest.indexOf("?"),path=q<0?rest:rest.slice(0,q),qs=new URLSearchParams(q<0?"":rest.slice(q+1));
   const bm=/^block\/(\d+)$/.exec(path);if(bm)return chainBlock(Number(bm[1]));
+  if(path==="mining/miner-summary")return chainMiner(qs);
   const m=/^(address|tx)\/(.+)$/.exec(path);if(!m)return undefined;
   const key=decodeURIComponent(m[2]);
   if(m[1]==="tx")return chainTxOf(key,false)||undefined;
