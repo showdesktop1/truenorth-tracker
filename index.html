@@ -238,7 +238,7 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
     <div id="mnstat" class="calstat"></div>
     <div id="mnbody"></div>
     <details class="note"><summary>About This Section</summary>
-      <p><small>Each pool below lists the addresses it has paid. They are added automatically whenever a transaction that the pool's main address sent is read, on the Transactions tab or here. Scan Blocks goes through the chain block by block and reads every transaction. Payouts sent from a pool main address are added to that pool's list even when the explorer's own list for the address is incomplete, and every address in those transactions is added to the All Addresses tab. It remembers how far it got and carries on from there next time, and Stop pauses it. Blocks With Fees only reads blocks that have transactions other than the block reward, which is much faster.<br>Find Pool Addresses reads the pool main addresses' transactions with the same reader and saved details as the Transactions tab (the Group list there has "Pool Main Addresses"), so nothing is read twice.<br>Total Balance is read from the address itself, for the page you are looking at. # of Payments from Pool is the number of payouts counted from the transactions that were read.<br>The explorer gives an address's transactions 1,000 at a time, and these are read page by page until all are loaded. If the explorer stops giving more, only the newest and oldest 1,000 are used and the pool's subtitle says how many of the address's transactions were listed. Some addresses that were paid may not be miners, for example another wallet of the pool.<br>Pools are added with their main address in the pools list on the Chain tab. Copy Addresses and Download CSV use the pool chosen above, or every pool if All Pools is chosen.</small></p>
+      <p><small>Each pool below lists the addresses it has paid. They are added automatically whenever a transaction that the pool's main address sent is read, on the Transactions tab or here. Scan Blocks goes through the chain block by block and reads every transaction. Payouts sent from a pool main address are added to that pool's list even when the explorer's own list for the address is incomplete, and every address in those transactions is added to the All Addresses tab. It remembers how far it got and carries on from there next time, and Stop pauses it. Blocks With Fees only reads blocks that have transactions other than the block reward, which is much faster.<br>Find Pool Addresses reads the pool main addresses' transactions with the same reader and saved details as the Transactions tab (the Group list there has "Pool Main Addresses"), so nothing is read twice.<br>Total Balance is read from the address itself, for the page you are looking at. # of Payments from Pool is the number of payouts counted from the transactions that were read.<br>The explorer gives an address's transactions 1,000 at a time, and these are read page by page until all are loaded. If the explorer stops giving more, only the newest and oldest 1,000 are used and the pool's subtitle says how many of the address's transactions were listed. Some addresses that were paid may not be miners, for example another wallet of the pool.<br>Copy Addresses and Download CSV use the pool chosen above, or every pool if All Pools is chosen.</small></p>
     </details>
   </div>
   <div id="ptpanels"></div>
@@ -485,12 +485,12 @@ window.publishTab=async function(id){
   if(!confirm("Publish the "+(TABNAMES[id]||id)+" tab layout as the default for everyone?\n\nIncluded: the order of sections, which sections are hidden from others, the opening state of sections, and the default sorts and options for this tab.\nOther tabs are not changed. Visitors see it the next time they open the site."))return"Cancelled.";
   const e=await upsertSite("tab:"+id,cfg);if(e)return e;
   SITE2=SITE2||{};SITE2.tabs=SITE2.tabs||{};SITE2.tabs[id]=cfg;keepSite2();return"Published \u2713"};
-window.publishData=async function(){
+window.publishData=async function(quiet){
   if(!ownerOk())return"Sign in with "+OWNER+" first.";
   const cfg=dataConfig(),bad=siteProblems(cfg);
   if(bad.length)return"Not published. The data would contain "+bad.join(" and ")+", and everyone can read it. Remove that from your Data Sources or Pools and try again.";
   const pub=cfg._pub;delete cfg._pub;
-  if(!confirm("Publish your data sources ("+cfg.sources.length+"), pools ("+cfg.pools.length+") and pool info as the default for everyone?\n"+(pub.length?"Pool addresses included, which are public: "+[...new Set(pub)].join(", ")+".\n":"")+"Not included: your addresses, machines, notes, links, groups and nicknames."))return"Cancelled.";
+  if(!quiet&&!confirm("Publish your data sources ("+cfg.sources.length+"), pools ("+cfg.pools.length+") and pool info as the default for everyone?\n"+(pub.length?"Pool addresses included, which are public: "+[...new Set(pub)].join(", ")+".\n":"")+"Not included: your addresses, machines, notes, links, groups and nicknames."))return"Cancelled.";
   const e=await upsertSite("data",cfg);if(e)return e;
   SITE2=SITE2||{};SITE2.data=cfg;keepSite2();return"Published \u2713"};
 window.publishTabOrder=async function(){
@@ -770,7 +770,7 @@ const fmt=(n,d=2)=>Number(n).toLocaleString(undefined,{maximumFractionDigits:d})
 const nf=n=>Number(n).toLocaleString(undefined,{minimumFractionDigits:8,maximumFractionDigits:8});
 const safeUrl=u=>/^https?:\/\//i.test(u)?u:"";
 
-const TABS=[["live","Live Data"],["earnings","Earnings"],["blocks","Blocks"],["txs","Transactions"],["pools","Pools"],["addresses","All Addresses"],["chain","Chain"],["links","Links"],["notes","Notes"],["backup","Backup"]];
+const TABS=[["live","Live Data"],["earnings","Earnings"],["blocks","Blocks"],["txs","Transactions"],["pools","Pools"],["addresses","All Addresses"],["links","Links"],["notes","Notes"],["backup","Backup"]];
 function showTab(id){
   TABS.forEach(([k])=>$(k).classList.toggle("on",k===id));
   [...$("tabs").children].forEach(b=>b.setAttribute("aria-selected",b.dataset.k===id));
@@ -2651,7 +2651,7 @@ function mnRows(){
   return{list:out,all:out.length}}
 function mnRender(){
   const el=$("mnbody");if(!el)return;mnFill();
-  if(!mnPools().length){el.innerHTML='<p class="empty">No pool with a main address yet. Add a pool and its main address in the pools list on the Chain tab.</p>';return}
+  if(!mnPools().length){el.innerHTML='<p class="empty">No pool with a main address yet.</p>';return}
   const scanTxt=MNS.next>0?`Block scan has reached block ${fmt(MNS.next-1,0)}. `:"";
   const info=scanTxt+mnSel().map(P=>{const D=MN.data[P.addr],L=TX.by[P.addr],tot=L&&!L.err?L.ids.length:undefined;return `${esc(P.name||"Pool")}: ${fmt(D?Object.keys(D.m).length:0,0)} addresses from ${fmt(D?D.done.length:0,0)} payout transactions${typeof tot==="number"?` (${fmt(tot,0)} listed${L.count>tot?" of "+fmt(L.count,0):""})`:""}`}).join(" \u00b7 ")+mnSelP2().map(P=>{const D=P2P.data[P.name];return(mnSel().length?" \u00b7 ":"")+esc(P.name)+": "+fmt(D?Object.keys(D.m).length:0,0)+" addresses from "+fmt(D?D.done.length:0,0)+" blocks"}).join(" \u00b7 ");
   el.innerHTML=`<p><small>${info}</small></p>`}
@@ -2724,7 +2724,7 @@ function renderPoolsTab(){
   const el=$("ptpanels");if(!el)return;
   const ae=document.activeElement;if(ae&&el.contains(ae)&&((ae.tagName==="INPUT"&&ae.type!=="checkbox")||ae.tagName==="TEXTAREA"))return;
   const pools=ptPools(),pend="";
-  if(!pools.length){el.innerHTML=pend||'<div class="panel"><p class="empty">No pool with a main address yet. Add a pool and its main address in the pools list on the Chain tab.</p></div>';try{mnRender()}catch(e){}return}
+  if(!pools.length){el.innerHTML=pend||'<div class="panel"><p class="empty">No pool with a main address yet.</p></div>';try{mnRender()}catch(e){}return}
   if(!NS&&!PTST){PTST=true;try{loadStats()}catch(e){}}
   try{ipSoon()}catch(e){}
   if(!BL.all&&!PTBLT){PTBLT=true;blAll().catch(()=>{}).then(()=>{try{renderPoolsTab()}catch(e){}})}
@@ -3115,7 +3115,7 @@ function popWire(card,kind,st,info){
     if(!IS_OWNER)return;const t=e.target.closest("button");if(!t)return;
     if(t.id==="ppEdit"){st.editing=!st.editing;info();return}
     if(t.dataset.ppm){const[key,dd]=t.dataset.ppm.split(":"),L=popLayout(kind),o=L.order,a=o.indexOf(key),b=a+Number(dd);if(a<0||b<0||b>=o.length)return;[o[a],o[b]]=[o[b],o[a]];S.layout[POPDEF[kind].key]={order:o,hide:L.hide};save();info();return}
-    if(t.id==="ppDefault"){const m=card.querySelector("#ppEditMsg");m.textContent="Saving\u2026";const r=await window.publishPop({v:2,pool:popLayout("pool"),addr:popLayout("addr")});m.textContent=r||"Saved as the default for everyone \u2713";m.style.color=r?"var(--danger)":"var(--good)"}});
+    if(t.id==="ppDefault"){const m=card.querySelector("#ppEditMsg");m.textContent="Saving\u2026";let r=await window.publishPop({v:2,pool:popLayout("pool"),addr:popLayout("addr")});if(!r){const q=await window.publishData(true);if(q&&q!=="Published \u2713")r=q}m.textContent=r||"Saved as the default for everyone \u2713";m.style.color=r?"var(--danger)":"var(--good)"}});
   card.addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-pph]");if(!c||!IS_OWNER)return;const L=popLayout(kind);L.hide[c.dataset.pph]=!c.checked;S.layout[POPDEF[kind].key]={order:L.order,hide:L.hide};save();info()})}
 let PPAID={tip:-1,m:{}};
 function poolPaid(addr){if(!CH)return null;if(PPAID.tip!==CH.tip)PPAID={tip:CH.tip,m:{}};
@@ -3172,7 +3172,7 @@ async function poolPop(name){
   card.querySelector("#ppNote").oninput=e=>{S.poolnotes=S.poolnotes||{};const v=e.target.value;if(v.trim())S.poolnotes[PK]=v;else delete S.poolnotes[PK];save()};
   const sv=card.querySelector("#ppSaveInfo");if(sv)sv.onclick=()=>{const w=card.querySelector("#ppWeb").value.trim(),d=card.querySelector("#ppDesc").value.trim(),m=card.querySelector("#ppInfoMsg");
     if(w&&!safeUrl(w)){m.textContent="The link must start with http:// or https://";return}
-    S.poolinfo=S.poolinfo||{};if(w||d)S.poolinfo[PK]={web:w,desc:d};else delete S.poolinfo[PK];save();renderPoolsTab();poolPop(nm)};
+    S.poolinfo=S.poolinfo||{};if(w||d)S.poolinfo[PK]={web:w,desc:d};else delete S.poolinfo[PK];save();renderPoolsTab();m.textContent="Publishing\u2026";Promise.resolve(window.publishData&&window.publishData(true)).catch(()=>{}).then(()=>poolPop(nm))};
   const st={editing:false};
   const info=()=>{const V=poolV(F),el=card.querySelector("#ppInfo");if(el)el.innerHTML=`<p style="margin:8px 0">${V.addr}</p><table class="dense" style="width:100%"><tbody>${popRows("pool",V,st.editing)}</tbody></table>${popBar(st.editing)}`};
   popWire(card,"pool",st,()=>{info();try{renderPoolsTab()}catch(e){}});
