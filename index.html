@@ -1315,9 +1315,9 @@ const tagKnown=h=>!!CHT&&h>0&&h<=CHT.tip;
 function chainFresh(){
   if(!CH)return Promise.resolve(false);
   if(typeof LB!=="undefined"&&LB&&typeof LB.height==="number"&&typeof lbLast!=="undefined"&&Date.now()-lbLast<300000)return Promise.resolve(LB.height-CH.tip<=30);
-  if(Date.now()-CHF.t<60000)return Promise.resolve(CHF.tip-CH.tip<=30);
+  if(Date.now()-CHF.t<60000)return Promise.resolve(CHF.tip-CH.tip<=3);
   if(!CHF.p)CHF.p=(async()=>{try{const r=await fetch(explorerBase()+"/api/blocks/tip"),j=await r.json();CHF.tip=Number(j&&j.height)||CH.tip}catch(e){CHF.tip=CH.tip}CHF.t=Date.now();CHF.p=null})();
-  return CHF.p.then(()=>CHF.tip-CH.tip<=30)}
+  return CHF.p.then(()=>CHF.tip-CH.tip<=3)}
 function chainTx(p){
   const t=CH.txs[p],A=CH.addrs,cb=!!t[3];let si=0,so=0;
   const vin=cb?[{coinbase:tagKnown(t[0])?tagHex(CHT.tags[t[0]]):""}]:t[4].map(([i,v])=>{si+=v;return{scriptSig:{address:i<0?undefined:A[i]},value:v/1e8}});
@@ -1361,11 +1361,12 @@ async function chainAnswer(url){
   const key=decodeURIComponent(m[2]);
   if(m[1]==="tx")return chainTxOf(key,false)||undefined;
   if(!(await chainFresh()))return undefined;
-  const ai=CHI.aidx.get(key),list=ai===undefined?[]:CHI.atx[ai],n=list.length;
+  const ai=CHI.aidx.get(key);if(ai===undefined)return undefined; // not on the saved chain yet: ask the explorer
+  const list=CHI.atx[ai],n=list.length;
   const lim=Math.min(1000,Math.max(1,Number(qs.get("limit"))||50)),off=Math.max(0,Number(qs.get("offset"))||0),asc=qs.get("sort")==="asc";
   const ids=[],hs={};
   for(let k=0;k<lim;k++){const x=asc?off+k:n-1-(off+k);if(x<0||x>=n)break;const t=CH.txs[list[x]];ids.push(t[2]);hs[t[2]]=t[0]}
-  const r=ai===undefined?0:CHI.recv[ai],sn=ai===undefined?0:CHI.sent[ai];
+  const r=CHI.recv[ai],sn=CHI.sent[ai];
   return{txHistory:{txids:ids,blockHeightsByTxid:hs,txCount:n,listedTxCount:n,balanceSat:r-sn,totalReceivedSat:r,totalSentSat:sn,indexedHeight:CH.tip},_chain:1}}
 let CH=null,CHX=null,chainSort={k:"bal",d:-1},chainShown=100;
 let chainMsg="",noteEditing=false;
@@ -1490,7 +1491,7 @@ async function loadSharedInner(){
       const map=p.addrs.map(a=>{let i=idx.get(a);if(i===undefined){i=addrs.length;addrs.push(a);idx.set(a,i)}return i});
       const re=x=>[x[0]<0?-1:map[x[0]],x[1]];
       for(const t of p.txs)txs.push([t[0],t[1],t[2],t[3],t[4].map(re),t[5].map(re)])}
-    loadChainObj({v:1,tip:m.tip,tipHash:m.tipHash,generated:m.generated,addrs,txs,shared:true},{shared:true});fillGap()
+    loadChainObj({v:1,tip:m.tip,tipHash:m.tipHash,generated:m.generated,addrs,txs,shared:true},{shared:true});await fillGap()
   }catch(e){chainSay("The shared chain data could not be loaded ("+((e&&e.message)||e)+").")}}
 $("chainimp").onclick=()=>$("chainfile").click();
 $("chainfile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;chainSay("Reading the file…");
@@ -2681,7 +2682,7 @@ function aaUniverse(){
 async function aaLoadLite(a){
   const e=AAD[a];if(e&&(e.ok||e.err)&&Date.now()-(e.at||0)<300000)return e;
   try{const j=await jget(explorerBase()+"/api/address/"+encodeURIComponent(a)+"?limit=1&sort=desc"),h=(j&&j.txHistory)||{};
-    AAD[a]={ok:true,lite:true,at:Date.now(),bal:(Number(h.balanceSat)||0)/1e8,recv:(Number(h.totalReceivedSat)||0)/1e8,sent:(Number(h.totalSentSat)||0)/1e8,tx:Number(h.txCount)||0}}
+    AAD[a]={ok:true,lite:true,viaChain:!!(j&&j._chain),tip:(j&&j._chain)?CH.tip:undefined,at:Date.now(),bal:(Number(h.balanceSat)||0)/1e8,recv:(Number(h.totalReceivedSat)||0)/1e8,sent:(Number(h.totalSentSat)||0)/1e8,tx:Number(h.txCount)||0}}
   catch(x){if(!(AAD[a]&&AAD[a].ok))AAD[a]={err:(x&&x.message)||String(x),at:Date.now()}}
   return AAD[a]}
 async function aaLoad(a,force){
