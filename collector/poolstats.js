@@ -1,0 +1,100 @@
+// Keeps a small shared copy of what the Polarka and AriaPool websites say (pool totals, recent blocks, recent payouts and the
+// details of the miners they have paid lately) in data/poolstats.json, so visitors do not each read those sites.
+// Their sites only let their own pages read them from a browser, so this runs here, on the server, with the 5-minute update.
+//   node collector/poolstats.js [--data data]
+"use strict";
+const fs = require("fs");
+const path = require("path");
+
+const POLARKA = "https://pool.polarka.org/v1/";
+const ARIA = "https://pool.ariabrain.com/north-api/";
+const POLARKA_MAIN = "north1z69c9luhsqcglz5w7lhv8szt6wr47z4crczdzmkc0k0qdw4k5hpjq4efs28";
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function get(url, f) {
+  for (let a = 0; ; a++) {
+    try {
+      const r = await (f || fetch)(url, { headers: { accept: "application/json" } });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return await r.json();
+    } catch (e) { if (a >= 2) return null; await sleep(600 * (a + 1)); }
+  }
+}
+function load(file) { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { return null; } }
+
+// The newest chain files: each pool's recent payouts (to whom the pool's main address sent coins in the last few days)
+function recent(dir, days) {
+  const m = load(path.join(dir, "manifest.json")), tags = (load(path.join(dir, "tags.json")) || {}).tags || {};
+  const out = { coin: {}, pay: {} };
+  if (!m || !m.shards) return out;
+  const cut = Math.floor(Date.now() / 1000) - days * 86400;
+  for (const sh of m.shards.slice(-2)) {
+    const d = load(path.join(dir, sh.file)); if (!d) continue;
+    for (const t of d.txs) {
+      if (t[1] < cut) continue;
+      if (t[3]) { // block reward: remember who received the biggest output of a block with a pool's tag
+        const tag = String(tags[t[0]] || "").toLowerCase(); if (!tag) continue;
+        const big = t[5].reduce((b, x) => (!b || x[1] > b[1]) ? x : b, null);
+        if (big && big[0] >= 0) { const a = d.addrs[big[0]]; (out.coin[tag] = out.coin[tag] || {})[a] = (out.coin[tag][a] || 0) + 1; }
+        continue;
+      }
+      const ins = new Set(t[4].filter(x => x[0] >= 0).map(x => d.addrs[x[0]]));
+      for (const [ai, v] of t[5]) {
+        if (ai < 0) continue; const a = d.addrs[ai];
+        if (ins.has(a)) continue;
+        for (const from of ins) (out.pay[from] = out.pay[from] || new Map()).set(a, t[1]);
+      }
+    }
+  }
+  return out;
+}
+const top = o => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).map(x => x[0])[0];
+
+async function run(dir, f) {
+  const now = Math.floor(Date.now() / 1000), file = path.join(dir, "poolstats.json"), old = load(file) || {};
+  const out = { v: 1, generated: now, polarka: old.polarka || null, ariapool: old.ariapool || null, miners: old.miners || { polarka: {}, ariapool: {} } };
+
+  const [ps, pp, pb] = await Promise.all([get(POLARKA + "stats", f), get(POLARKA + "pool", f), get(POLARKA + "blocks", f)]);
+  if (ps && pp) out.polarka = { stats: ps, pool: pp, blocks: ((pb && pb.blocks) || []).slice(0, 50).map(b => [b.height, b.time, b.accepted ? 1 : 0, (b.hash || "").slice(0, 8)]) };
+  else console.log("polarka: could not be read, keeping the old copy");
+
+  const [as, ab, ap] = await Promise.all([get(ARIA + "stats", f), get(ARIA + "blocks?limit=100", f), get(ARIA + "payments", f)]);
+  if (as) {
+    out.ariapool = {
+      stats: as,
+      blocks: ((ab && ab.blocks) || []).slice(0, 100).map(b => [b.height, b.found_at, b.orphaned ? 2 : b.confirmed ? 1 : 0, (b.block_id || "").slice(0, 8), b.finder || "", b.worker || ""]),
+      payments: ap ? { count: ap.count, total_paid: ap.total_paid, items: (ap.payments || []).slice(0, 50).map(p => [p.ts, p.amount, p.address, (p.tx || "").slice(0, 12)]) } : (old.ariapool && old.ariapool.payments) || null
+    };
+  } else console.log("ariapool: could not be read, keeping the old copy");
+
+  // the miners each pool has paid in the last 3 days (their own pages would need an address typed in)
+  const rec = recent(dir, 3);
+  const ariaMain = (old.mains && old.mains.ariapool) || top(rec.coin[Object.keys(rec.coin).find(k => k.includes("ariapool")) || ""]);
+  out.mains = { polarka: POLARKA_MAIN, ariapool: ariaMain || null };
+  const list = (main, n) => main && rec.pay[main] ? [...rec.pay[main].entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]) : [];
+  const pol = list(POLARKA_MAIN, 30), ari = list(ariaMain, 30);
+  const miners = { polarka: {}, ariapool: {} };
+  const read = async (addrs, url, keep, dest, prev) => {
+    for (let i = 0; i < addrs.length; i += 4) {
+      await Promise.all(addrs.slice(i, i + 4).map(async a => {
+        const j = await get(url + encodeURIComponent(a), f);
+        if (!j || typeof j !== "object") { if (prev && prev[a]) dest[a] = prev[a]; return; }
+        const o = { at: now }; keep.forEach(k => { if (j[k] !== undefined && j[k] !== null) o[k] = j[k]; }); dest[a] = o;
+      }));
+      await sleep(120);
+    }
+  };
+  await read(pol, POLARKA + "account?address=", ["shares", "earned", "paid", "on_the_way", "owed", "pays_from"], miners.polarka, out.miners.polarka);
+  await read(ari, ARIA + "wallet/", ["active_workers", "hashrate", "balance", "immature", "total_paid", "payments", "last_share_at", "last_paid_at", "last_paid_amount", "shares_24h", "work_24h"], miners.ariapool, out.miners.ariapool);
+  out.miners = miners;
+
+  const same = JSON.stringify(Object.assign({}, out, { generated: 0 })) === JSON.stringify(Object.assign({}, old, { generated: 0 }));
+  if (!same) fs.writeFileSync(file, JSON.stringify(out));
+  console.log("pool sites: polarka " + (out.polarka ? "ok" : "none") + ", ariapool " + (out.ariapool ? "ok" : "none") + ", miners " + Object.keys(miners.polarka).length + "+" + Object.keys(miners.ariapool).length);
+}
+
+module.exports = { run };
+if (require.main === module) {
+  const i = process.argv.indexOf("--data");
+  run(i >= 0 ? process.argv[i + 1] : "data").then(() => process.exit(0), e => { console.error("Failed: " + (e && e.message || e)); process.exit(1); });
+}

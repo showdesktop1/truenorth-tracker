@@ -27,6 +27,9 @@ jobs:
       - name: Read the pool's block and payment history
         continue-on-error: true
         run: node collector/poolsite.js --data data
+      - name: Read the Polarka and AriaPool websites
+        continue-on-error: true
+        run: node collector/poolstats.js --data data
       - name: Commit the new data
         run: |
           if git diff --quiet -- data; then echo "No new blocks."; exit 0; fi

@@ -2755,8 +2755,10 @@ function ipLiveLoad(addrs){
   need.forEach(a=>IPBUSY.add(a));let i=0;
   const run=async()=>{while(i<need.length){const a=need[i++];try{const r=await getJson(P.url.split("{address}").join(encodeURIComponent(a)));IPLIVE[a]={at:Date.now(),r}}catch(e){IPLIVE[a]={at:Date.now(),r:{err:String(e&&e.message||e)}}}IPBUSY.delete(a);clearTimeout(ipLiveT);ipLiveT=setTimeout(()=>{try{renderPoolsTab()}catch(e){}},400)}};
   Promise.all(Array.from({length:Math.min(6,need.length)},run))}
-const ipData=a=>{const l=IPLIVE[a];if(l)return ipMini(l.r);const s=typeof poolRes!=="undefined"&&poolRes[a];return s&&!s.err?Object.assign(ipMini(s)||{},{saved:1}):null};
-function ipCols(a){const d=ipData(a),live=IPLIVE[a]&&!IPLIVE[a].r.err;
+let IPK=null;
+const ipData=a=>{if(IPK==="ariapool")return psAria(a);const l=IPLIVE[a];if(l)return ipMini(l.r);const s=typeof poolRes!=="undefined"&&poolRes[a];return s&&!s.err?Object.assign(ipMini(s)||{},{saved:1}):null};
+function ipCols(a){const d=ipData(a),live=IPK==="ariapool"?!!d:IPLIVE[a]&&!IPLIVE[a].r.err;
+  if(IPK==="ariapool"&&!d)return`<td style="text-align:center"><span class="sbox na" title="Not among the miners this pool paid in the last 3 days">\u2013</span></td><td class="n">\u2013</td>`;
   const st=d&&!d.saved?rigStatus(d):'<span class="sbox na" title="Reading from the pool site\u2026" aria-label="Reading from the pool site">\u2026</span>';
   const hr=d&&typeof d.hr==="number"?(d.on===false&&live?"- H/s":hrTxt(d.hr)):"\u2013";
   return `<td style="text-align:center">${st}</td><td class="n">${esc(hr)}</td>`}
@@ -2776,10 +2778,10 @@ function renderPoolsTab(){
   const tcell=(t,id)=>`<td>${typeof t==="number"?(id?xlink(base+"/tx/"+id,fmtTsS(t)):esc(fmtTsS(t))):"\u2013"}</td>`;
   el.innerHTML=pools.map((P,pi)=>{
     const k=keys[pi],ps=(S.layout.ptpage||{})[k]||pageSize(),h=(S.layout.pthide||{})[k]||{},collapsed=!!(S.layout.ptcol||{})[k],sl=msList((S.layout.ptsort||{})[k]);
-    const IRON=isIronPool(P),list=ptList(P),D=P.p2p?P2P.data[P.name]:MN.data[P.addr],M=ADB[P.addr]||{},mv=v=>typeof v==="number"?esc(nf(v)):"\u2013";
+    IPK=psKind(P)==="ariapool"?"ariapool":null;const PSK=psKind(P),IRON=isIronPool(P)||PSK==="ariapool",list=ptList(P),D=P.p2p?P2P.data[P.name]:MN.data[P.addr],M=ADB[P.addr]||{},mv=v=>typeof v==="number"?esc(nf(v)):"\u2013";
     const calc=r=>{const bal=adv(r.a,"bal"),rcv=adv(r.a,"recv"),ib=SM?(SM.get(r.a)||0):undefined,indn=typeof ib==="number"?ib*512:undefined,paid=typeof r.total==="number"?r.total:undefined;return{bal,ib,indn,paid,bvp:pcOf(paid,rcv)}};
     const CK={indb:"ib",indn:"indn",paid:"paid",bvp:"bvp"};
-    const gv=(r,key)=>r.grp?r.vals[key]:key==="cm"?(ipData(r.a)||{}).cm:key==="hr"?(ipData(r.a)||{}).hr:key==="bal"||key==="recv"||key==="sent"?adv(r.a,key):key==="n"?r.n:key==="first"?r.first:key==="last"?r.last:calc(r)[CK[key]];
+    const gv=(r,key)=>r.grp?r.vals[key]:key==="spaid"?psAmt(PSK,r.a).paid:key==="sowed"?psAmt(PSK,r.a).owed:key==="cm"?(ipData(r.a)||{}).cm:key==="hr"?(ipData(r.a)||{}).hr:key==="bal"||key==="recv"||key==="sent"?adv(r.a,key):key==="n"?r.n:key==="first"?r.first:key==="last"?r.last:calc(r)[CK[key]];
     const cmpRows=(x,y)=>{
       for(const so of sl){let c;
         if(so.k==="a"){const nx=S.nicks[x.a]||"",ny=S.nicks[y.a]||"";c=-so.d*(nx&&ny?nx.localeCompare(ny)||x.a.localeCompare(y.a):nx?-1:ny?1:x.a.localeCompare(y.a))}
@@ -2796,11 +2798,11 @@ function renderPoolsTab(){
       const fm=mem.filter(r=>typeof r.first==="number").sort((x,y)=>x.first-y.first)[0],lm=mem.filter(r=>typeof r.last==="number").sort((x,y)=>y.last-x.last)[0];
       const vals={n:mem.reduce((t,r)=>t+(r.n||0),0)||undefined,paid:(x=>typeof x==="number"?r8(x):undefined)(sumK(mem,r=>r.total)),bal:sumK(mem,r=>adv(r.a,"bal")),recv:sumK(mem,r=>adv(r.a,"recv")),sent:sumK(mem,r=>adv(r.a,"sent")),
         indb:sIb,indn:typeof sIb==="number"?sIb*512:undefined,bvp:pcOf(kr.length?r8(kr.reduce((t,r)=>t+(r.total||0),0)):undefined,kr.reduce((t,r)=>t+adv(r.a,"recv"),0)),
-        first:fm&&fm.first,last:lm&&lm.last,cm:sumK(mem,r=>(ipData(r.a)||{}).cm),hr:sumK(mem,r=>{const d=ipData(r.a);return d&&d.on!==false?d.hr:undefined})};
+        spaid:sumK(mem,r=>psAmt(PSK,r.a).paid),sowed:sumK(mem,r=>psAmt(PSK,r.a).owed),first:fm&&fm.first,last:lm&&lm.last,cm:sumK(mem,r=>(ipData(r.a)||{}).cm),hr:sumK(mem,r=>{const d=ipData(r.a);return d&&d.on!==false?d.hr:undefined})};
       return{grp:true,g,mem,vals,a:g.name||"Group",n:vals.n,first:vals.first,last:vals.last,ftx:fm&&fm.ftx,ltx:lm&&lm.tx}}).filter(Boolean);
     const disp=GR.length?(sl.length?view.concat(GR).sort(cmpRows):GR.concat(view)):view;
     const pages=Math.max(1,Math.ceil(disp.length/ps)),pg=Math.min(Math.max(1,PTPG[k]||1),pages);PTPG[k]=pg;
-    const rows=disp.slice((pg-1)*ps,pg*ps),real=rows.filter(r=>!r.grp);if(!collapsed)real.forEach(r=>need(r.a));if(IRON&&!collapsed)ipLiveLoad([...new Set(real.map(r=>r.a).concat(GR.flatMap(x=>x.mem.map(m=>m.a))))]);
+    const rows=disp.slice((pg-1)*ps,pg*ps),real=rows.filter(r=>!r.grp);if(!collapsed)real.forEach(r=>need(r.a));if(isIronPool(P)&&!collapsed)ipLiveLoad([...new Set(real.map(r=>r.a).concat(GR.flatMap(x=>x.mem.map(m=>m.a))))]);
     const sum=f=>{const kn=view.filter(r=>typeof adv(r.a,f)==="number");return{n:kn.length,v:kn.reduce((t,r)=>t+adv(r.a,f),0)}};
     const sb=sum("bal"),sr=sum("recv"),ss=sum("sent"),np=view.reduce((t,r)=>t+r.n,0);
     const cv=view.map(calc),ibr=cv.filter(x=>typeof x.ib==="number"),both=cv.filter(x=>typeof x.bal==="number"&&typeof x.ib==="number");
@@ -2811,18 +2813,19 @@ function renderPoolsTab(){
     const th=(c,l,cls,tip,attr)=>`<th class="${cls}"${attr||""} data-ptsort="${esc(k)}|${c}" style="cursor:pointer" title="${esc(tip)} Click to sort.">${l}${msArrow(sl,c,c==="a")}</th>`;
     const grpHtml=r=>{const v=r.vals,ic=IRON?`<td style="text-align:center">${rigStatus(typeof v.cm==="number"?{on:v.cm>0,cm:v.cm}:{})}</td><td class="n">${typeof v.hr==="number"?esc(hrTxt(v.hr)):"\u2013"}</td>`:"";
       const tip=r.mem.map(m=>shortA(m.a)+(S.nicks[m.a]?"  "+S.nicks[m.a]:"")).join("\n");
-      return `<tr${tint(gColor(r.g))} title="${esc(tip)}"><td><b>${esc(r.g.name||"Group")}</b> <small>combined, ${fmt(r.mem.length,0)} addresses</small></td>${ic}${ptN(v.n,I0)}${ptN(v.paid,nf)}${ptN(v.bal,nf)}${ptN(v.recv,nf)}${ptN(v.sent,nf)}${ptN(v.indb,I0)}${ptN(v.indn,nf)}${dcell(v.bvp,pvsCls(v.bvp),PCT)}${tcell(v.first,r.ftx)}${tcell(v.last,r.ltx)}</tr>`};
-    const body=rows.map(r=>r.grp?grpHtml(r):(()=>{const c=calc(r);return `<tr${tint(GC[r.a])}><td>${ptCell(r.a,k)}</td>${IRON?ipCols(r.a):""}${ptN(r.n||undefined,I0)}${ptN(c.paid,nf)}${ptN(c.bal,nf)}${ptN(adv(r.a,"recv"),nf)}${ptN(adv(r.a,"sent"),nf)}${ptN(c.ib,I0)}${ptN(c.indn,nf)}${dcell(c.bvp,pvsCls(c.bvp),PCT)}${tcell(r.first,r.ftx)}${tcell(r.last,r.tx)}</tr>`})()).join("");
+      return `<tr${tint(gColor(r.g))} title="${esc(tip)}"><td><b>${esc(r.g.name||"Group")}</b> <small>combined, ${fmt(r.mem.length,0)} addresses</small></td>${ic}${ptN(v.n,I0)}${ptN(v.paid,nf)}${ptN(v.bal,nf)}${ptN(v.recv,nf)}${ptN(v.sent,nf)}${ptN(v.indb,I0)}${ptN(v.indn,nf)}${dcell(v.bvp,pvsCls(v.bvp),PCT)}${PSK?ptN(v.spaid,nf)+ptN(v.sowed,nf):""}${tcell(v.first,r.ftx)}${tcell(v.last,r.ltx)}</tr>`};
+    const body=rows.map(r=>r.grp?grpHtml(r):(()=>{const c=calc(r);return `<tr${tint(GC[r.a])}><td>${ptCell(r.a,k)}</td>${IRON?ipCols(r.a):""}${ptN(r.n||undefined,I0)}${ptN(c.paid,nf)}${ptN(c.bal,nf)}${ptN(adv(r.a,"recv"),nf)}${ptN(adv(r.a,"sent"),nf)}${ptN(c.ib,I0)}${ptN(c.indn,nf)}${dcell(c.bvp,pvsCls(c.bvp),PCT)}${PSK?ptN(psAmt(PSK,r.a).paid,nf)+ptN(psAmt(PSK,r.a).owed,nf):""}${tcell(r.first,r.ftx)}${tcell(r.last,r.tx)}</tr>`})()).join("");
     const PV=poolV(Object.assign({},poolFind(P.name),{addr:P.addr||undefined})),PD=((S.poolinfo||{})[String(P.name||"").toLowerCase().trim()]||{}).desc,info=`${PD?`<p style="margin:6px 0;white-space:pre-wrap">${esc(PD)}</p>`:""}<p style="margin:6px 0;font-size:.88rem">${PV.addr}</p><table class="dense" style="width:auto;max-width:100%;margin:6px 0 10px"><tbody>${popRows("pool",PV,false)}</tbody></table>`;
     const chk=(w,l)=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0 16px 0 0;font-size:.85rem"><input type="checkbox" data-pthide="${esc(k)}|${w}"${h[w]?" checked":""} style="width:auto;margin:0">${l}</label>`;
     const LL=TX.by[P.addr],sub=`${fmt(list.length,0)} address${list.length===1?"":"es"}${D?(P.p2p?` from ${fmt(D.done.length,0)} blocks found by this pool`:` from ${fmt(D.done.length,0)} payout transactions`):""}${LL&&!LL.err&&LL.count>LL.ids.length?` \u00b7 the explorer lists ${fmt(LL.ids.length,0)} of ${fmt(LL.count,0)} transactions of this address`:""}${view.length!==list.length?` \u00b7 ${fmt(view.length,0)} shown`:""}`;
     const head=`<div style="display:flex;align-items:center;gap:8px"><button class="ghost" data-ptcol="${esc(k)}" aria-label="Show or hide this pool">${collapsed?"\u25b8":"\u25be"}</button><span class="ud owner-only lay"><button class="ghost" data-ptmv="${esc(k)}|-1"${pi===0?" disabled":""} aria-label="Move up">\u25b2</button><button class="ghost" data-ptmv="${esc(k)}|1"${pi===pools.length-1?" disabled":""} aria-label="Move down">\u25bc</button></span><h2 style="margin:0;flex:1">${poolNameLink(P.name,P.name)}</h2></div>${collapsed?"":`<p style="margin:2px 0 8px"><small style="color:var(--muted)">${sub}</small></p>`}`;
     if(collapsed)return `<div class="panel">${head}</div>`;
-    const table=list.length?`<p style="margin:0 0 8px">${chk("zero","Hide Zero Balance")}${chk("one","Hide 1 Payment or Less")}</p>${view.length?`${pagerHtml("pt|"+k,pg,pages,ps,disp.length)}<div class="scroll"><table class="dense"><thead><tr>${th("a","Address","","Sorts by nickname first when an address has one, then by address.",' rowspan="2"')}${IRON?th("cm","Status",""," Green number: online, with that many connections. Red \u2717: offline.",' rowspan="2"')+th("hr","Hashrate","n","Hashrate the pool reports for this address, read live from the pool site.",' rowspan="2"'):""}${th("n","# of Payments<br>from Pool","n","Number of times the pool paid this address: payouts from the pool's main address and block rewards paid to it in a block's coinbase.",' rowspan="2"')}${th("paid","Paid by<br>Pool","n","NORTH the pool paid to this address: payouts from the pool's main address and block rewards paid to it in a block's coinbase. Nothing else is counted.",' rowspan="2"')}${th("bal","Total Balance","n","Current balance of the address on the explorer.",' rowspan="2"')}${th("recv","Total Received","n","Total ever received by the address, from the explorer.",' rowspan="2"')}${th("sent","Total Sent","n","Total ever sent from the address, from the explorer.",' rowspan="2"')}<th class="n" colspan="2" title="Blocks this address found on its own (solo), counted from the block list. NORTH is the blocks times 512.">Independent<br>Mining</th>${th("bvp","Pooled vs<br>Total Received","n","Paid by Pool as a percentage of Total Received. Green: exactly 100%, yellow: over, red: under.",' rowspan="2"')}${th("first","First Payment","","Time of the first payment from the pool to this address, from the payments that have been read.",' rowspan="2"')}${th("last","Last Payment","","Time of the latest payment from the pool to this address, from the payments that have been read.",' rowspan="2"')}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total (${fmt(view.length,0)})${sb.n<view.length?` <small>balances read for ${fmt(sb.n,0)}</small>`:""}</td>${IRON?`<td></td><td class="n">${esc(hrTxt(view.reduce((t,r)=>{const d=ipData(r.a);return t+(d&&typeof d.hr==="number"&&d.on!==false?d.hr:0)},0)))}</td>`:""}${ptN(np||undefined,I0)}${ptN(fPaid,nf)}${ptN(sb.n?sb.v:undefined,nf)}${ptN(sr.n?sr.v:undefined,nf)}${ptN(ss.n?ss.v:undefined,nf)}${ptN(fIb,I0)}${ptN(fIn,nf)}${dcell(fBvp,pvsCls(fBvp),PCT)}${tcell(fl&&fl.first,fl&&fl.ftx)}${tcell(ll&&ll.last,ll&&ll.tx)}</tr></tfoot></table></div>${pagerHtml("pt|"+k,pg,pages,ps,disp.length)}`:'<p class="empty">Every address is hidden by the filters above.</p>'}`:`<p class="empty">No addresses yet. Press Find Pool Addresses${P.p2p?"":" above, or read this pool's payouts on the Transactions tab"}.</p>`;
+    const table=list.length?`<p style="margin:0 0 8px">${chk("zero","Hide Zero Balance")}${chk("one","Hide 1 Payment or Less")}</p>${view.length?`${pagerHtml("pt|"+k,pg,pages,ps,disp.length)}<div class="scroll"><table class="dense"><thead><tr>${th("a","Address","","Sorts by nickname first when an address has one, then by address.",' rowspan="2"')}${IRON?th("cm","Status",""," Green number: online, with that many connections. Red \u2717: offline.",' rowspan="2"')+th("hr","Hashrate","n","Hashrate the pool reports for this address, read live from the pool site.",' rowspan="2"'):""}${th("n","# of Payments<br>from Pool","n","Number of times the pool paid this address: payouts from the pool's main address and block rewards paid to it in a block's coinbase.",' rowspan="2"')}${th("paid","Paid by<br>Pool","n","NORTH the pool paid to this address: payouts from the pool's main address and block rewards paid to it in a block's coinbase. Nothing else is counted.",' rowspan="2"')}${th("bal","Total Balance","n","Current balance of the address on the explorer.",' rowspan="2"')}${th("recv","Total Received","n","Total ever received by the address, from the explorer.",' rowspan="2"')}${th("sent","Total Sent","n","Total ever sent from the address, from the explorer.",' rowspan="2"')}<th class="n" colspan="2" title="Blocks this address found on its own (solo), counted from the block list. NORTH is the blocks times 512.">Independent<br>Mining</th>${th("bvp","Pooled vs<br>Total Received","n","Paid by Pool as a percentage of Total Received. Green: exactly 100%, yellow: over, red: under.",' rowspan="2"')}${PSK?th("spaid","Paid<br>(Pool Site)","n","Total the pool's own website says it paid this address. Kept apart from Paid by Pool, which is counted from the chain. Only addresses the pool paid in the last 3 days are read.",' rowspan="2"')+th("sowed","Owed<br>(Pool Site)","n","What the pool's own website says it still owes this address.",' rowspan="2"'):""}${th("first","First Payment","","Time of the first payment from the pool to this address, from the payments that have been read.",' rowspan="2"')}${th("last","Last Payment","","Time of the latest payment from the pool to this address, from the payments that have been read.",' rowspan="2"')}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total (${fmt(view.length,0)})${sb.n<view.length?` <small>balances read for ${fmt(sb.n,0)}</small>`:""}</td>${IRON?`<td></td><td class="n">${esc(hrTxt(view.reduce((t,r)=>{const d=ipData(r.a);return t+(d&&typeof d.hr==="number"&&d.on!==false?d.hr:0)},0)))}</td>`:""}${ptN(np||undefined,I0)}${ptN(fPaid,nf)}${ptN(sb.n?sb.v:undefined,nf)}${ptN(sr.n?sr.v:undefined,nf)}${ptN(ss.n?ss.v:undefined,nf)}${ptN(fIb,I0)}${ptN(fIn,nf)}${dcell(fBvp,pvsCls(fBvp),PCT)}${PSK?ptN(sumK(view,r=>psAmt(PSK,r.a).paid),nf)+ptN(sumK(view,r=>psAmt(PSK,r.a).owed),nf):""}${tcell(fl&&fl.first,fl&&fl.ftx)}${tcell(ll&&ll.last,ll&&ll.tx)}</tr></tfoot></table></div>${pagerHtml("pt|"+k,pg,pages,ps,disp.length)}`:'<p class="empty">Every address is hidden by the filters above.</p>'}`:`<p class="empty">No addresses yet. Press Find Pool Addresses${P.p2p?"":" above, or read this pool's payouts on the Transactions tab"}.</p>`;
     return `<div class="panel">${head}${info}${table}</div>`}).join("")+pend;
   if(want.length){want.forEach(a=>PTB.add(a));loadBalances(false,want).then(()=>want.forEach(a=>PTB.delete(a)))}
   try{mnRender()}catch(e){}}
 function loadPoolsTab(){renderPoolsTab();return Promise.resolve()}
+loadPoolStats();setInterval(loadPoolStats,120000);
 $("ptpanels").addEventListener("submit",e=>{
   const f=e.target.closest("[data-ptform]");if(!f)return;e.preventDefault();if(ptAdd(f.dataset.ptform,f.elements.list.value,f.querySelector("small")))f.elements.list.value=""});
 $("ptpanels").addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-pthide]");if(!c)return;
@@ -3150,7 +3153,7 @@ function poolFind(name){
   const k=String(name||"").toLowerCase(),P2=p2pPools().find(p=>[p.name,p.tag,...(p.aliases||[])].filter(Boolean).some(x=>String(x).toLowerCase()===k));
   const sp=P2?null:(S.pools||[]).find(p=>{const n=String(p.name||"").toLowerCase();return n&&(n===k||n.includes(k)||k.includes(n))});
   return{name:P2?P2.name:sp?sp.name:name,P2,addr:sp&&sp.addr||undefined}}
-const PPROWS=[["tag","Reward Tag"],["paid","Total Paid Out by Pool"],["uniq","Unique Addresses Paid"],["bal","Balance"],["recv","Total Received"],["sent","Total Sent"],["tx","Transactions"],["blocks","Blocks Mined"],["first","First Block"],["last","Last Block"]];
+const PPROWS=[["tag","Reward Tag"],["paid","Total Paid Out by Pool"],["uniq","Unique Addresses Paid"],["bal","Balance"],["recv","Total Received"],["sent","Total Sent"],["tx","Transactions"],["blocks","Blocks Mined"],["first","First Block"],["last","Last Block"],["psHash","Pool Site: Hashrate"],["psMiners","Pool Site: Miners"],["psConn","Pool Site: Connections"],["psBlocks","Pool Site: Blocks Found"],["psLast","Pool Site: Last Block"],["psPaid","Pool Site: Total Paid"],["psOwed","Pool Site: Owed"],["psOrph","Pool Site: Orphaned Blocks"],["psLuck","Pool Site: Luck"],["psFee","Pool Site: Fee"]];
 const APROWS=[["bal","Balance"],["recv","Total Received"],["sent","Total Sent"],["tx","Transactions"],["blocks","Blocks Mined"],["first","First Active"],["last","Last Active"]];
 const POPDEF={pool:{rows:PPROWS,hide:{},front:["tag"],key:"pprows"},addr:{rows:APROWS,hide:{},key:"aprows"}};
 function popLayout(kind){
@@ -3159,9 +3162,9 @@ function popLayout(kind){
   return{order:o,hide:Object.assign({},D.hide,(ok&&src.hide)||{})}}
 function popRows(kind,V,editing){
   const L=popLayout(kind);let h="";
-  L.order.forEach(key=>{const lab=POPDEF[kind].rows.find(r=>r[0]===key)[1],off=!!L.hide[key];if(off&&!editing)return;
-    h+=editing?`<tr${off?' style="opacity:.55"':""}><td><span class="ud"><button class="ghost" type="button" data-ppm="${key}:-1" aria-label="Move up">\u25b2</button><button class="ghost" type="button" data-ppm="${key}:1" aria-label="Move down">\u25bc</button></span> <b>${lab}</b></td><td>${V[key]}</td><td><label style="margin:0;flex-direction:row;gap:4px;align-items:center"><input type="checkbox" data-pph="${key}"${off?"":" checked"} style="width:auto"> Show</label></td></tr>`
-      :`<tr><td><b>${lab}</b></td><td>${V[key]}</td></tr>`});
+  L.order.forEach(key=>{const lab=POPDEF[kind].rows.find(r=>r[0]===key)[1],off=!!L.hide[key];if(off&&!editing)return;if(V[key]===undefined&&!editing)return;const val=V[key]===undefined?"\u2013":V[key];
+    h+=editing?`<tr${off?' style="opacity:.55"':""}><td><span class="ud"><button class="ghost" type="button" data-ppm="${key}:-1" aria-label="Move up">\u25b2</button><button class="ghost" type="button" data-ppm="${key}:1" aria-label="Move down">\u25bc</button></span> <b>${lab}</b></td><td>${val}</td><td><label style="margin:0;flex-direction:row;gap:4px;align-items:center"><input type="checkbox" data-pph="${key}"${off?"":" checked"} style="width:auto"> Show</label></td></tr>`
+      :`<tr><td><b>${lab}</b></td><td>${val}</td></tr>`});
   return h}
 const popBar=editing=>IS_OWNER?`<div class="owner-only" style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="ghost" type="button" id="ppEdit">${editing?"Done Editing":"Edit Table Layout"}</button>${editing?'<button class="btn" type="button" id="ppDefault">Save as Default for Everyone</button>':""}<small id="ppEditMsg"></small></div>`:"";
 function popWire(card,kind,st,info){
@@ -3175,6 +3178,40 @@ let PPAID={tip:-1,m:{}};
 function poolPaid(addr){if(!CH)return null;if(PPAID.tip!==CH.tip)PPAID={tip:CH.tip,m:{}};
   if(!PPAID.m[addr]){const r=analyzePool(CH,addr);PPAID.m[addr]=r.found?{n:Object.keys(r.A).length,total:r8(Object.values(r.A).reduce((t,x)=>t+(x.total||0),0))}:{}}
   return PPAID.m[addr]}
+/* What the Polarka and AriaPool websites say, kept in data/poolstats.json by the 5-minute update (their sites only let their own pages read them). Always shown apart from the numbers read from the chain. */
+let PSTAT=null;
+async function loadPoolStats(){
+  try{const x=await fetch("data/poolstats.json?t="+Math.floor(Date.now()/60000));if(!x.ok)return;const d=await x.json();if(PSTAT&&PSTAT.generated===d.generated)return;PSTAT=d;
+    try{renderPoolsTab()}catch(e){}}catch(e){}}
+const psKind=P=>P&&!P.p2p?(/polarka/i.test(String(P.name||""))?"polarka":/ariapool/i.test(String(P.name||""))?"ariapool":null):null;
+const psMiner=(kind,a)=>PSTAT&&PSTAT.miners&&PSTAT.miners[kind]?PSTAT.miners[kind][a]:undefined;
+function psAmt(kind,a){const m=psMiner(kind,a);if(!m)return{};
+  if(kind==="polarka"){const n=x=>{const v=parseFloat(x);return isFinite(v)?v:undefined};return{paid:n(m.paid),owed:n(m.owed)}}
+  const n=x=>typeof x==="number"?x/1e8:undefined;return{paid:n(m.total_paid),owed:n(m.balance)}}
+function psAria(a){const m=psMiner("ariapool",a);if(!m)return null;const w=typeof m.active_workers==="number"?m.active_workers:undefined;
+  return{cm:w,hr:typeof m.hashrate==="number"?m.hashrate:undefined,on:w===undefined?undefined:w>0}}
+function psPoolRows(F){
+  const kind=psKind(F);if(!kind||!PSTAT||!PSTAT[kind])return{};
+  const D=PSTAT[kind],base=explorerBase(),when=t=>typeof t==="number"?" · "+esc(fmtTsS(t*1000)):"",blk=(h,t)=>typeof h==="number"?xlink(base+"/block-height/"+h,fmt(h,0))+when(t):undefined;
+  const amt=v=>{const x=parseFloat(v);return isFinite(x)?esc(nf(x)):undefined},pct=v=>typeof v==="number"?fmtH2(v)+"%":"–";
+  if(kind==="polarka"){const st=D.stats&&D.stats.pool,po=D.pool;if(!st||!po)return{};const lb=st.last_block||{};
+    return{psHash:`${esc(hrTxt(st.hashrate))} <small>(1 hour)</small> · ${esc(hrTxt(st.hashrate_10m))} <small>(10 min)</small> · ${esc(hrTxt(st.hashrate_24h))} <small>(24 hours)</small>`,
+      psMiners:`${fmt(st.miners,0)} <small>(24 hours: ${fmt(st.miners_24h,0)})</small>`,
+      psConn:st.stratum?`${fmt(st.stratum.connections,0)} <small>(${fmt(st.stratum.addresses,0)} addresses)</small>`:undefined,
+      psBlocks:fmt(st.blocks_found,0),psLast:blk(lb.height,lb.time),
+      psPaid:po.paid!==undefined?`${amt(po.paid)} <small>of ${amt(po.earned)} earned</small>`:undefined,
+      psOwed:po.owed!==undefined?`${amt(po.owed)}${po.on_the_way!==undefined?` <small>(${amt(po.on_the_way)} on the way)</small>`:""}`:undefined,
+      psFee:`${fmtH2(st.fee_percent)}% <small>${esc(st.payout_scheme||"")}</small>`}}
+  const st=D.stats;if(!st||!st.pool)return{};const p=st.pool,t=st.totals||{},lk=t.luck||{},lb=(D.blocks||[])[0],au=p.atomic_units||1e8;
+  const lg=w=>lk[w]?`${esc(w.replace("_"," "))} ${pct(lk[w].luck_pct)}`:null;
+  return{psHash:typeof t.pool_hashrate==="number"?esc(hrTxt(t.pool_hashrate)):undefined,psMiners:typeof t.miners==="number"?fmt(t.miners,0):undefined,
+    psConn:typeof t.active_workers==="number"?`${fmt(t.active_workers,0)} <small>workers</small>`:undefined,
+    psBlocks:`${fmt(p.blocks_found,0)} <small>(${fmt(p.blocks_confirmed,0)} confirmed, ${fmt(p.blocks_pending,0)} pending)</small>`,
+    psLast:lb?blk(lb[0],lb[1]):undefined,
+    psPaid:typeof p.credited_total==="number"?esc(nf(p.credited_total/au)):undefined,
+    psOrph:`${fmt(p.blocks_orphaned,0)}${p.blocks_refused?` <small>(${fmt(p.blocks_refused,0)} refused)</small>`:""}`,
+    psLuck:["24h","72h","7d","30d","all_time"].map(lg).filter(Boolean).join(" · ")||undefined,
+    psFee:`${fmtH2(p.fee_percent)}%`}}
 let PTAGC={key:"",v:null};
 function poolTagTxt(F,D,n){
   if(F.P2){const t=F.P2.tag;return esc(t)}
@@ -3205,6 +3242,7 @@ function poolV(F){
     addr:a?`<span style="word-break:break-all">${esc(a)}</span>${poolTabs(nm)}`:`<span style="color:var(--muted)">No main address</span>${poolTabs(nm,{noweb:true})}`,
     paid,uniq,bal:acct(x=>num(x.bal,v=>esc(nf(v)))),recv:acct(x=>num(x.recv,v=>esc(nf(v)))),sent:acct(x=>num(x.sent,v=>esc(nf(v)))),tx:acct(x=>num(x.tx,v=>fmt(v,0))),
     blocks,
+    ...psPoolRows(F),
     first:first?xlink(base+"/block-height/"+first.h,fmt(first.h,0))+(typeof first.t==="number"?" · "+esc(fmtTsS(first.t)):""):BL.all?"–":dots,
     last:last?xlink(base+"/block-height/"+last.h,fmt(last.h,0))+(typeof last.t==="number"?" · "+esc(fmtTsS(last.t)):""):BL.all?"–":dots,
     }}
