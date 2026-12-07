@@ -2759,9 +2759,7 @@ function renderPoolsTab(){
     const fl=view.filter(r=>typeof r.first==="number").sort((x,y)=>x.first-y.first)[0],ll=view.filter(r=>typeof r.last==="number").sort((x,y)=>y.last-x.last)[0];
     const th=(c,l,cls,tip,attr)=>`<th class="${cls}"${attr||""} data-ptsort="${esc(k)}|${c}" style="cursor:pointer" title="${esc(tip)} Click to sort.">${l}${msArrow(sl,c,c==="a")}</th>`;
     const body=rows.map(r=>{const c=calc(r);return `<tr${tint(GC[r.a])}><td>${ptCell(r.a,k)}</td>${IRON?ipCols(r.a):""}${ptN(r.n||undefined,I0)}${ptN(c.paid,nf)}${ptN(c.bal,nf)}${ptN(adv(r.a,"recv"),nf)}${ptN(adv(r.a,"sent"),nf)}${ptN(c.ib,I0)}${ptN(c.indn,nf)}${dcell(c.bvp,pvsCls(c.bvp),PCT)}${tcell(r.first,r.ftx)}${tcell(r.last,r.tx)}</tr>`}).join("");
-    const nm=String(P.name||"").toLowerCase(),all=life&&life.all?life.all:null,key=all?(Object.keys(all).find(x=>x===nm)||Object.keys(all).find(x=>nm&&(x.includes(nm)||nm.includes(x)))):undefined;
-    const bm=key!==undefined?all[key]:undefined,bmTxt=typeof bm==="number"?fmt(bm,0)+(life.total>0?` <small>(${fmtH2(bm/life.total*100)}% of all blocks)</small>`:""):(NS?"\u2013":"Loading\u2026");
-    const info=P.p2p?p2Info(P,D,bmTxt):`<table class="dense" style="width:auto;margin:6px 0 10px"><tbody><tr><td><b>Main Address</b></td><td>${addrLink(P.addr)}</td></tr><tr><td><b>Blocks Mined</b></td><td>${bmTxt}</td></tr><tr><td><b>Total Balance</b></td><td>${mv(M.bal)}</td></tr><tr><td><b>Total Received</b></td><td>${mv(M.recv)}</td></tr><tr><td><b>Total Sent</b></td><td>${mv(M.sent)}</td></tr></tbody></table>`;
+    const info=`<table class="dense" style="width:auto;max-width:100%;margin:6px 0 10px"><tbody>${popRows("pool",poolV(Object.assign({},poolFind(P.name),{addr:P.addr||undefined})),false)}</tbody></table>`;
     const chk=(w,l)=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0 16px 0 0;font-size:.85rem"><input type="checkbox" data-pthide="${esc(k)}|${w}"${h[w]?" checked":""} style="width:auto;margin:0">${l}</label>`;
     const LL=TX.by[P.addr],sub=`${fmt(list.length,0)} address${list.length===1?"":"es"}${D?(P.p2p?` from ${fmt(D.done.length,0)} blocks found by this pool`:` from ${fmt(D.done.length,0)} payout transactions`):""}${LL&&!LL.err&&LL.count>LL.ids.length?` \u00b7 the explorer lists ${fmt(LL.ids.length,0)} of ${fmt(LL.count,0)} transactions of this address`:""}${view.length!==list.length?` \u00b7 ${fmt(view.length,0)} shown`:""}`;
     const head=`<div style="display:flex;align-items:center;gap:8px"><button class="ghost" data-ptcol="${esc(k)}" aria-label="Show or hide this pool">${collapsed?"\u25b8":"\u25be"}</button><span class="ud owner-only lay"><button class="ghost" data-ptmv="${esc(k)}|-1"${pi===0?" disabled":""} aria-label="Move up">\u25b2</button><button class="ghost" data-ptmv="${esc(k)}|1"${pi===pools.length-1?" disabled":""} aria-label="Move down">\u25bc</button></span><h2 style="margin:0;flex:1">${poolNameLink(P.name,P.name)}</h2></div><p style="margin:2px 0 8px"><small style="color:var(--muted)">${sub}</small></p>`;
@@ -3098,12 +3096,12 @@ function poolFind(name){
   const k=String(name||"").toLowerCase(),P2=p2pPools().find(p=>[p.name,p.tag,...(p.aliases||[])].filter(Boolean).some(x=>String(x).toLowerCase()===k));
   const sp=P2?null:(S.pools||[]).find(p=>{const n=String(p.name||"").toLowerCase();return n&&(n===k||n.includes(k)||k.includes(n))});
   return{name:P2?P2.name:sp?sp.name:name,P2,addr:sp&&sp.addr||undefined}}
-const PPROWS=[["paid","Total Paid Out by Pool"],["uniq","Unique Addresses Paid"],["bal","Balance"],["recv","Total Received"],["sent","Total Sent"],["tx","Transactions"],["blocks","Blocks Mined"],["first","First Block"],["last","Last Block"],["w7","Blocks (7 Days)"]];
+const PPROWS=[["tag","Reward Tag"],["addr","Main Address"],["paid","Total Paid Out by Pool"],["uniq","Unique Addresses Paid"],["bal","Balance"],["recv","Total Received"],["sent","Total Sent"],["tx","Transactions"],["blocks","Blocks Mined"],["first","First Block"],["last","Last Block"],["w7","Blocks (7 Days)"],["found","Blocks Found in List"]];
 const APROWS=[["bal","Balance"],["recv","Total Received"],["sent","Total Sent"],["tx","Transactions"],["blocks","Blocks Mined"],["first","First Active"],["last","Last Active"]];
-const POPDEF={pool:{rows:PPROWS,hide:{w7:true},key:"pprows"},addr:{rows:APROWS,hide:{},key:"aprows"}};
+const POPDEF={pool:{rows:PPROWS,hide:{w7:true,found:true},front:["tag","addr"],key:"pprows"},addr:{rows:APROWS,hide:{},key:"aprows"}};
 function popLayout(kind){
   const D=POPDEF[kind],ps=POPSITE?(POPSITE.v===2?POPSITE[kind]:(kind==="pool"?POPSITE:null)):null,src=IS_OWNER?(S.layout[D.key]||ps):ps,ok=src&&Array.isArray(src.order);
-  const o=(ok?src.order:[]).filter((k,i,a)=>D.rows.some(r=>r[0]===k)&&a.indexOf(k)===i);D.rows.forEach(r=>{if(!o.includes(r[0]))o.push(r[0])});
+  const o=(ok?src.order:[]).filter((k,i,a)=>D.rows.some(r=>r[0]===k)&&a.indexOf(k)===i);{const miss=D.rows.map(r=>r[0]).filter(k=>!o.includes(k)),fr=(D.front||[]).filter(k=>miss.includes(k));o.unshift(...fr);miss.filter(k=>!fr.includes(k)).forEach(k=>o.push(k))}
   return{order:o,hide:Object.assign({},D.hide,(ok&&src.hide)||{})}}
 function popRows(kind,V,editing){
   const L=popLayout(kind);let h="";
@@ -3123,6 +3121,40 @@ let PPAID={tip:-1,m:{}};
 function poolPaid(addr){if(!CH)return null;if(PPAID.tip!==CH.tip)PPAID={tip:CH.tip,m:{}};
   if(!PPAID.m[addr]){const r=analyzePool(CH,addr);PPAID.m[addr]=r.found?{n:Object.keys(r.A).length,total:r8(Object.values(r.A).reduce((t,x)=>t+(x.total||0),0))}:{}}
   return PPAID.m[addr]}
+let PTAGC={key:"",v:null};
+function poolTagTxt(F,D,n){
+  if(F.P2){const t=F.P2.tag;return esc(t)+(D&&D.tagN?` <small>(found in the reward of ${fmt(D.tagOk||0,0)} of ${fmt(D.tagN,0)} blocks read)</small>`:"")}
+  if(!CHT||!CHT.tags)return"–";
+  const cand=[F.name].filter(Boolean).map(x=>String(x).toLowerCase()).filter(x=>x.length>=3),key=CHT.tip+"|"+cand.join(",");
+  if(PTAGC.key!==key){const c={};let tot=0;Object.values(CHT.tags).forEach(t=>{const l=String(t).toLowerCase();if(cand.some(x=>l.includes(x))){c[t]=(c[t]||0)+1;tot++}});
+    const top=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];PTAGC={key,v:{top,tot}}}
+  const v=PTAGC.v;if(!v.top)return"–";
+  return esc(v.top)+(typeof n==="number"&&n>0?` <small>(found in the reward of ${fmt(Math.min(v.tot,n),0)} of ${fmt(n,0)} blocks read)</small>`:"")}
+// Every value of the pool information table. The pool pop-up and the Pools tab both show it, in the same order.
+function poolV(F){
+  const base=explorerBase(),nm=F.name,k=nm.toLowerCase();
+  const pks=[...new Set((F.P2?[F.P2.name,F.P2.tag,...(F.P2.aliases||[])]:[nm]).filter(Boolean).map(x=>String(x).toLowerCase()))];
+  const rows=(BL.rows||[]).filter(r=>r.type!=="address"&&pks.includes(String(r.who||"").toLowerCase())),cut=Date.now()-7*864e5;
+  const last=rows.reduce((m,r)=>!m||r.h>m.h?r:m,null),first=rows.reduce((m,r)=>!m||r.h<m.h?r:m,null),D=F.P2?P2P.data[F.P2.name]:null;
+  let n;if(D&&typeof D.found==="number")n=D.found;else if(BL.all)n=rows.length;
+  const a=F.addr,d0=a?AAD[a]:null,dB=a&&ADB[a]&&typeof ADB[a].bal==="number"?Object.assign({ok:true},ADB[a]):null,d=d0&&d0.ok?d0:(dB||d0),ok=d&&d.ok,dots="…",NA="N/A";
+  let paid=NA,uniq=NA;
+  if(D){const m=Object.values(D.m||{});paid=esc(nf(r8(m.reduce((t,x)=>t+(x[1]||0),0))));uniq=fmt(m.length,0)}
+  else if(!F.P2&&k==="ironpool"){const A=Object.values((S.pays&&S.pays.addrs)||{});if(A.length){paid=esc(nf(r8(A.reduce((t,x)=>t+(x.tot||0),0))));uniq=fmt(A.length,0)}}
+  else if(a&&!F.P2){const R=poolPaid(a);if(R&&R.n!==undefined){paid=esc(nf(R.total));uniq=fmt(R.n,0)}}
+  const num=(v,f)=>typeof v==="number"?f(v):"–",acct=f=>a?(ok?f(d):dots):NA;
+  const life=typeof NS!=="undefined"&&NS?NS[NS_COLS.findIndex(c=>c[2]==="life")]:null,tot=life&&life.total>0?life.total:0;
+  let bn=n;if(bn===undefined&&life&&life.all){const key=Object.keys(life.all).find(x=>x===k)||Object.keys(life.all).find(x=>k&&(x.includes(k)||k.includes(x)));if(key!==undefined&&typeof life.all[key]==="number")bn=life.all[key]}
+  const blocks=bn===undefined?dots:fmt(bn,0)+(tot?` <small>(${fmtH2(bn/tot*100)}% of all blocks)</small>`:"");
+  return{
+    tag:poolTagTxt(F,D,n),
+    addr:a?`<span style="word-break:break-all">${esc(a)}</span>${poolTabs(nm)}`:(F.P2?`None. A peer-to-peer pool pays its miners directly in each block reward.${poolTabs(nm,{noweb:true})}`:`<span style="color:var(--muted)">No main address.</span>${poolTabs(nm,{noweb:true})}`),
+    paid,uniq,bal:acct(x=>num(x.bal,v=>esc(nf(v)))),recv:acct(x=>num(x.recv,v=>esc(nf(v)))),sent:acct(x=>num(x.sent,v=>esc(nf(v)))),tx:acct(x=>num(x.tx,v=>fmt(v,0))),
+    blocks,
+    first:first?xlink(base+"/block-height/"+first.h,fmt(first.h,0))+(typeof first.t==="number"?" · "+esc(fmtTsS(first.t)):""):BL.all?"–":dots,
+    last:last?xlink(base+"/block-height/"+last.h,fmt(last.h,0))+(typeof last.t==="number"?" · "+esc(fmtTsS(last.t)):""):BL.all?"–":dots,
+    w7:BL.all?fmt(rows.filter(r=>r.t>=cut).length,0):dots,
+    found:D&&D.found!==undefined?fmt(D.found,0):"–"}}
 async function poolPop(name){
   aiClose();const base=explorerBase(),F=poolFind(name),nm=F.name,k=nm.toLowerCase(),site=poolSite(nm),PK=k.trim(),pinf=(S.poolinfo||{})[PK]||{};
   const pks=[...new Set((F.P2?[F.P2.name,F.P2.tag,...(F.P2.aliases||[])]:[nm]).filter(Boolean).map(x=>String(x).toLowerCase()))];
@@ -3133,7 +3165,6 @@ async function poolPop(name){
     ${site?`<p style="margin:8px 0">${xlink(site,"Pool Website")}</p>`:""}
     ${pinf.desc?`<p style="margin:6px 0;white-space:pre-wrap">${esc(pinf.desc)}</p>`:""}
     ${IS_OWNER?`<div class="owner-only" style="margin:8px 0;padding:8px;border:1px dashed var(--line);border-radius:8px"><label class="wide">Website Link<input id="ppWeb" placeholder="https://" value="${esc(pinf.web||"")}"></label><label class="wide">Short Description<textarea id="ppDesc" rows="2" maxlength="300">${esc(pinf.desc||"")}</textarea></label><button class="btn" type="button" id="ppSaveInfo">Save Pool Info</button> <small id="ppInfoMsg"></small></div>`:""}
-    <p style="word-break:break-all;margin:8px 0">${F.addr?`<small>${esc(F.addr)}</small> ${addrTabs(F.addr)}`:`<small style="color:var(--muted)">No main address.</small>${poolTabs(nm,{noweb:true})}`}</p>
     <div id="ppInfo" style="margin-top:10px"></div>
     <label class="wide" style="margin-top:10px">My Notes<textarea id="ppNote" rows="3" placeholder="Only you see these notes">${esc((S.poolnotes||{})[PK]||"")}</textarea></label>`;
   wrap.appendChild(card);document.body.appendChild(wrap);
@@ -3144,23 +3175,8 @@ async function poolPop(name){
     if(w&&!safeUrl(w)){m.textContent="The link must start with http:// or https://";return}
     S.poolinfo=S.poolinfo||{};if(w||d)S.poolinfo[PK]={web:w,desc:d};else delete S.poolinfo[PK];save();renderPoolsTab();poolPop(nm)};
   const st={editing:false};
-  const info=()=>{
-    const rows=(BL.rows||[]).filter(r=>r.type!=="address"&&pks.includes(String(r.who||"").toLowerCase())),cut=Date.now()-7*864e5;
-    const last=rows.reduce((m,r)=>!m||r.h>m.h?r:m,null),first=rows.reduce((m,r)=>!m||r.h<m.h?r:m,null),D=F.P2?P2P.data[F.P2.name]:null;
-    let n;if(D&&typeof D.found==="number")n=D.found;else if(BL.all)n=rows.length;
-    const d=F.addr?AAD[F.addr]:null,ok=d&&d.ok,dots="\u2026",NA="N/A";
-    let paid=NA,uniq=NA;
-    if(D){const m=Object.values(D.m||{});paid=esc(nf(r8(m.reduce((a,x)=>a+(x[1]||0),0))));uniq=fmt(m.length,0)}
-    else if(!F.P2&&k==="ironpool"){const A=Object.values((S.pays&&S.pays.addrs)||{});if(A.length){paid=esc(nf(r8(A.reduce((a,x)=>a+(x.tot||0),0))));uniq=fmt(A.length,0)}}
-    else if(F.addr&&!F.P2){const R=poolPaid(F.addr);if(R&&R.n!==undefined){paid=esc(nf(R.total));uniq=fmt(R.n,0)}}
-    const acct=f=>F.addr?(ok?f(d):dots):NA;
-    const V={paid,uniq,bal:acct(x=>esc(nf(x.bal))),recv:acct(x=>esc(nf(x.recv))),sent:acct(x=>esc(nf(x.sent))),tx:acct(x=>fmt(x.tx,0)),
-      blocks:n===undefined?dots:fmt(n,0),
-      first:first?xlink(base+"/block-height/"+first.h,fmt(first.h,0))+(typeof first.t==="number"?" \u00b7 "+esc(fmtTsS(first.t)):""):BL.all?"\u2013":dots,
-      last:last?xlink(base+"/block-height/"+last.h,fmt(last.h,0))+(typeof last.t==="number"?" \u00b7 "+esc(fmtTsS(last.t)):""):BL.all?"\u2013":dots,
-      w7:BL.all?fmt(rows.filter(r=>r.t>=cut).length,0):dots};
-    const el=card.querySelector("#ppInfo");if(el)el.innerHTML=`<table class="dense" style="width:100%"><tbody>${popRows("pool",V,st.editing)}</tbody></table>${popBar(st.editing)}`};
-  popWire(card,"pool",st,()=>info());
+  const info=()=>{const V=poolV(F),el=card.querySelector("#ppInfo");if(el)el.innerHTML=`<table class="dense" style="width:100%"><tbody>${popRows("pool",V,st.editing)}</tbody></table>${popBar(st.editing)}`};
+  popWire(card,"pool",st,()=>{info();try{renderPoolsTab()}catch(e){}});
   info();
   if(!BL.all)blAll().catch(()=>{}).then(()=>info());
   if(F.addr){if(!(AAD[F.addr]&&AAD[F.addr].ok&&AAD[F.addr].chain&&!ownAddr(F.addr)))await aaLoad(F.addr,true);info()}}
