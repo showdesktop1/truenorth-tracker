@@ -584,7 +584,12 @@ function init(){
     if(error)report(error,"sign in")};
   g("signout").onclick=async()=>{
     if(pending&&ready){clearTimeout(pushT);await run()}
-    await sb.auth.signOut()};
+    // Your data is kept in your account, so it is removed from this browser when you sign out.
+    // If something has not reached the account yet, ask first.
+    if(!ready||pending||dirty){if(!confirm("Some of your changes may not be saved to your account yet. Sign out and remove this browser's copy anyway?"))return}
+    await sb.auth.signOut();
+    try{clearTimeout(saveTimer);dirty=false;[KEY,MARK,BACKUP].forEach(k=>localStorage.removeItem(k))}catch(e){}
+    location.reload()};
   loadSite();
   sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>auth(session),0)});
   window.addEventListener("online",()=>{if(user&&ready&&!busy)queue()})}
