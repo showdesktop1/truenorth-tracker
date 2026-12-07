@@ -235,6 +235,17 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
       <button class="ghost" type="button" id="mncsv">Download CSV</button>
       <button class="ghost" type="button" id="mnclear">Clear List</button>
     </form>
+    <details id="npool" class="owner-only" style="margin:10px 0"><summary>Add a Pool</summary>
+      <form id="npform" class="row" style="gap:10px;align-items:flex-end;margin-top:8px">
+        <label>Pool Name<input name="name" placeholder="for example IronPool" required></label>
+        <label>Main Address <small>(leave empty for a pool that pays in the block reward)</small><input name="addr" placeholder="north1z..."></label>
+        <label>Reward Tag <small>(only for a pool with no main address)</small><input name="tag" placeholder="as it appears in the block reward"></label>
+        <label>Website<input name="web" placeholder="https://"></label>
+        <button class="btn" type="submit">Add Pool</button><small id="npmsg"></small>
+      </form>
+      <p style="margin:10px 0 6px"><button class="ghost" type="button" id="npscan">Scan for New Reward Tags</button> <small>Looks through the reward tags in the saved chain for names that are not one of your pools yet.</small></p>
+      <div id="npfound"></div>
+    </details>
     <div id="mnstat" class="calstat"></div>
     <div id="mnbody"></div>
     <details class="note"><summary>About This Section</summary>
@@ -2695,6 +2706,32 @@ function ptList(P){
     o.n+=r[0];o.total=r8(o.total+r[1]);if(r[2]!==undefined&&(o.first===undefined||r[2]<o.first)){o.first=r[2];o.ftx=r[5]}if(r[3]!==undefined&&(o.last===undefined||r[3]>o.last)){o.last=r[3];o.tx=r[4]}});
   if(P.addr)m.delete(P.addr);
   return[...m.values()].sort((x,y)=>(y.total-x.total)||x.a.localeCompare(y.a))}
+/* Add a pool by hand, or from a reward tag the chain scan has not matched to a pool yet (owner only). */
+function npScan(){
+  if(!CHT||!CHT.tags)return null;
+  const known=[...(S.pools||[]).map(p=>p.name),...(S.p2pPools||[]).flatMap(p=>[p.name,p.tag,...(p.aliases||[])])].filter(Boolean).map(x=>String(x).toLowerCase()),m={};
+  Object.keys(CHT.tags).forEach(h=>{const t=String(CHT.tags[h]),mt=/^\/([A-Za-z][A-Za-z0-9._-]{2,})/.exec(t);if(!mt)return;
+    const nm=mt[1],l=nm.toLowerCase();if(known.some(x=>x.includes(l)||l.includes(x)))return;
+    const o=m[l]||(m[l]={name:nm,n:0,first:+h,last:+h,sample:t});o.n++;o.first=Math.min(o.first,+h);o.last=Math.max(o.last,+h)});
+  return Object.values(m).filter(o=>o.n>=5).sort((a,b)=>b.n-a.n).slice(0,20)}
+(function(){
+  const f=$("npform");if(!f)return;
+  const say=(t,bad)=>{const m=$("npmsg");m.textContent=t;m.style.color=bad?"var(--danger)":"var(--good)"};
+  f.onsubmit=async e=>{e.preventDefault();if(!IS_OWNER)return;
+    const name=f.name.value.trim(),addr=f.addr.value.trim(),tag=f.tag.value.trim(),web=f.web.value.trim(),l=name.toLowerCase();
+    if(name.length<3)return say("Give the pool a name of at least 3 letters.",1);
+    if(addr&&!/^north1z[a-z0-9]{20,}$/.test(addr))return say("That does not look like a main address (it starts with north1z).",1);
+    if(web&&!safeUrl(web))return say("The website must start with http:// or https://",1);
+    if((S.pools||[]).some(p=>String(p.name||"").toLowerCase()===l)||(S.p2pPools||[]).some(p=>String(p.name||"").toLowerCase()===l)||(addr&&(S.pools||[]).some(p=>p.addr===addr)))return say("That pool is already in the list.",1);
+    if(addr){S.pools=S.pools||[];S.pools.push(web?{name,addr,web}:{name,addr})}
+    else{S.p2pPools=S.p2pPools||[];S.p2pPools.push({name,tag:tag||name});if(web){S.poolinfo=S.poolinfo||{};S.poolinfo[l]=Object.assign({},S.poolinfo[l],{web,desc:(S.poolinfo[l]||{}).desc||""})}}
+    save();f.reset();try{renderPoolsTab();mnRender();if(typeof blPoolFill==="function")blPoolFill()}catch(x){}
+    say("Added. Publishing…");
+    const r=await window.publishData(true);say(r==="Published ✓"?"Added and published ✓":"Added here. Not published: "+r,r!=="Published ✓")};
+  $("npscan").onclick=()=>{const o=npScan(),el=$("npfound");
+    if(!o){el.innerHTML='<p class="empty">The saved chain has not loaded yet. Try again in a moment.</p>';return}
+    el.innerHTML=o.length?`<table class="dense" style="width:auto"><thead><tr><th>Tag Name</th><th class="n">Blocks</th><th>First Block</th><th>Last Block</th><th>Example</th><th></th></tr></thead><tbody>${o.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td class="n">${fmt(x.n,0)}</td><td class="n">${fmt(x.first,0)}</td><td class="n">${fmt(x.last,0)}</td><td><small>${esc(x.sample.slice(0,60))}</small></td><td><button class="ghost" type="button" data-npuse="${esc(x.name)}|${esc(x.sample.slice(0,80))}">Use</button></td></tr>`).join("")}</tbody></table>`:'<p class="empty">No new reward tags found: every tag that appears in 5 or more blocks already belongs to one of your pools.</p>'};
+  $("npfound").addEventListener("click",e=>{const b=e.target.closest("[data-npuse]");if(!b)return;const v=b.dataset.npuse,ix=v.indexOf("|");f.name.value=v.slice(0,ix);f.tag.value=v.slice(ix+1);f.name.focus()})})();
 function ptAdd(pool,text,msg){
   const list=[...new Set(String(text||"").split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean))],bad=list.filter(a=>!/^north1[a-z0-9]{20,}$/i.test(a)),ok=list.filter(a=>!bad.includes(a));
   const W=S.poolwatch[pool]=S.poolwatch[pool]||[];let added=0;
