@@ -2895,14 +2895,15 @@ let PLH={n:-1,m:{}};
 const poolLastH=pks=>{const L=BL.rows||[];if(PLH.n!==L.length){const m={};L.forEach(r=>{if(r.type!=="address"){const k=String(r.who||"").toLowerCase();if(!(m[k]>=r.h))m[k]=r.h}});PLH={n:L.length,m}}return Math.max(0,...pks.map(k=>PLH.m[k]||0))};
 function poolTabs(name,o){
   const F=poolFind(name),A=F.addr,site=o&&o.site;
-  if(A&&!site)return addrTabs(A);
+  const web=()=>{const u=safeUrl(poolSite(F.name)||"");return u?` <a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="tabl" title="Open the pool's website" aria-label="Open the pool's website">\u{1F517}</a>`:""};
+  if(A&&!site)return addrTabs(A)+web();
   const pks=[...new Set((F.P2?[F.P2.name,F.P2.tag,...(F.P2.aliases||[])]:[F.name]).filter(Boolean).map(x=>String(x).toLowerCase()))],h=poolLastH(pks);
   const bl=A?`<a href="#" data-blk="${esc(A)}" class="tabl" title="Show the blocks this address found" aria-label="Show the blocks this address found">\u{1F9F1}</a>`:`<a href="#" data-ppblk="${esc(F.name)}" class="tabl" title="Show the blocks this pool found" aria-label="Show the blocks this pool found">\u{1F9F1}</a>`;
   const tx=A?`<a href="#" data-txa="${esc(A)}" class="tabl" title="Show the transactions of this address" aria-label="Show the transactions of this address">\u{1F4E1}</a>`:`<a href="#" data-pptx="${esc(F.name)}" class="tabl" title="Show the transactions of the addresses this pool has paid" aria-label="Show the transactions of the addresses this pool has paid">\u{1F4E1}</a>`;
   let end="";
   if(site){const u=safeUrl(poolSite(F.name)||"");end=u?` <a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="tabl" title="Open the pool's website" aria-label="Open the pool's website">\u{1F517}</a>`:""}
   else if(h)end=` <a href="${esc(safeUrl(explorerBase()+"/block-height/"+h))}" target="_blank" rel="noopener noreferrer" class="tabl" title="Open the pool's latest block on tnexplore" aria-label="Open the pool's latest block on tnexplore">\u{1F9ED}</a>`;
-  return ` ${bl} ${tx}${end}`}
+  return ` ${bl} ${tx}${end}${site?"":web()}`}
 function poolBlocks(nm){blPoolFill();$("blkq").value="";$("blkpool").value=nm;if(BL.busy)BL.again=true;showTab("blocks")}
 function poolTxs(nm){const F=poolFind(nm),D=F.P2?P2P.data[F.P2.name]:null,l=Object.keys((D&&D.m)||{});if(!l.length)return;TX.over=l;$("txsearch").value="";$("txgroup").value="";$("txaddr").value="";showTab("txs");if(!TX.busy){TX.loaded=false;txApply()}}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-ppblk],[data-pptx]");if(!t)return;e.preventDefault();aiClose();if(t.dataset.ppblk)poolBlocks(t.dataset.ppblk);else poolTxs(t.dataset.pptx)});
