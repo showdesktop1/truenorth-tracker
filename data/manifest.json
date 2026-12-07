@@ -1,8 +1,8 @@
 {
  "v": 2,
- "tip": 40702,
- "tipHash": "cc3b18576536fcfe5ad3f21a39d3e7e49b207ec683d740a539636acceac0a63b",
- "generated": 1796646946,
+ "tip": 40710,
+ "tipHash": "2c3c298ea2a700f9e55c88bba6f774b6c49589fc92f4d20d532abdbfd19d31ad",
+ "generated": 1796647790,
  "shardSize": 5000,
  "shards": [
   {
@@ -81,17 +81,17 @@
    "file": "chain-0008.json",
    "from": 40000,
    "to": 44999,
-   "txs": 791,
-   "bytes": 124981,
-   "hash": "7b61d86c36f8",
+   "txs": 800,
+   "bytes": 126210,
+   "hash": "7455b9ea00b7",
    "complete": false
   }
  ],
  "tags": {
   "file": "tags.json",
-  "tip": 40702,
-  "bytes": 496496,
-  "hash": "bb153e52caee"
+  "tip": 40710,
+  "bytes": 496672,
+  "hash": "5843f08002d8"
  },
  "poolsite": {
   "blocks": {
@@ -105,6 +105,13 @@
    "count": 6768,
    "bytes": 1199619,
    "hash": "e85e0c73940d"
+  },
+  "wallets": {
+   "file": "ironpool-wallets.json",
+   "count": 122,
+   "generated": 1796647790,
+   "bytes": 28906,
+   "hash": "058d47352cfe"
   }
  }
 }
