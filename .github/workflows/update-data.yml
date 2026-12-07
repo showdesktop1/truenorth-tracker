@@ -1,9 +1,9 @@
 name: Update chain data
 
-# Adds new blocks to data/ every 20 minutes (and on demand from the Actions tab).
+# Adds new blocks to data/ every 5 minutes (and on demand from the Actions tab).
 on:
   schedule:
-    - cron: "7,27,47 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -16,14 +16,14 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Read new blocks
-        run: node collector/update.js --data data --max 400 --minutes 12
+        run: node collector/update.js --data data --max 400 --minutes 4
       - name: Read the pool's block and payment history
         continue-on-error: true
         run: node collector/poolsite.js --data data
