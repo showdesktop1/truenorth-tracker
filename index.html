@@ -396,21 +396,6 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
     </form>
   </div>
   <div class="panel">
-    <h2>Find Addresses Based on Pool</h2>
-    <p><small>Finds the addresses a pool has paid (its miners) and the wallet that funds its fees. With a chain copy imported above, it reads the whole chain copy. Without one, it asks the explorer, which only reaches the newest 1,000 transactions. Addresses the pool doesn't know are left out of the pool table.</small></p>
-    <form id="scanform">
-      <label class="wide">Explorer Web Address<input name="base" placeholder="https://tnexplore.com"></label>
-      <label class="wide">Pool Payout Address<select id="poolsel"></select></label>
-      <small id="poolfull" style="word-break:break-all"></small>
-      <label class="wide" id="poolother" hidden>Other Address<input name="pool" placeholder="north1z..."></label>
-      <button class="btn" type="submit" id="scanbtn">Scan Blockchain</button>
-      <button class="ghost" type="button" id="scanstop" hidden>Stop</button>
-    </form>
-    <p id="scanstatus"></p>
-    <label style="flex-direction:row;gap:6px;align-items:center;margin:0 0 8px"><input type="checkbox" id="feeshow" style="width:auto"> Show Fee-Wallet Addresses</label>
-    <div id="scanout"></div>
-  </div>
-  <div class="panel">
     <h2>Addresses on the Chain</h2>
     <div class="row" style="margin:0 0 10px;align-items:center"><input id="chainq" placeholder="Search for an address" style="max-width:320px"><small id="chaincount"></small></div>
     <div id="chaintbl"></div>
@@ -453,7 +438,7 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
 <script id="account-code">
 // Table sorting, filters and page sizes the owner publishes as the starting view; visitors can still change their own
 var VIEW_KEYS=["sort","aasort","ptsort","txsort","blksort","usort","rsort","aahz","aaf","pthide","ptcol","pagesize","ptpage","tgmin","tgmax","tgslash","tgrand","blxall"];
-var cloudHook=null,SITE=null,IS_OWNER=false;
+var cloudHook=null,SITE=null,IS_OWNER=false,LINKSITE=null,linksHook=null;try{LINKSITE=JSON.parse(localStorage.getItem("truenorth-links-v1")||"null")}catch(e){}
 try{SITE=JSON.parse(localStorage.getItem("truenorth-site-v1"))}catch(e){}
 try{IS_OWNER=localStorage.getItem("truenorth-owner-v1")==="1"}catch(e){}
 if(IS_OWNER)document.documentElement.classList.add("owner");
@@ -464,8 +449,8 @@ function setOwner(on){IS_OWNER=!!on;document.documentElement.classList.toggle("o
 function buildSite(){
   const L=S.layout,hide={};Object.keys(L.hide||{}).forEach(k=>{if(!/^rig:/.test(k)&&k!=="chainnote")hide[k]=L.hide[k]});
   const view={};VIEW_KEYS.forEach(k=>{if(L[k]!==undefined)view[k]=JSON.parse(JSON.stringify(L[k]))});
-  return{v:1,layout:{panels:L.panels||{},hide,hcols:L.hcols||{},blocks:L.blocks||[],statorder:L.statorder||[],ptorder:L.ptorder||[],view},
-    sources:S.sources||[],pools:S.pools||[],p2pPools:S.p2pPools||[],scan:{base:S.scan.base,pool:S.scan.pool}}}
+  return{v:1,layout:{panels:L.panels||{},hide,hcols:L.hcols||{},blocks:L.blocks||[],statorder:L.statorder||[],ptorder:L.ptorder||[],taborder:L.taborder||[],view},
+    sources:S.sources||[],pools:S.pools||[],p2pPools:S.p2pPools||[],poolinfo:S.poolinfo||{},scan:{base:S.scan.base,pool:S.scan.pool}}}
 function siteProblems(cfg){
   const txt=JSON.stringify(cfg),mine=new Set();
   (S.addresses||[]).forEach(a=>a.addr&&mine.add(a.addr));(S.rigs.list||[]).forEach(r=>r.addr&&mine.add(r.addr));
@@ -488,12 +473,27 @@ async function publish(){
   alert("Published.")}
 async function loadSite(){
   try{
-    const {data,error}=await sb.from("site_config").select("value").eq("key","default").maybeSingle();
-    if(error||!data||!data.value)return;
-    const s=JSON.stringify(data.value);if(s===localStorage.getItem(SITEK))return;
-    localStorage.setItem(SITEK,s);
-    if(!IS_OWNER&&!sessionStorage.getItem("tn-site-reload")){sessionStorage.setItem("tn-site-reload","1");location.reload()}
+    const {data,error}=await sb.from("site_config").select("key,value").in("key",["default","links"]);
+    if(error||!Array.isArray(data))return;
+    let changed=false;
+    const d=data.find(r=>r.key==="default"),l=data.find(r=>r.key==="links");
+    if(d&&d.value){const s=JSON.stringify(d.value);if(s!==localStorage.getItem(SITEK)){localStorage.setItem(SITEK,s);changed=true}}
+    if(l&&l.value){const s=JSON.stringify(l.value);if(s!==localStorage.getItem("truenorth-links-v1")){localStorage.setItem("truenorth-links-v1",s);changed=true}}
+    if(IS_OWNER&&!l)pushLinks(true);
+    if(changed&&!IS_OWNER&&!sessionStorage.getItem("tn-site-reload")){sessionStorage.setItem("tn-site-reload","1");location.reload()}
   }catch(e){}}
+// The Links tab is published on its own, automatically, whenever the owner changes it.
+let linksT=0;
+function pushLinks(now){
+  clearTimeout(linksT);
+  const go=async()=>{
+    if(!sb||!user||(user.email||"").toLowerCase()!==OWNER||!IS_OWNER)return;
+    const v={v:1,links:clone(S.links||[]),lcats:clone((S.layout&&S.layout.lcats)||[])},h=JSON.stringify(v);
+    if(h===localStorage.getItem("truenorth-links-v1"))return;
+    const {error}=await sb.from("site_config").upsert({key:"links",value:v,updated_at:new Date().toISOString()});
+    if(!error){try{localStorage.setItem("truenorth-links-v1",h)}catch(e){}}};
+  if(now)go();else linksT=setTimeout(go,1500)}
+linksHook=pushLinks;
 const SB_URL="https://sikssdcdalooxwhhwidy.supabase.co",SB_KEY="sb_publishable_RTwjvAiAlhO-yklCHKUoxw_pwhMhxnI";
 const MARK="truenorth-sync-v1",BACKUP="truenorth-before-sync-v1",TABLE="user_data";
 let sb=null,user=null,ready=false,recon=false,busy=false,pending=false,pushT=null,lastSeen=0;
@@ -503,7 +503,7 @@ const hs=v=>{if(v===undefined)return"u";const s=JSON.stringify(v);let h=21661362
 const hashes=o=>{const r={};Object.keys(o).forEach(k=>{if(k!=="savedAt")r[k]=hs(o[k])});return r};
 const readMark=()=>{try{return JSON.parse(localStorage.getItem(MARK))}catch(e){return null}};
 const writeMark=b=>{try{localStorage.setItem(MARK,JSON.stringify({uid:user.id,savedAt:b.savedAt,h:hashes(b)}))}catch(e){}};
-const lsave=o=>new Promise((res,rej)=>store.save(JSON.stringify(o),res,rej));
+const lsave=o=>new Promise((res,rej)=>store.save(JSON.stringify(slim(o)),res,rej));
 const stash=()=>{try{localStorage.setItem(BACKUP,localStorage.getItem(KEY)||"")}catch(e){}};
 function ui(){g("signin").hidden=!!user;g("acctinfo").hidden=!user;g("acctmail").textContent=(user&&user.email)||"";
   const w=g("savewhere");if(w)w.textContent=user?"Saved to your account and this browser.":"Saved only in this browser."}
@@ -616,7 +616,7 @@ const SEED_LINKS=[
  {id:1,title:"TrueNorth source and releases",url:"https://github.com/truenorth-project/truenorth",cat:"Project"},
  {id:2,title:"TNExplore block explorer",url:"https://tnexplore.com",cat:"Explorers"},
  {id:3,title:"IronPool NORTH stats",url:"https://ironpoolmining.com/north.html",cat:"Pools"}];
-function norm(){S.settings=S.settings||{price:0,cur:"$",rate:0};S.sources=S.sources||[];S.addresses=S.addresses||[];S.rigs=S.rigs||{groups:[]};S.rigs.list=S.rigs.list||[];S.nicks=S.nicks||{};(S.addresses||[]).forEach(a=>{if(a.addr&&a.label&&!S.nicks[a.addr])S.nicks[a.addr]=a.label});S.rigs.groups.forEach(g=>(g.rigs||[]).forEach(r=>{if(r.name&&r.addr&&!S.nicks[r.addr])S.nicks[r.addr]=r.name}));S.blocks=S.blocks||{};S.blocks.url=S.blocks.url&&!/\.csv$/.test(S.blocks.url)?S.blocks.url:"https://ironpoolmining.com/blocks";S.blocks.hist=S.blocks.hist||"https://ironpoolmining.com/history/blocks";delete S.blocks.counts;if(!Array.isArray(S.blocks.addrs))S.blocks.addrs=[];if(!S.blocks.seen)S.blocks.seen={};Object.keys(S.blocks.seen).forEach(k=>{const v=S.blocks.seen[k];if(!Array.isArray(v)||typeof v[0]!=="number")delete S.blocks.seen[k]});S.links=S.links||clone(SEED_LINKS);S.pool=S.pool||{url:"",unit:"NORTH",div:1,hrUnit:"H/s",paths:{}};if(!S.pool.url)S.pool={url:"https://ironpoolmining.com/wallet/{address}",unit:"NORTH",div:1,hrUnit:"H/s",paths:{hr:"hashrate_hps",pending:"pending_balance",lastAmt:"last_payment.amount",lastTime:"last_payment.time",sh7:"shares_7d",shAll:"share_count",paid7:"paid_7d",paidAll:"total_paid"}};if(!S.pool.listUrl){S.pool.listUrl="https://ironpoolmining.com/payments";S.pool.listPath="payments";S.pool.listField="user"}
+function norm(){S.settings=S.settings||{price:0,cur:"$",rate:0};S.sources=S.sources||[];S.addresses=S.addresses||[];S.rigs=S.rigs||{groups:[]};S.rigs.list=S.rigs.list||[];S.nicks=S.nicks||{};S.poolinfo=S.poolinfo&&typeof S.poolinfo==="object"?S.poolinfo:{};S.poolnotes=S.poolnotes&&typeof S.poolnotes==="object"?S.poolnotes:{};(S.addresses||[]).forEach(a=>{if(a.addr&&a.label&&!S.nicks[a.addr])S.nicks[a.addr]=a.label});S.rigs.groups.forEach(g=>(g.rigs||[]).forEach(r=>{if(r.name&&r.addr&&!S.nicks[r.addr])S.nicks[r.addr]=r.name}));S.blocks=S.blocks||{};S.blocks.url=S.blocks.url&&!/\.csv$/.test(S.blocks.url)?S.blocks.url:"https://ironpoolmining.com/blocks";S.blocks.hist=S.blocks.hist||"https://ironpoolmining.com/history/blocks";delete S.blocks.counts;if(!Array.isArray(S.blocks.addrs))S.blocks.addrs=[];if(!S.blocks.seen)S.blocks.seen={};Object.keys(S.blocks.seen).forEach(k=>{const v=S.blocks.seen[k];if(!Array.isArray(v)||typeof v[0]!=="number")delete S.blocks.seen[k]});S.links=S.links||clone(SEED_LINKS);S.pool=S.pool||{url:"",unit:"NORTH",div:1,hrUnit:"H/s",paths:{}};if(!S.pool.url)S.pool={url:"https://ironpoolmining.com/wallet/{address}",unit:"NORTH",div:1,hrUnit:"H/s",paths:{hr:"hashrate_hps",pending:"pending_balance",lastAmt:"last_payment.amount",lastTime:"last_payment.time",sh7:"shares_7d",shAll:"share_count",paid7:"paid_7d",paidAll:"total_paid"}};if(!S.pool.listUrl){S.pool.listUrl="https://ironpoolmining.com/payments";S.pool.listPath="payments";S.pool.listField="user"}
   S.scan=S.scan||{base:"https://tnexplore.com",pool:"north1zsvmulyjwha9lwg0myy06nfzyqxdmw54udceh8r7udxngp7pekxssrvrmd6",addrs:{},complete:false,top:null};
   S.scan.nodeAddrs=S.scan.nodeAddrs||{};S.scan.feeAddrs=S.scan.feeAddrs||[];S.live=S.live||{auto:true,mins:5};if(typeof S.chainNote!=="string")S.chainNote="To update this copy:\n1. In Ubuntu, with the node running: cd ~ && python3 export_chain.py --datadir ~/north-mainnet\n2. Copy the file to Windows: cp ~/chain-export.json /mnt/c/Users/show_/Downloads/\n3. Press Import chain file above and choose chain-export.json.";delete S.live.lbAuto;delete S.live.lbMins;
   S.pools=S.pools||[{name:"IronPool",addr:"north1zsvmulyjwha9lwg0myy06nfzyqxdmw54udceh8r7udxngp7pekxssrvrmd6",web:"https://ironpoolmining.com"},{name:"AriaPool",addr:"north1ztt2ljl5s8pu7y55l2hmnv93xcm7qjt8slzru264zk2uffpk8aussxgq7z8"}];
@@ -666,10 +666,11 @@ function renamePoolsKeys(L){if(!L)return;
   if(L.hide)Object.keys(L.hide).forEach(k=>{if(k.indexOf("panel:otherpools|")===0){const n="panel:pools|"+k.slice(17);if(L.hide[n]===undefined)L.hide[n]=L.hide[k];delete L.hide[k]}})}
 function applySite(){
   renamePoolsKeys(S.layout);if(SITE&&SITE.layout)renamePoolsKeys(SITE.layout);
+  if(!IS_OWNER&&LINKSITE&&LINKSITE.v===1&&Array.isArray(LINKSITE.links)){S.links=clone(LINKSITE.links);S.layout.lcats=clone(LINKSITE.lcats||[])}
   if(IS_OWNER||!SITE||SITE.v!==1)return;
   const L=SITE.layout||{};
   S.layout.hide=Object.assign(clone(L.hide||{}),S.layout.hide||{}); // collapsing is each person's own; the published state is where they start
-  S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);S.layout.ptorder=clone(L.ptorder||[]);
+  S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);S.layout.ptorder=clone(L.ptorder||[]);S.layout.taborder=clone(L.taborder||[]);
   const pristine=(k,v)=>v===undefined||v===null||(k==="pagesize"&&v===50)||(typeof v==="object"&&!Array.isArray(v)&&"k" in v&&!v.k);
   Object.keys(L.view||{}).forEach(k=>{const d=L.view[k],g=S.layout[k];
     if(pristine(k,g))S.layout[k]=clone(d);
@@ -677,7 +678,7 @@ function applySite(){
   S.layout.hcols=Object.assign({},S.layout.hcols,clone(L.hcols||{}));
   if(Array.isArray(SITE.sources))S.sources=clone(SITE.sources);
   if(Array.isArray(SITE.pools))S.pools=clone(SITE.pools);
-  if(Array.isArray(SITE.p2pPools))S.p2pPools=clone(SITE.p2pPools);
+  if(Array.isArray(SITE.p2pPools))S.p2pPools=clone(SITE.p2pPools);if(SITE.poolinfo&&typeof SITE.poolinfo==="object")S.poolinfo=clone(SITE.poolinfo);
   if(SITE.scan){if(SITE.scan.base)S.scan.base=SITE.scan.base;if(SITE.scan.pool)S.scan.pool=SITE.scan.pool}}
 function migrate(){if(S.notesOrder!=="manual"){S.notes.reverse();S.notesOrder="manual"}S.sources=S.sources.filter(s=>s.url!=="https://tnexplore.com/api/blocks/tip"&&s.url!=="https://tnexplore.com/api/mining/hashrate"&&s.url!=="https://tnexplore.com/api/mining/miner-summary?since=1d"&&s.url!=="https://tnexplore.com/api/address/{address}");
   const rn={"Network hashrate":"Network Hashrate","Address balance":"Address Balance","Who found blocks (24h)":"Who Found Blocks (24h)"};
@@ -698,8 +699,16 @@ function loadBest(){let a=null,b=null;
   return a&&(!b||(a.savedAt||0)>=(b.savedAt||0))?a:(b||a)}
 let saveTimer=null,dirty=false;
 function setSave(t,st){const e=document.getElementById("savestate");if(!e)return;e.className=st||"";e.textContent=st==="saved"?t+" ✓":t}
+// What is saved (here and in the cloud) leaves out the pool history that comes from the shared files; it is read from them again on the next visit.
+function slim(o){
+  if(!o||typeof o!=="object")return o;let c=o;
+  const b=o.blocks,y=o.pays;
+  if(b&&b.seed){c=Object.assign({},c);c.blocks=Object.assign({},b);delete c.blocks.seen;delete c.blocks.addrs;delete c.blocks.seed;delete c.blocks.synced}
+  if(y&&y.seed){c=c===o?Object.assign({},c):c;c.pays=Object.assign({},y);["tx","days","addrs","seed","synced"].forEach(k=>delete c.pays[k])}
+  if(o.scan&&(o.scan.addrs||o.scan.nodeAddrs||o.scan.feeAddrs)){c=c===o?Object.assign({},c):c;c.scan=Object.assign({},o.scan);["addrs","nodeAddrs","feeAddrs","complete","top","nodeHeight"].forEach(k=>delete c.scan[k])}
+  return c}
 function save(){if(!loaded){setSave("Not saved: your saved data has not loaded","err");return}dirty=true;setSave("Saving…","saving");clearTimeout(saveTimer);saveTimer=setTimeout(()=>{
-  S.savedAt=Date.now();store.save(JSON.stringify(S),()=>{dirty=false;if(cloudHook)cloudHook();else setSave("Saved","saved")},e=>setSave("Could not save: "+((e&&e.message)||e),"err"))},600)}
+  if(linksHook)linksHook();S.savedAt=Date.now();store.save(JSON.stringify(slim(S)),()=>{dirty=false;if(cloudHook)cloudHook();else setSave("Saved","saved")},e=>setSave("Could not save: "+((e&&e.message)||e),"err"))},600)}
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
 function ask(msg,cancel=true){return new Promise(res=>{const d=document.getElementById("dlg");document.getElementById("dmsg").textContent=msg;document.getElementById("dno").hidden=!cancel;
   const done=v=>{d.close();res(v)};document.getElementById("dok").onclick=()=>done(true);document.getElementById("dno").onclick=()=>done(false);d.onclose=()=>res(false);d.showModal()})}
@@ -723,7 +732,15 @@ function showTab(id){
   if(id==="addresses")aaShow();
   if(id==="live"&&S.live.auto&&Date.now()-liveLast>=S.live.mins*60000)refresh(true);
 }
-TABS.forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;b.dataset.k=k;if(k==="backup")b.className="owner-only";b.setAttribute("role","tab");b.onclick=()=>showTab(k);$("tabs").appendChild(b)});
+const tabOrder=()=>{const keys=TABS.map(t=>t[0]),r=((S.layout&&S.layout.taborder)||[]).filter(k=>keys.includes(k));keys.forEach(k=>{if(!r.includes(k))r.push(k)});return r};
+let tabArr=false;
+function buildTabs(){
+  const nav=$("tabs"),sel=(nav.querySelector("[aria-selected=true]")||{dataset:{}}).dataset.k;nav.innerHTML="";
+  tabOrder().forEach(k=>{const l=TABS.find(t=>t[0]===k)[1],b=document.createElement("button");b.textContent=l;b.dataset.k=k;if(k==="backup")b.className="owner-only";b.setAttribute("role","tab");b.setAttribute("aria-selected",k===sel?"true":"false");b.onclick=()=>showTab(k);nav.appendChild(b);
+    if(tabArr&&IS_OWNER)["-1","1"].forEach(d=>{const m=document.createElement("button");m.className="ghost owner-only";m.type="button";m.dataset.tmv=k+":"+d;m.textContent=d==="-1"?"\u2039":"\u203a";m.title=d==="-1"?"Move this tab left":"Move this tab right";m.setAttribute("aria-label",m.title);m.style.padding="2px 6px";nav.appendChild(m)})});
+  const a=document.createElement("button");a.type="button";a.id="tabarr";a.className="owner-only";a.textContent=tabArr?"Done":"\u21c4 Arrange";a.title="Rearrange the tabs";a.onclick=()=>{tabArr=!tabArr;buildTabs()};nav.appendChild(a)}
+$("tabs").addEventListener("click",e=>{const m=e.target.closest("[data-tmv]");if(!m||!IS_OWNER)return;const[k,d]=m.dataset.tmv.split(":"),o=tabOrder(),i=o.indexOf(k),j=i+Number(d);if(i<0||j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.layout.taborder=o;save();buildTabs()});
+buildTabs();
 
 const RTP="\u200bH";
 function rtClean(h){const t=document.createElement("template");t.innerHTML=h;const ok={B:1,STRONG:1,I:1,EM:1,U:1,BR:1,DIV:1,P:1};
@@ -752,7 +769,7 @@ function isDark(){const t=S.layout&&S.layout.theme;return t==="dark"||(t!=="ligh
 function applyTheme(){const d=isDark();document.documentElement.setAttribute("data-theme",d?"dark":"light");const b=$("themebtn");if(b){b.textContent="Dark Mode: "+(d?"On":"Off");b.setAttribute("aria-pressed",String(d))}}
 $("themebtn").onclick=()=>{S.layout.theme=isDark()?"light":"dark";applyTheme();save()};
 try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(!S.layout.theme)applyTheme()})}catch(e){}
-function renderAll(){[applyTheme,renderPoolsTab,fillPool,fillScan,fillLive,renderLive,renderLinks,renderNotes,renderChain,renderPools,renderLatest,renderStats,renderChainNote,renderRigs,renderCal,renderAG].forEach(f=>{try{f()}catch(e){report(e,f.name)}})}
+function renderAll(){buildTabs();[applyTheme,renderPoolsTab,fillPool,fillLive,renderLive,renderLinks,renderNotes,renderChain,renderPools,renderLatest,renderStats,renderChainNote,renderRigs,renderCal,renderAG].forEach(f=>{try{f()}catch(e){report(e,f.name)}})}
 
 const today=()=>new Date().toISOString().slice(0,10);
 function endNoteEdit(){editNote=null;$("nbtn").textContent="Save Note";$("ncancel").hidden=true;$("nform").reset();rtSet($("nbody"),"")}
@@ -901,11 +918,12 @@ $("statsbody").addEventListener("click",e=>{
   const i=ord.indexOf(k),j=i+d;if(i<0||j<0||j>=ord.length)return;[ord[i],ord[j]]=[ord[j],ord[i]];S.layout.statorder=ord;save();renderStats()});
 async function loadBalances(onlyMissing,only){
   const base=explorerBase(),list=(only||[...S.addresses.map(a=>a.addr),...S.wgroups.flatMap(g=>g.addrs),...S.rigs.list.map(r=>r.addr),...Object.values(S.poolwatch).flat(),...poolList.addrs]).filter((a,j,r)=>a&&r.indexOf(a)===j&&!(onlyMissing&&ADB[a]&&!ADB[a].err));let n=0;
-  const own=new Set([...S.addresses.map(a=>a.addr),...S.wgroups.flatMap(g=>g.addrs),...S.rigs.list.map(r=>r.addr),...Object.values(S.poolwatch).flat()]); // your own addresses stay live; pool miners come from the chain data
+  const own=new Set([...S.addresses.map(a=>a.addr),...S.wgroups.flatMap(g=>g.addrs),...S.rigs.list.map(r=>r.addr)]); // your own addresses stay live; pool miners come from the chain data
   const run=async()=>{while(n<list.length){const a=list[n++];
     try{const j=await jget(base+"/api/address/"+encodeURIComponent(a)+"?limit=1&sort=desc",{live:own.has(a)}),h=(j&&j.txHistory)||{};
       const id=Array.isArray(h.txids)&&h.txids.length&&typeof h.txids[0]==="string"?h.txids[0]:undefined;let lt;
-      if(id&&!only){lt=TXT[id];if(lt===undefined){try{const tx=await jget(base+"/api/tx/"+encodeURIComponent(id)),t=tms(tx&&tx.time);if(t!==undefined){TXT[id]=t;lt=t}}catch(e){}}}
+      if(id&&!only){lt=TXT[id];if(lt===undefined){try{const c=chainTxOf(id,true);if(c){lt=tms(c.time);TXT[id]=lt}}catch(e){}}
+      if(lt===undefined){try{const tx=await jget(base+"/api/tx/"+encodeURIComponent(id)),t=tms(tx&&tx.time);if(t!==undefined){TXT[id]=t;lt=t}}catch(e){}}}
       ADB[a]={tx:Number(h.txCount)||0,recv:(Number(h.totalReceivedSat)||0)/1e8,sent:(Number(h.totalSentSat)||0)/1e8,bal:(Number(h.balanceSat)||0)/1e8,lastT:lt,lastX:id,at:Date.now()}}
     catch(e){ADB[a]={err:(e&&e.message)||String(e),at:Date.now()}}}};
   await Promise.all(Array.from({length:Math.min(4,list.length)},run));
@@ -978,10 +996,10 @@ function renderLinks(){
   const g={};S.links.forEach(l=>(g[l.cat||"Other"]??=[]).push(l));
   const L=(S.layout.lcats=S.layout.lcats||[]);if(!L.length)Object.keys(g).sort().forEach(c=>L.push(c));Object.keys(g).forEach(c=>{if(!L.includes(c))L.push(c)});S.layout.lcats=L.filter(c=>g[c]);
   const col=(S.layout.lcol=S.layout.lcol||{});
-  const row=l=>`<div class="todo"><span class="ud"><button class="ghost" data-lm="${l.id}:-1" aria-label="Move up">▲</button><button class="ghost" data-lm="${l.id}:1" aria-label="Move down">▼</button></span><button class="ghost" data-le="${l.id}" title="Edit" aria-label="Edit">✏️</button><button class="x" data-id="${l.id}" aria-label="Delete link">✕</button><span><a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">${esc(l.title)}</a> <small>${esc(l.url)}</small></span></div>`;
+  const row=l=>`<div class="todo"><span class="ud owner-only"><button class="ghost" data-lm="${l.id}:-1" aria-label="Move up">▲</button><button class="ghost" data-lm="${l.id}:1" aria-label="Move down">▼</button></span><button class="ghost owner-only" data-le="${l.id}" title="Edit" aria-label="Edit">✏️</button><button class="x owner-only" data-id="${l.id}" aria-label="Delete link">✕</button><span><a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">${esc(l.title)}</a> <small>${esc(l.url)}</small></span></div>`;
   $("llist").innerHTML=S.layout.lcats.map(c=>{const open=!col[c],ce=esc(c);
     const head=lcEdit===c?`<form class="row" data-lcform="${ce}" style="gap:8px;margin:14px 0 4px;align-items:center"><input name="n" value="${ce}" maxlength="40" aria-label="Category name" style="max-width:260px"><button class="btn" type="submit">Save</button><button class="ghost" type="button" data-lccancel="1">Cancel</button></form>`
-      :`<h3 style="margin:14px 0 4px;display:flex;align-items:center;gap:8px"><button class="ghost" data-lcc="${ce}" aria-label="Show or hide this category">${open?"▾":"▸"}</button><span class="ud"><button class="ghost" data-lcm="${ce}|-1" aria-label="Move up">▲</button><button class="ghost" data-lcm="${ce}|1" aria-label="Move down">▼</button></span><button class="ghost" data-lce="${ce}" title="Edit" aria-label="Edit category name">✏️</button>${ce}</h3>`;
+      :`<h3 style="margin:14px 0 4px;display:flex;align-items:center;gap:8px"><button class="ghost" data-lcc="${ce}" aria-label="Show or hide this category">${open?"▾":"▸"}</button><span class="ud owner-only"><button class="ghost" data-lcm="${ce}|-1" aria-label="Move up">▲</button><button class="ghost" data-lcm="${ce}|1" aria-label="Move down">▼</button></span><button class="ghost owner-only" data-lce="${ce}" title="Edit" aria-label="Edit category name">✏️</button>${ce}</h3>`;
     return `<div class="lcat">${head}${open?g[c].map(row).join(""):""}</div>`}).join("")||'<p class="empty">No links yet.</p>';
   const find=id=>S.links.find(l=>String(l.id)===String(id));
   $("llist").querySelectorAll(".x").forEach(b=>b.onclick=async()=>{if(await ask("Delete this link?")){const l=find(b.dataset.id);if(l===editLink)endLinkEdit();S.links=S.links.filter(x=>x!==l);save();renderLinks()}});
@@ -1239,8 +1257,6 @@ function wireControls(){
   document.querySelector("main").addEventListener("click",e=>{
     const as=e.target.closest("[data-asort]");
     if(as){const c=as.dataset.asort;addrSort=addrSort.k!==c?{k:c,d:-1}:addrSort.d<0?{k:c,d:1}:{k:"",d:-1};renderAddrs();return}
-    const ss=e.target.closest("[data-ssort]");
-    if(ss){const k=ss.dataset.ssort;scanSort={k,d:scanSort.k===k?-scanSort.d:(k==="a"||k==="role"?1:-1)};renderScanOut();return}
     const cs=e.target.closest("[data-csort]");
     if(cs){const k=cs.dataset.csort;chainSort={k,d:chainSort.k===k?-chainSort.d:-1};chainShown=100;renderChain();return}
     if(e.target.closest("[data-cmore]")){chainShown+=200;renderChain();return}
@@ -1262,9 +1278,9 @@ wireControls();
 
 /* Scanning, import and setup tools that only the owner sees. Everyone else uses the shared data. */
 function ownerLock(){
-  ["txchain","mnread","mnblocks","mnstop","tgnew","tgold","tgstop","np2go","scanbtn","scanstop"].forEach(id=>{const e=$(id);if(e)e.classList.add("owner-only")});
+  ["txchain","mnread","mnblocks","mnstop","tgnew","tgold","tgstop","np2go"].forEach(id=>{const e=$(id);if(e)e.classList.add("owner-only")});
   const bm=$("mnbmode");if(bm&&bm.closest("label"))bm.closest("label").classList.add("owner-only");
-  const only=new Set(["Backup","Chain Copy","Data Sources","Pools","Find Addresses Based on Pool"]);
+  const only=new Set(["Backup","Chain Copy","Data Sources","Pools","Add a Link"]);
   document.querySelectorAll("main > section > .panel").forEach(p=>{const h=p.querySelector("h2");if(h&&only.has(p.dataset.k||h.textContent.trim()))p.classList.add("owner-only")})}
 function setupMove(){
   document.querySelectorAll("main > section").forEach(sec=>{
@@ -1285,21 +1301,6 @@ function setupMove(){
 
 function scanAll(){return Object.assign({},S.scan.addrs,S.scan.nodeAddrs)}
 function hasAddrSource(){const P=S.pool;return !!(P.listUrl||(P.extra||"").trim()||Object.keys(scanAll()).length||(S.pays&&S.pays.url))}
-let scanning=false,scanStop=false;
-function scanSay(t){$("scanstatus").innerHTML="<small>"+esc(t)+"</small>"}
-let scanSort={k:"total",d:-1};
-function renderScanOut(){
-  const all=scanAll(),fee=(S.scan.feeAddrs||[]).filter(a=>!all[a]),show=$("feeshow").checked;
-  const miners=Object.entries(all).map(([a,v])=>({a,role:"Miner",n:v.n,total:v.total,last:v.last}));
-  if(!miners.length&&!fee.length){$("scanout").innerHTML='<p class="empty">Nothing found yet.</p>';return}
-  const k=scanSort.k,d=scanSort.d;
-  const rows=miners.concat(show?fee.map(a=>({a,role:"Fee Wallet"})):[]);
-  rows.sort((x,y)=>{const a=x[k],b=y[k],au=a===undefined||a===null,bu=b===undefined||b===null;if(au&&bu)return 0;if(au)return 1;if(bu)return-1;return(typeof a==="string"?a.localeCompare(b):a-b)*d});
-  const cols=[["a","Address",""],["role","Role",""],["n","Payouts","n"],["total","Total Received (NORTH)","n"],["last","Last Paid",""]];
-  const th=cols.map(([c,l,cls])=>`<th${cls?' class="n"':""} data-ssort="${c}" style="cursor:pointer" title="Sort by this column">${l}${k===c?(d<0?" ▼":" ▲"):""}</th>`).join("");
-  const body=rows.map(r=>r.role==="Miner"?`<tr><td>${addrLink(r.a)}</td><td>Miner</td><td class="n">${r.n}</td><td class="n">${esc(nf(r.total))}</td><td>${esc(fmtTime(r.last))}</td></tr>`:`<tr><td>${addrLink(r.a)}</td><td>Fee Wallet</td><td class="n">–</td><td class="n">–</td><td>–</td></tr>`).join("");
-  $("scanout").innerHTML=`<p><small>${miners.length} miners, ${fee.length} fee-wallet addresses.</small></p><div class="scroll"><table style="min-width:0"><thead><tr>${th}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total Miners (${miners.length})</td><td></td><td class="n">${miners.reduce((t,m)=>t+m.n,0)}</td><td class="n">${esc(nf(miners.reduce((t,m)=>t+m.total,0)))}</td><td></td></tr></tfoot></table></div>`}
-function fillScan(){const f=$("scanform");f.base.value=S.scan.base;f.pool.value=S.scan.pool;renderScanOut();syncPoolSel()}
 async function jget(url,o){
   if(!(o&&o.live)){
     try{if(/\/api\/(address|tx|block|mining\/miner-summary)\b/.test(url))await chainReady}catch(e){} // wait for the shared chain data on first load
@@ -1366,61 +1367,6 @@ async function chainAnswer(url){
   for(let k=0;k<lim;k++){const x=asc?off+k:n-1-(off+k);if(x<0||x>=n)break;const t=CH.txs[list[x]];ids.push(t[2]);hs[t[2]]=t[0]}
   const r=ai===undefined?0:CHI.recv[ai],sn=ai===undefined?0:CHI.sent[ai];
   return{txHistory:{txids:ids,blockHeightsByTxid:hs,txCount:n,listedTxCount:n,balanceSat:r-sn,totalReceivedSat:r,totalSentSat:sn,indexedHeight:CH.tip}}}
-function absorb(tx,pool,A){
-  const vin=tx.vin||[],adr=v=>v.scriptSig&&v.scriptSig.address;
-  if(!vin.some(v=>adr(v)===pool))return;
-  const other=vin.filter(v=>adr(v)!==pool),fee=(tx.fee&&tx.fee.amount)||0;
-  const change=other.length?other.reduce((t,v)=>t+(v.value||0),0)-fee:null;
-  const ins=new Set(vin.map(adr).filter(Boolean));
-  for(const o of tx.vout||[]){
-    const a=o.scriptPubKey&&o.scriptPubKey.address;
-    if(!a||ins.has(a))continue;
-    if(change!==null&&Math.abs(o.value-change)<0.00000002)continue;
-    const r=A[a]||(A[a]={n:0,total:0,first:tx.time,last:tx.time});
-    r.n++;r.total+=o.value;r.first=Math.min(r.first,tx.time);r.last=Math.max(r.last,tx.time)}}
-async function runScan(){
-  if(scanning)return;const f=$("scanform");
-  const base=f.base.value.trim().replace(/\/+$/,""),pool=f.pool.value.trim();
-  if(!base||!pool){scanSay("Enter the explorer address and the pool payout address first.");return}
-  S.scan.base=base;S.scan.pool=pool;
-  if(CH){const r=derivePool();save();renderScanOut();poolSay(r);if(S.pool.url&&hasAddrSource())refresh();return}
-  scanning=true;scanStop=false;$("scanbtn").disabled=true;$("scanstop").hidden=false;
-  let errs=0,lastErr="",done=0,todoN=0,total=0,listed=0;
-  try{
-    const ids=[],seen=new Set();
-    for(let off=0;;off+=1000){
-      const a=await jget(`${base}/api/address/${encodeURIComponent(pool)}?limit=1000&offset=${off}&sort=desc`),h=a.txHistory||{};
-      total=h.txCount||total;listed=h.listedTxCount||listed;
-      const page=(h.txids||[]).filter(t=>!seen.has(t));
-      if(!page.length)break;
-      page.forEach(t=>{seen.add(t);ids.push(t)});
-      scanSay("Listing transactions… "+ids.length);
-      if(ids.length>=(listed||total)||ids.length>=total)break}
-    const stopAt=S.scan.complete?S.scan.top:null,k=stopAt?ids.indexOf(stopAt):-1;
-    const todo=k>=0?ids.slice(0,k):ids;todoN=todo.length;
-    if(k<0)S.scan.addrs={};
-    const A=S.scan.addrs;let i=0;
-    const worker=async()=>{while(!scanStop&&i<todo.length){const id=todo[i++];
-      try{absorb(await jget(`${base}/api/tx/${id}`),pool,A)}catch(e){errs++;lastErr=e.message||String(e)}
-      done++;if(done%10===0||done===todoN)scanSay(`Checked ${done} of ${todoN} transactions, ${Object.keys(A).length} addresses found so far`);
-      if(done%50===0){save();renderScanOut()}}};
-    await Promise.all(Array.from({length:4},worker));
-    S.scan.complete=!scanStop&&errs===0;S.scan.top=ids[0]||S.scan.top;
-    let msg=`${scanStop?"Stopped":"Done"}. Checked ${done} of ${todoN} transactions and found ${Object.keys(A).length} addresses.`;
-    if(listed&&total&&listed<total)msg+=` The explorer only lists the newest ${listed} of ${total} transactions for this address, so older payouts can't be reached this way.`;
-    if(errs)msg+=` ${errs} transactions could not be read (${lastErr}).`+(/fetch/i.test(lastErr)?' "Failed to fetch" usually means the explorer does not allow other pages to read its data (CORS).':"");
-    scanSay(msg);
-  }catch(e){
-    const m=(e&&e.message)||String(e);
-    scanSay("Could not read the explorer ("+m+")."+(/fetch/i.test(m)?' "Failed to fetch" usually means the explorer does not allow other pages to read its data (CORS), or the address is wrong.':""));
-  }finally{
-    scanning=false;$("scanbtn").disabled=false;$("scanstop").hidden=true;save();renderScanOut();
-    if(S.pool.url&&hasAddrSource())refresh()}
-}
-$("scanform").onsubmit=e=>{e.preventDefault();runScan()};
-$("scanstop").onclick=()=>{scanStop=true};
-$("feeshow").onchange=renderScanOut;
-
 let CH=null,CHX=null,chainSort={k:"bal",d:-1},chainShown=100;
 let chainMsg="",noteEditing=false;
 function chainSay(t){chainMsg=t;renderChainStatus()}
@@ -1480,8 +1426,7 @@ function analyzeKnown(){
     p.info=`${Object.keys(r.A).length} miners, ${r.fee.size} fee-wallet addresses`;out.push(p.name+": "+p.info)});
   return out.join(". ")}
 function renderPools(){
-  $("poollist").innerHTML=S.pools.map((p,i)=>`<div class="todo" style="align-items:flex-start"><button class="ghost" data-pe="${i}" title="Edit" aria-label="Edit">✏️</button><button class="x" data-i="${i}" aria-label="Delete pool">✕</button><span><b>${esc(p.name)}</b>${p.web&&safeUrl(p.web)?` <small><a href="${esc(safeUrl(p.web))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">${esc(niceUrl(p.web))} ↗</a></small>`:""}<br><small style="word-break:break-all">${addrFull(p.addr)}</small>${p.info?`<br><small>${esc(p.info)}</small>`:""}${p.notes?`<br><small style="white-space:pre-wrap">${esc(p.notes)}</small>`:""}</span></div>`).join("")||'<p class="empty">No pools yet.</p>';
-  syncPoolSel()}
+  $("poollist").innerHTML=S.pools.map((p,i)=>`<div class="todo" style="align-items:flex-start"><button class="ghost" data-pe="${i}" title="Edit" aria-label="Edit">✏️</button><button class="x" data-i="${i}" aria-label="Delete pool">✕</button><span><b>${esc(p.name)}</b>${p.web&&safeUrl(p.web)?` <small><a href="${esc(safeUrl(p.web))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">${esc(niceUrl(p.web))} ↗</a></small>`:""}<br><small style="word-break:break-all">${addrFull(p.addr)}</small>${p.info?`<br><small>${esc(p.info)}</small>`:""}${p.notes?`<br><small style="white-space:pre-wrap">${esc(p.notes)}</small>`:""}</span></div>`).join("")||'<p class="empty">No pools yet.</p>';}
 function renderChain(){
   if(!CHX){$("chaintbl").innerHTML='<p class="empty">Import a chain file to see addresses here.</p>';$("chaincount").textContent="";return}
   const q=$("chainq").value.trim().toLowerCase(),k=chainSort.k,d=chainSort.d;
@@ -1492,7 +1437,6 @@ function renderChain(){
   const body=rows.slice(0,chainShown).map((r,i)=>`<tr><td class="n">${fmt(i+1,0)}</td><td>${addrLink(r.a)}</td><td class="n">${nf(r.bal/1e8)}</td><td class="n">${nf(r.recv/1e8)}</td><td class="n">${nf(r.sent/1e8)}</td><td class="n">${r.tx}</td><td class="n">${r.mined}</td><td class="n">${esc(new Date(r.last*1000).toLocaleDateString())}</td></tr>`).join("");
   $("chaintbl").innerHTML=`<div class="scroll"><table class="dense" style="width:100%"><thead><tr><th class="n">#</th><th>Address</th>${th}</tr></thead><tbody>${body}</tbody></table></div>`+(rows.length>chainShown?'<p><button class="ghost" data-cmore="1">Show More</button></p>':"")}
 function derivePool(){skippedScan.clear();S.scan.addrs={};S.scan.complete=false;S.scan.top=null;const r=analyzePool(CH,S.scan.pool);S.scan.nodeAddrs=r.A;S.scan.feeAddrs=[...r.fee];S.scan.nodeHeight=CH.tip;return r}
-function poolSay(r){const n=S.scan.pool;scanSay(r.found?`${Object.keys(r.A).length} miners and ${r.fee.size} fee-wallet addresses found for ${n.slice(0,7)}...${n.slice(-6)} in the chain copy (up to block ${CH.tip}).`:"That payout address is not on the imported chain copy.")}
 function loadChain(text,o){
   let d;try{d=JSON.parse(text);if(d.v!==1||!Array.isArray(d.txs)||!Array.isArray(d.addrs))throw 0}catch(e){chainSay("That file is not a chain file from export_chain.py.");return}
   loadChainObj(d,o,text)}
@@ -1500,9 +1444,9 @@ function loadChainObj(d,o,text){
   CH=d;CHX=buildIndex(d);analyzeKnown();chainShown=100;renderChain();renderPools();renderLatest();
   chainMsg="";renderChainStatus();
   try{chainToAAD()}catch(e){report(e,"chain addresses")}
-  if(o.derive){S.scan.pool=($("scanform").elements.pool.value||S.scan.pool).trim();const r=derivePool();save();renderScanOut();poolSay(r);if(S.pool.url&&hasAddrSource())refresh()}
+  if(o.derive){derivePool();save();if(S.pool.url&&hasAddrSource())refresh()}
   if(o.shared){const r=analyzePool(CH,S.scan.pool);
-    if(S.scan.nodeHeight!==CH.tip||JSON.stringify(r.A)!==JSON.stringify(S.scan.nodeAddrs)){const r2=derivePool();save();renderScanOut();poolSay(r2);if(S.pool.url&&hasAddrSource())refresh()}}
+    if(S.scan.nodeHeight!==CH.tip||JSON.stringify(r.A)!==JSON.stringify(S.scan.nodeAddrs)){derivePool();save();if(S.pool.url&&hasAddrSource())refresh()}}
   if(o.persist&&text)idb({w:1,k:"chain",v:text}).catch(e=>chainSay("It could not be kept in this browser ("+((e&&e.message)||e)+"), so import it again next time."))}
 // The shared chain files in the data folder next to this page: one small index plus one file per 5,000 blocks.
 async function loadShared(){
@@ -1524,23 +1468,12 @@ async function loadSharedInner(){
       for(const t of p.txs)txs.push([t[0],t[1],t[2],t[3],t[4].map(re),t[5].map(re)])}
     loadChainObj({v:1,tip:m.tip,tipHash:m.tipHash,generated:m.generated,addrs,txs,shared:true},{shared:true})
   }catch(e){chainSay("The shared chain data could not be loaded ("+((e&&e.message)||e)+").")}}
-function setPoolAddr(){
-  const f=$("scanform"),b=f.elements.base.value.trim().replace(/\/+$/,"");
-  S.scan.pool=f.elements.pool.value.trim();if(b)S.scan.base=b;
-  if(CH){const r=derivePool();renderScanOut();poolSay(r)}
-  syncPoolSel();save();if(S.pool.url&&hasAddrSource())refresh()}
-$("scanform").elements.pool.onchange=setPoolAddr;$("scanform").elements.base.onchange=setPoolAddr;
 $("chainimp").onclick=()=>$("chainfile").click();
 $("chainfile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;chainSay("Reading the file…");
   const r=new FileReader();r.onload=()=>loadChain(r.result,{persist:true,derive:true});r.readAsText(f)};
 $("chainq").oninput=()=>{chainShown=100;renderChain()};
 let editPool=null;
-function syncPoolSel(){
-  const sel=$("poolsel"),v=$("scanform").elements.pool.value.trim();
-  sel.innerHTML=S.pools.map(p=>`<option value="${esc(p.addr)}">${esc(p.name)}</option>`).join("")+'<option value="__other">Other Address…</option>';
-  const known=S.pools.some(p=>p.addr===v);
-  sel.value=known?v:"__other";$("poolother").hidden=known;$("poolfull").innerHTML=known?addrFull(v):""}
-function poolsChanged(){save();if(CH)analyzeKnown();renderPools();fillScan()}
+function poolsChanged(){save();if(CH)analyzeKnown();renderPools()}
 function endPoolEdit(){editPool=null;$("pbtn").textContent="Add Pool";$("pcancel").hidden=true;$("poolform").reset()}
 $("pcancel").onclick=endPoolEdit;
 $("poolform").onsubmit=e=>{e.preventDefault();const f=e.target.elements,v={name:f.pname.value.trim(),addr:f.paddr.value.trim(),web:f.pweb.value.trim(),notes:f.pnotes.value.trim()};
@@ -1552,10 +1485,6 @@ $("poollist").onclick=e=>{
   const x=e.target.closest(".x"),ed=e.target.closest("[data-pe]");
   if(x){const i=Number(x.dataset.i);if(S.pools[i]===editPool)endPoolEdit();S.pools.splice(i,1);poolsChanged();return}
   if(ed){const p=S.pools[Number(ed.dataset.pe)],fm=$("poolform"),f=fm.elements;editPool=p;f.pname.value=p.name;f.paddr.value=p.addr;f.pweb.value=p.web||"";f.pnotes.value=p.notes||"";$("pbtn").textContent="Save Changes";$("pcancel").hidden=false;fm.scrollIntoView&&fm.scrollIntoView()}};
-$("poolsel").onchange=()=>{const v=$("poolsel").value,f=$("scanform").elements;
-  if(v==="__other"){$("poolother").hidden=false;f.pool.value="";f.pool.focus&&f.pool.focus();return}
-  f.pool.value=v;setPoolAddr()};
-
 let LB=null,LBerr="",lbBusy=false,lbLast=0;
 function explorerBase(){return(S.scan&&S.scan.base||"https://tnexplore.com").replace(/\/+$/,"")}
 function ago(t){const x=Math.max(0,Math.round(Date.now()/1000-t));return x<90?x+" seconds ago":x<5400?Math.round(x/60)+" minutes ago":Math.round(x/3600)+" hours ago"}
@@ -2120,6 +2049,7 @@ function blAll(){
 const POOL_SITES={northp2pool:"https://gitlab.com/ironfist-2000/northp2pool",polarka:"https://polarka.org/",ironpool:"https://ironpoolmining.com/north.html",ariapool:"https://pool.ariabrain.com/north.html"};
 function poolSite(name){
   const pn=(name||"").toLowerCase().trim();if(!pn)return null;
+  {const pi=(S.poolinfo||{})[pn];if(pi&&pi.web&&safeUrl(pi.web))return pi.web}
   const k=Object.keys(POOL_SITES).find(x=>pn.includes(x)||x.includes(pn));
   if(k)return POOL_SITES[k];
   const p=(S.pools||[]).find(x=>(x.name||"").toLowerCase()===pn);
@@ -2737,7 +2667,7 @@ async function aaLoad(a,force){
     const hd=await g("desc"),tx=Number(hd.txCount)||0,idL=(hd.txids||[])[0];let idF=idL;
     if(tx>1){const ha=await g("asc");idF=(ha.txids||[])[0]}
     if(tx>1&&idF===idL){try{const hz=await jget(base+"/api/address/"+enc+"?limit=1&offset="+(tx-1)+"&sort=desc"),id2=((hz.txHistory||{}).txids||[])[0];if(id2&&id2!==idL)idF=id2}catch(e){}}
-    const tt=async id=>{if(!id)return undefined;const d=TXD[id]||TXM[id];if(d&&typeof d.t==="number")return d.t;try{const t=await jget(base+"/api/tx/"+encodeURIComponent(id));return tms(t.time)}catch(e){return undefined}};
+    const tt=async id=>{if(!id)return undefined;const d=TXD[id]||TXM[id];if(d&&typeof d.t==="number")return d.t;try{const c=chainTxOf(id,true);if(c)return tms(c.time)}catch(e){}try{const t=await jget(base+"/api/tx/"+encodeURIComponent(id));return tms(t.time)}catch(e){return undefined}};
     const last=await tt(idL),first=idF===idL?last:await tt(idF);
     const listed=Number(hd.listedTxCount)||0;
     AAD[a]={ok:true,at:Date.now(),bal:(Number(hd.balanceSat)||0)/1e8,recv:(Number(hd.totalReceivedSat)||0)/1e8,sent:(Number(hd.totalSentSat)||0)/1e8,tx,first,last,fx:idF,lx:idL,listed,lim:!!(listed&&listed<tx)}
@@ -2981,18 +2911,25 @@ function poolFind(name){
   const sp=P2?null:(S.pools||[]).find(p=>{const n=String(p.name||"").toLowerCase();return n&&(n===k||n.includes(k)||k.includes(n))});
   return{name:P2?P2.name:sp?sp.name:name,P2,addr:sp&&sp.addr||undefined}}
 async function poolPop(name){
-  aiClose();const base=explorerBase(),F=poolFind(name),nm=F.name,k=nm.toLowerCase(),site=poolSite(nm);
+  aiClose();const base=explorerBase(),F=poolFind(name),nm=F.name,k=nm.toLowerCase(),site=poolSite(nm),PK=k.trim(),pinf=(S.poolinfo||{})[PK]||{};
   const pks=[...new Set((F.P2?[F.P2.name,F.P2.tag,...(F.P2.aliases||[])]:[nm]).filter(Boolean).map(x=>String(x).toLowerCase()))];
   const wrap=document.createElement("div");wrap.id="aipop";wrap.setAttribute("role","dialog");wrap.setAttribute("aria-modal","true");
   wrap.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:2000;padding:12px";
   const card=document.createElement("div");card.style.cssText="background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:16px;width:min(640px,96vw);max-height:92vh;overflow:auto";
   card.innerHTML=`<div style="display:flex;align-items:flex-start;gap:10px"><button class="ghost" type="button" id="ppclose" aria-label="Close">\u2715</button><b style="font-size:1.05rem">${esc(nm)}</b></div>
     ${site?`<p style="margin:8px 0">${xlink(site,"Pool Website")}</p>`:""}
+    ${pinf.desc?`<p style="margin:6px 0;white-space:pre-wrap">${esc(pinf.desc)}</p>`:""}
+    ${IS_OWNER?`<div class="owner-only" style="margin:8px 0;padding:8px;border:1px dashed var(--line);border-radius:8px"><label class="wide">Website Link<input id="ppWeb" placeholder="https://" value="${esc(pinf.web||"")}"></label><label class="wide">Short Description<textarea id="ppDesc" rows="2" maxlength="300">${esc(pinf.desc||"")}</textarea></label><button class="btn" type="button" id="ppSaveInfo">Save Pool Info</button> <small id="ppInfoMsg"></small></div>`:""}
     <p style="word-break:break-all;margin:8px 0">${F.addr?`<small>${esc(F.addr)}</small> ${addrTabs(F.addr)}`:`<small style="color:var(--muted)">No main address.</small>${poolTabs(nm)}`}</p>
-    <div id="ppInfo" style="margin-top:10px"></div>`;
+    <div id="ppInfo" style="margin-top:10px"></div>
+    <label class="wide" style="margin-top:10px">My Notes<textarea id="ppNote" rows="3" placeholder="Only you see these notes">${esc((S.poolnotes||{})[PK]||"")}</textarea></label>`;
   wrap.appendChild(card);document.body.appendChild(wrap);
   wrap.addEventListener("mousedown",e=>{if(e.target===wrap)aiClose()});
   card.querySelector("#ppclose").onclick=aiClose;
+  card.querySelector("#ppNote").oninput=e=>{S.poolnotes=S.poolnotes||{};const v=e.target.value;if(v.trim())S.poolnotes[PK]=v;else delete S.poolnotes[PK];save()};
+  const sv=card.querySelector("#ppSaveInfo");if(sv)sv.onclick=()=>{const w=card.querySelector("#ppWeb").value.trim(),d=card.querySelector("#ppDesc").value.trim(),m=card.querySelector("#ppInfoMsg");
+    if(w&&!safeUrl(w)){m.textContent="The link must start with http:// or https://";return}
+    S.poolinfo=S.poolinfo||{};if(w||d)S.poolinfo[PK]={web:w,desc:d};else delete S.poolinfo[PK];save();renderPoolsTab();poolPop(nm)};
   const info=()=>{
     const rows=(BL.rows||[]).filter(r=>r.type!=="address"&&pks.includes(String(r.who||"").toLowerCase())),cut=Date.now()-7*864e5;
     const last=rows.reduce((m,r)=>!m||r.h>m.h?r:m,null),first=rows.reduce((m,r)=>!m||r.h<m.h?r:m,null),D=F.P2?P2P.data[F.P2.name]:null;
