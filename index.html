@@ -2903,7 +2903,7 @@ function poolTabs(name,o){
   const tx=A?`<a href="#" data-txa="${esc(A)}" class="tabl" title="Show the transactions of this address" aria-label="Show the transactions of this address">\u{1F4E1}</a>`:`<a href="#" data-pptx="${esc(F.name)}" class="tabl" title="Show the transactions of the addresses this pool has paid" aria-label="Show the transactions of the addresses this pool has paid">\u{1F4E1}</a>`;
   let end="";
   if(site){const u=safeUrl(poolSite(F.name)||"");end=u?` <a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="tabl" title="Open the pool's website" aria-label="Open the pool's website">\u{1F517}</a>`:""}
-  else if(h)end=` <a href="${esc(safeUrl(explorerBase()+"/block-height/"+h))}" target="_blank" rel="noopener noreferrer" class="tabl" title="Open the pool's latest block on tnexplore" aria-label="Open the pool's latest block on tnexplore">\u{1F9ED}</a>`;
+  else if(h&&!F.P2)end=` <a href="${esc(safeUrl(explorerBase()+"/block-height/"+h))}" target="_blank" rel="noopener noreferrer" class="tabl" title="Open the pool's latest block on tnexplore" aria-label="Open the pool's latest block on tnexplore">\u{1F9ED}</a>`;
   return ` ${bl} ${tx}${end}${site||(o&&o.noweb)?"":web()}`}
 function poolBlocks(nm){blPoolFill();$("blkq").value="";$("blkpool").value=nm;if(BL.busy)BL.again=true;showTab("blocks")}
 function poolTxs(nm){const F=poolFind(nm),D=F.P2?P2P.data[F.P2.name]:null,l=Object.keys((D&&D.m)||{});if(!l.length)return;TX.over=l;$("txsearch").value="";$("txgroup").value="";$("txaddr").value="";showTab("txs");if(!TX.busy){TX.loaded=false;txApply()}}
