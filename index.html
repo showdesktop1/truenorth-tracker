@@ -833,7 +833,7 @@ $("statsbody").addEventListener("click",e=>{
 async function loadBalances(onlyMissing,only){
   const base=explorerBase(),list=(only||[...S.addresses.map(a=>a.addr),...S.wgroups.flatMap(g=>g.addrs),...S.rigs.list.map(r=>r.addr),...Object.values(S.poolwatch).flat(),...poolList.addrs]).filter((a,j,r)=>a&&r.indexOf(a)===j&&!(onlyMissing&&ADB[a]&&!ADB[a].err));let n=0;
   const run=async()=>{while(n<list.length){const a=list[n++];
-    try{const j=await jget(base+"/api/address/"+encodeURIComponent(a)+"?limit=1&sort=desc"),h=(j&&j.txHistory)||{};
+    try{const j=await jget(base+"/api/address/"+encodeURIComponent(a)+"?limit=1&sort=desc",{live:true}),h=(j&&j.txHistory)||{};
       const id=Array.isArray(h.txids)&&h.txids.length&&typeof h.txids[0]==="string"?h.txids[0]:undefined;let lt;
       if(id&&!only){lt=TXT[id];if(lt===undefined){try{const tx=await jget(base+"/api/tx/"+encodeURIComponent(id)),t=tms(tx&&tx.time);if(t!==undefined){TXT[id]=t;lt=t}}catch(e){}}}
       ADB[a]={tx:Number(h.txCount)||0,recv:(Number(h.totalReceivedSat)||0)/1e8,sent:(Number(h.totalSentSat)||0)/1e8,bal:(Number(h.balanceSat)||0)/1e8,lastT:lt,lastX:id,at:Date.now()}}
@@ -1216,7 +1216,42 @@ function renderScanOut(){
   const body=rows.map(r=>r.role==="Miner"?`<tr><td>${addrLink(r.a)}</td><td>Miner</td><td class="n">${r.n}</td><td class="n">${esc(nf(r.total))}</td><td>${esc(fmtTime(r.last))}</td></tr>`:`<tr><td>${addrLink(r.a)}</td><td>Fee Wallet</td><td class="n">–</td><td class="n">–</td><td>–</td></tr>`).join("");
   $("scanout").innerHTML=`<p><small>${miners.length} miners, ${fee.length} fee-wallet addresses.</small></p><div class="scroll"><table style="min-width:0"><thead><tr>${th}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total Miners (${miners.length})</td><td></td><td class="n">${miners.reduce((t,m)=>t+m.n,0)}</td><td class="n">${esc(nf(miners.reduce((t,m)=>t+m.total,0)))}</td><td></td></tr></tfoot></table></div>`}
 function fillScan(){const f=$("scanform");f.base.value=S.scan.base;f.pool.value=S.scan.pool;renderScanOut();syncPoolSel()}
-async function jget(url){const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+async function jget(url,o){
+  if(!(o&&o.live)){try{const c=await chainAnswer(url);if(c!==undefined)return c}catch(e){}}
+  const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+// Answers some explorer requests from the shared chain data, so tabs need no explorer scanning.
+// Address lookups are answered only while the chain copy is within 30 blocks of the latest block; transactions only when
+// they are at least 6 blocks deep. Coinbase transactions and block lookups still go to the explorer, because the chain
+// copy does not keep the reward tag that identifies pool blocks.
+let CHI=null;const CHF={t:0,tip:0,p:null};
+function chainFresh(){
+  if(!CH)return Promise.resolve(false);
+  if(typeof LB!=="undefined"&&LB&&typeof LB.height==="number"&&typeof lbLast!=="undefined"&&Date.now()-lbLast<300000)return Promise.resolve(LB.height-CH.tip<=30);
+  if(Date.now()-CHF.t<60000)return Promise.resolve(CHF.tip-CH.tip<=30);
+  if(!CHF.p)CHF.p=(async()=>{try{const r=await fetch(explorerBase()+"/api/blocks/tip"),j=await r.json();CHF.tip=Number(j&&j.height)||CH.tip}catch(e){CHF.tip=CH.tip}CHF.t=Date.now();CHF.p=null})();
+  return CHF.p.then(()=>CHF.tip-CH.tip<=30)}
+function chainTx(p){
+  const t=CH.txs[p],A=CH.addrs,cb=!!t[3];let si=0,so=0;
+  const vin=cb?[{coinbase:""}]:t[4].map(([i,v])=>{si+=v;return{scriptSig:{address:i<0?undefined:A[i]},value:v/1e8}});
+  const vout=t[5].map(([i,v])=>{so+=v;return{value:v/1e8,scriptPubKey:{address:i<0?undefined:A[i]}}});
+  return{txid:t[2],time:t[1],blockheight:t[0],confirmations:CH.tip-t[0]+1,fee:{amount:cb?0:(si-so)/1e8},vin,vout,_chain:1}}
+function chainTxOf(id,anyKind){
+  if(!CHI)return null;const p=CHI.tidx.get(id);if(p===undefined)return null;
+  const t=CH.txs[p];if(t[0]>CH.tip-6||(t[3]&&!anyKind))return null;return chainTx(p)}
+async function chainAnswer(url){
+  if(!CHI)return undefined;
+  const base=explorerBase();if(url.indexOf(base+"/api/")!==0)return undefined;
+  const rest=url.slice(base.length+5),q=rest.indexOf("?"),path=q<0?rest:rest.slice(0,q),qs=new URLSearchParams(q<0?"":rest.slice(q+1));
+  const m=/^(address|tx)\/(.+)$/.exec(path);if(!m)return undefined;
+  const key=decodeURIComponent(m[2]);
+  if(m[1]==="tx")return chainTxOf(key,false)||undefined;
+  if(!(await chainFresh()))return undefined;
+  const ai=CHI.aidx.get(key),list=ai===undefined?[]:CHI.atx[ai],n=list.length;
+  const lim=Math.min(1000,Math.max(1,Number(qs.get("limit"))||50)),off=Math.max(0,Number(qs.get("offset"))||0),asc=qs.get("sort")==="asc";
+  const ids=[],hs={};
+  for(let k=0;k<lim;k++){const x=asc?off+k:n-1-(off+k);if(x<0||x>=n)break;const t=CH.txs[list[x]];ids.push(t[2]);hs[t[2]]=t[0]}
+  const r=ai===undefined?0:CHI.recv[ai],sn=ai===undefined?0:CHI.sent[ai];
+  return{txHistory:{txids:ids,blockHeightsByTxid:hs,txCount:n,listedTxCount:n,balanceSat:r-sn,totalReceivedSat:r,totalSentSat:sn,indexedHeight:CH.tip}}}
 function absorb(tx,pool,A){
   const vin=tx.vin||[],adr=v=>v.scriptSig&&v.scriptSig.address;
   if(!vin.some(v=>adr(v)===pool))return;
@@ -1357,7 +1392,7 @@ function loadChainObj(d,o,text){
   if(o.persist&&text)idb({w:1,k:"chain",v:text}).catch(e=>chainSay("It could not be kept in this browser ("+((e&&e.message)||e)+"), so import it again next time."))}
 // The shared chain files in the data folder next to this page: one small index plus one file per 5,000 blocks.
 async function loadShared(){
-  try{await loadSharedInner()}finally{chainWait=false;try{aaRender()}catch(e){}}}
+  try{await loadSharedInner()}finally{chainWait=false;chainDone();try{aaRender()}catch(e){}}}
 async function loadSharedInner(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
@@ -2496,7 +2531,7 @@ $("oppanels").addEventListener("click",async e=>{
 nickBind($("oppanels"));
 /* ---- All Addresses and the address pop-up ---- */
 const AAD={},AA={page:1,busy:false,stop:false,req:new Set(),sel:new Set(),pageRows:[]};
-let chainWait=true;
+let chainWait=true,chainDone,chainReady=new Promise(r=>chainDone=r);
 const idbGet=k=>idb({k}),idbSet=(k,v)=>idb({w:1,k,v}).catch(()=>{});
 const AAKEY="truenorth-addr-details-v1";let aaOk=false;
 const aaTake=x=>{Object.keys(x||{}).forEach(a=>{if(x[a]&&x[a].ok&&!AAD[a])AAD[a]=x[a]})};
@@ -2507,11 +2542,13 @@ let aaPT=0;function aaPersist(){if(!aaOk)return;clearTimeout(aaPT);aaPT=setTimeo
 // A chain entry never goes stale by itself; Refresh (or Load All Details on a watched address) reads the explorer instead.
 function chainToAAD(){
   const ch=CH,n=ch.addrs.length,recv=new Float64Array(n),sent=new Float64Array(n),tx=new Uint32Array(n),first=new Float64Array(n).fill(Infinity),last=new Float64Array(n),fx=new Array(n),lx=new Array(n);
-  for(const[,time,id,,ins,outs]of ch.txs){
-    const seen=new Set();
+  const atx=new Array(n),tidx=new Map(),aidx=new Map();for(let i=0;i<n;i++){atx[i]=[];aidx.set(ch.addrs[i],i)}
+  for(let p=0;p<ch.txs.length;p++){const[,time,id,,ins,outs]=ch.txs[p];
+    tidx.set(id,p);const seen=new Set();
     for(const[i,v]of ins){if(i<0)continue;sent[i]+=v;seen.add(i)}
     for(const[i,v]of outs){if(i<0)continue;recv[i]+=v;seen.add(i)}
-    seen.forEach(i=>{tx[i]++;if(time<first[i]){first[i]=time;fx[i]=id}if(time>=last[i]){last[i]=time;lx[i]=id}})}
+    seen.forEach(i=>{tx[i]++;atx[i].push(p);if(time<first[i]){first[i]=time;fx[i]=id}if(time>=last[i]){last[i]=time;lx[i]=id}})}
+  CHI={atx,tidx,aidx,recv,sent};CHF.t=0;
   for(let i=0;i<n;i++){const a=ch.addrs[i];if(AAD[a]&&AAD[a].ok&&!AAD[a].chain)continue;
     AAD[a]={ok:true,chain:true,at:Infinity,bal:(recv[i]-sent[i])/1e8,recv:recv[i]/1e8,sent:sent[i]/1e8,tx:tx[i],first:first[i]===Infinity?undefined:first[i]*1000,last:tx[i]?last[i]*1000:undefined,fx:fx[i],lx:lx[i],listed:tx[i],lim:false}}
   if(aaOk)aaRender()}
@@ -2896,14 +2933,14 @@ function txFill(){
   if([...as.options].some(o=>o.value===av))as.value=av}
 async function txGet(id){
   if(TXD[id])return TXD[id];if(TXM[id])return TXM[id];
-  const tx=await jget(explorerBase()+"/api/tx/"+encodeURIComponent(id));
+  const tx=chainTxOf(id,true)||await jget(explorerBase()+"/api/tx/"+encodeURIComponent(id));
   const d={t:tms(tx.time),f:(tx.fee&&Number(tx.fee.amount))||0,
     i:(tx.vin||[]).map(v=>[(v&&v.scriptSig&&v.scriptSig.address)||"",v&&typeof v.value==="number"?v.value:0]),
     o:(tx.vout||[]).map(o=>[(o&&o.scriptPubKey&&o.scriptPubKey.address)||"",o&&typeof o.value==="number"?o.value:0])};
   if((tx.vin||[]).some(v=>v&&v.coinbase!==undefined))d.cb=1;
   caIngest(d);
   const poolSent=mnIngest(id,d);
-  if(!poolSent&&d.t!==undefined&&(Number(tx.confirmations)||0)>=6){TXD[id]=d;txCacheSave()}else TXM[id]=d;
+  if(!poolSent&&d.t!==undefined&&!tx._chain&&(Number(tx.confirmations)||0)>=6){TXD[id]=d;txCacheSave()}else TXM[id]=d;
   return d}
 async function txEnsure(ids,rid,label){
   const need=ids.filter(id=>!TXD[id]&&!TXM[id]);let done=0;
@@ -2924,9 +2961,11 @@ async function txListAll(base,a){
   if(c&&c.ids.length){c.ids.forEach(([id,h])=>{if(!seen.has(id)){ids.push(id);seen.add(id)}if(hs[id]===undefined)hs[id]=h});if(c.done)cnt=ids.length}
   return{ids,hs,count:cnt,idx:first.idx}}
 async function txFetchAddr(a){
+  await chainReady;
   try{const L=await txListAll(explorerBase(),a);TX.by[a]=L;TX.tip=Math.max(TX.tip||0,L.idx||0)}
   catch(e){TX.by[a]={err:(e&&e.message)||String(e),ids:[],hs:{}}}}
 async function txLoadIndex(rid){
+  await chainReady;
   const base=explorerBase(),addrs=txIndexAddrs();TX.by={};TX.h={};let done=0;
   await runPool(addrs,4,async a=>{
     try{TX.by[a]=await txListAll(base,a)}
@@ -3159,7 +3198,7 @@ function start(){if(started)return;started=true;
   step("theme",applyTheme);step("layout",setupMove);step("render",renderAll)}
 try{const d=loadBest();if(d)S=d}catch(e){report(e,"saved data")}
 norm();start();
-try{idb({k:"chain"}).then(t=>{if(t)loadChain(t,{})}).catch(()=>{}).then(loadShared)}catch(e){loadShared()}
+try{idb({k:"chain"}).then(t=>{if(t)loadChain(t,{})}).catch(()=>{}).then(loadShared).catch(()=>{})}catch(e){loadShared().catch(()=>{})}
 </script>
 </body>
 </html>
