@@ -149,7 +149,7 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
 <div id="topbar"><header>
   <h1>TrueNorth Mining Tracker</h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
-  <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><span id="acct" hidden><button class="ghost acctbtn owner-only" id="publish" type="button" title="Make this layout the default for everyone">Publish Layout</button> <button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
+  <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><span id="acct" hidden><button class="acctbtn owner-only" id="publish" type="button" title="Make this layout the default for everyone">Publish Layout</button> <button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
 <pre id="errbox" hidden style="margin:0;padding:10px 20px;background:#fde8e6;color:#8a1f17;white-space:pre-wrap;font-size:.85rem"></pre>
 <nav role="tablist" id="tabs"></nav></div>
@@ -451,6 +451,8 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
 <script id="embedded-data" type="application/json"></script>
 <script src="supabase.js"></script>
 <script id="account-code">
+// Table sorting, filters and page sizes the owner publishes as the starting view; visitors can still change their own
+var VIEW_KEYS=["sort","aasort","ptsort","txsort","blksort","usort","rsort","aahz","aaf","pthide","ptcol","pagesize","ptpage","tgmin","tgmax","tgslash","tgrand","blxall"];
 var cloudHook=null,SITE=null,IS_OWNER=false;
 try{SITE=JSON.parse(localStorage.getItem("truenorth-site-v1"))}catch(e){}
 try{IS_OWNER=localStorage.getItem("truenorth-owner-v1")==="1"}catch(e){}
@@ -461,7 +463,8 @@ function setOwner(on){IS_OWNER=!!on;document.documentElement.classList.toggle("o
 // what everyone gets by default: the order and visibility of sections, the Live Data setup and the pool list
 function buildSite(){
   const L=S.layout,hide={};Object.keys(L.hide||{}).forEach(k=>{if(!/^rig:/.test(k)&&k!=="chainnote")hide[k]=L.hide[k]});
-  return{v:1,layout:{panels:L.panels||{},hide,hcols:L.hcols||{},blocks:L.blocks||[],statorder:L.statorder||[]},
+  const view={};VIEW_KEYS.forEach(k=>{if(L[k]!==undefined)view[k]=JSON.parse(JSON.stringify(L[k]))});
+  return{v:1,layout:{panels:L.panels||{},hide,hcols:L.hcols||{},blocks:L.blocks||[],statorder:L.statorder||[],ptorder:L.ptorder||[],view},
     sources:S.sources||[],pools:S.pools||[],p2pPools:S.p2pPools||[],scan:{base:S.scan.base,pool:S.scan.pool}}}
 function siteProblems(cfg){
   const txt=JSON.stringify(cfg),mine=new Set();
@@ -666,7 +669,11 @@ function applySite(){
   if(IS_OWNER||!SITE||SITE.v!==1)return;
   const L=SITE.layout||{};
   S.layout.hide=Object.assign(clone(L.hide||{}),S.layout.hide||{}); // collapsing is each person's own; the published state is where they start
-  S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);
+  S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);S.layout.ptorder=clone(L.ptorder||[]);
+  const pristine=(k,v)=>v===undefined||v===null||(k==="pagesize"&&v===50)||(typeof v==="object"&&!Array.isArray(v)&&"k" in v&&!v.k);
+  Object.keys(L.view||{}).forEach(k=>{const d=L.view[k],g=S.layout[k];
+    if(pristine(k,g))S.layout[k]=clone(d);
+    else if(d&&g&&typeof d==="object"&&typeof g==="object"&&!Array.isArray(d)&&!Array.isArray(g)&&!("k" in d))S.layout[k]=Object.assign(clone(d),g)});
   S.layout.hcols=Object.assign({},S.layout.hcols,clone(L.hcols||{}));
   if(Array.isArray(SITE.sources))S.sources=clone(SITE.sources);
   if(Array.isArray(SITE.pools))S.pools=clone(SITE.pools);
@@ -883,7 +890,7 @@ function renderStats(){
   const ord=(S.layout.statorder||[]).filter(k=>POOLS.some(p=>p[0]===k));POOLS.forEach(p=>{if(!ord.includes(p[0]))ord.push(p[0])});
   const cells=f=>NS.map(c=>`<td class="n">${esc(f(c))}</td>`).join("");
   const poolRows=ord.map((k,i)=>{const P=POOLS.find(p=>p[0]===k),f=P[1];
-    const ud=`<span class="ud"><button class="ghost" data-statmv="${k}|-1"${i===0?" disabled":""} aria-label="Move earlier">\u25b2</button><button class="ghost" data-statmv="${k}|1"${i===ord.length-1?" disabled":""} aria-label="Move later">\u25bc</button></span>`;
+    const ud=`<span class="ud owner-only"><button class="ghost" data-statmv="${k}|-1"${i===0?" disabled":""} aria-label="Move earlier">\u25b2</button><button class="ghost" data-statmv="${k}|1"${i===ord.length-1?" disabled":""} aria-label="Move later">\u25bc</button></span>`;
     return `<tr><td rowspan="2" style="vertical-align:middle"><div class="ac">${ud}<span class="at" style="align-self:center"><b>${poolNameLink(k,k)}</b>${poolTabs(k,{site:true})}</span></div></td><td>Blocks</td>${cells(c=>cnt(f(c)))}</tr><tr><td>Share (%)</td>${cells(c=>pct(f(c),c.total))}</tr>`}).join("");
   $("statsbody").innerHTML=`<div class="scroll"><table class="dense" style="width:100%"><thead><tr><th colspan="2"></th>${NS_COLS.map(c=>`<th class="n">${esc(c[0])}</th>`).join("")}</tr></thead><tbody>`+rows.map(([l,f])=>`<tr><td colspan="2">${esc(l)}</td>${cells(f)}</tr>`).join("")+poolRows+`</tbody></table></div>`
     +(NSerr?`<p style="color:var(--danger)"><small>Could not load some statistics (${esc(NSerr)}).${/fetch/i.test(NSerr)?' "Failed to fetch" usually means the explorer does not allow other pages to read its data (CORS).':""}</small></p>`:"")}
@@ -2632,7 +2639,7 @@ function renderPoolsTab(){
     const info=P.p2p?p2Info(P,D,bmTxt):`<table class="dense" style="width:auto;margin:6px 0 10px"><tbody><tr><td><b>Main Address</b></td><td>${addrLink(P.addr)}</td></tr><tr><td><b>Blocks Mined</b></td><td>${bmTxt}</td></tr><tr><td><b>Total Balance</b></td><td>${mv(M.bal)}</td></tr><tr><td><b>Total Received</b></td><td>${mv(M.recv)}</td></tr><tr><td><b>Total Sent</b></td><td>${mv(M.sent)}</td></tr></tbody></table>`;
     const chk=(w,l)=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0 16px 0 0;font-size:.85rem"><input type="checkbox" data-pthide="${esc(k)}|${w}"${h[w]?" checked":""} style="width:auto;margin:0">${l}</label>`;
     const LL=TX.by[P.addr],sub=`${fmt(list.length,0)} address${list.length===1?"":"es"}${D?(P.p2p?` from ${fmt(D.done.length,0)} blocks found by this pool`:` from ${fmt(D.done.length,0)} payout transactions`):""}${LL&&!LL.err&&LL.count>LL.ids.length?` \u00b7 the explorer lists ${fmt(LL.ids.length,0)} of ${fmt(LL.count,0)} transactions of this address`:""}${view.length!==list.length?` \u00b7 ${fmt(view.length,0)} shown`:""}`;
-    const head=`<div style="display:flex;align-items:center;gap:8px"><button class="ghost" data-ptcol="${esc(k)}" aria-label="Show or hide this pool">${collapsed?"\u25b8":"\u25be"}</button><span class="ud"><button class="ghost" data-ptmv="${esc(k)}|-1"${pi===0?" disabled":""} aria-label="Move up">\u25b2</button><button class="ghost" data-ptmv="${esc(k)}|1"${pi===pools.length-1?" disabled":""} aria-label="Move down">\u25bc</button></span><h2 style="margin:0;flex:1">${poolNameLink(P.name,P.name)}</h2></div><p style="margin:2px 0 8px"><small style="color:var(--muted)">${sub}</small></p>`;
+    const head=`<div style="display:flex;align-items:center;gap:8px"><button class="ghost" data-ptcol="${esc(k)}" aria-label="Show or hide this pool">${collapsed?"\u25b8":"\u25be"}</button><span class="ud owner-only"><button class="ghost" data-ptmv="${esc(k)}|-1"${pi===0?" disabled":""} aria-label="Move up">\u25b2</button><button class="ghost" data-ptmv="${esc(k)}|1"${pi===pools.length-1?" disabled":""} aria-label="Move down">\u25bc</button></span><h2 style="margin:0;flex:1">${poolNameLink(P.name,P.name)}</h2></div><p style="margin:2px 0 8px"><small style="color:var(--muted)">${sub}</small></p>`;
     if(collapsed)return `<div class="panel">${head}</div>`;
     const table=list.length?`<p style="margin:0 0 8px">${chk("zero","Hide Zero Balance")}${chk("one","Hide 1 Payment or Less")}</p>${view.length?`<div class="scroll"><table class="dense"><thead><tr>${th("a","Address","","Sorts by nickname first when an address has one, then by address.",' rowspan="2"')}${th("n","# of Payments<br>from Pool","n","Number of times the pool paid this address: payouts from the pool's main address and block rewards paid to it in a block's coinbase.",' rowspan="2"')}${th("paid","Paid by<br>Pool","n","NORTH the pool paid to this address: payouts from the pool's main address and block rewards paid to it in a block's coinbase. Nothing else is counted.",' rowspan="2"')}${th("bal","Total Balance","n","Current balance of the address on the explorer.",' rowspan="2"')}${th("recv","Total Received","n","Total ever received by the address, from the explorer.",' rowspan="2"')}${th("sent","Total Sent","n","Total ever sent from the address, from the explorer.",' rowspan="2"')}<th class="n" colspan="2" title="Blocks this address found on its own (solo), counted from the block list. NORTH is the blocks times 512.">Independent<br>Mining</th>${th("bvp","Pooled vs<br>Total Received","n","Paid by Pool as a percentage of Total Received. Green: exactly 100%, yellow: over, red: under.",' rowspan="2"')}${th("first","First Payment","","Time of the first payment from the pool to this address, from the payments that have been read.",' rowspan="2"')}${th("last","Last Payment","","Time of the latest payment from the pool to this address, from the payments that have been read.",' rowspan="2"')}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total (${fmt(view.length,0)})${sb.n<view.length?` <small>balances read for ${fmt(sb.n,0)}</small>`:""}</td>${ptN(np||undefined,I0)}${ptN(fPaid,nf)}${ptN(sb.n?sb.v:undefined,nf)}${ptN(sr.n?sr.v:undefined,nf)}${ptN(ss.n?ss.v:undefined,nf)}${ptN(fIb,I0)}${ptN(fIn,nf)}${dcell(fBvp,pvsCls(fBvp),PCT)}${tcell(fl&&fl.first,fl&&fl.ftx)}${tcell(ll&&ll.last,ll&&ll.tx)}</tr></tfoot></table></div>${pagerHtml("pt|"+k,pg,pages,ps,view.length)}`:'<p class="empty">Every address is hidden by the filters above.</p>'}`:`<p class="empty">No addresses yet. Press Find Pool Addresses${P.p2p?"":" above, or read this pool's payouts on the Transactions tab"}.</p>`;
     return `<div class="panel">${head}${P.p2p?`<p style="margin:0 0 8px"><button class="btn" type="button" data-p2find="${esc(P.name)}">Find Pool Addresses</button></p>`:""}${info}${table}</div>`}).join("")+pend;
