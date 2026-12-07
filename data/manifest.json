@@ -1,8 +1,8 @@
 {
  "v": 2,
- "tip": 33322,
- "tipHash": "98e53b0b17309b99bb150023f655ea1d67126cff9267215325e1a335d482db95",
- "generated": 1795754972,
+ "tip": 40669,
+ "tipHash": "c82098ce35c4d37615aee26535fe42856f2e5c9f950a0dd7b892b4e77dbdd1d3",
+ "generated": 1796642345,
  "shardSize": 5000,
  "shards": [
   {
@@ -63,9 +63,27 @@
    "file": "chain-0006.json",
    "from": 30000,
    "to": 34999,
-   "txs": 4514,
-   "bytes": 718209,
-   "hash": "4afcab389197",
+   "txs": 6679,
+   "bytes": 1048533,
+   "hash": "be5c0b95da99",
+   "complete": true
+  },
+  {
+   "file": "chain-0007.json",
+   "from": 35000,
+   "to": 39999,
+   "txs": 6440,
+   "bytes": 1092136,
+   "hash": "036432a9c728",
+   "complete": true
+  },
+  {
+   "file": "chain-0008.json",
+   "from": 40000,
+   "to": 44999,
+   "txs": 753,
+   "bytes": 119027,
+   "hash": "6e9f204c9288",
    "complete": false
   }
  ]
