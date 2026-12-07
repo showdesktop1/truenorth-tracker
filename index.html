@@ -468,15 +468,17 @@ function siteProblems(cfg){
   (S.addresses||[]).forEach(a=>a.addr&&mine.add(a.addr));(S.rigs.list||[]).forEach(r=>r.addr&&mine.add(r.addr));
   (S.wgroups||[]).forEach(g=>(g.addrs||[]).forEach(a=>mine.add(a)));
   Object.values(S.poolwatch||{}).forEach(l=>(l||[]).forEach(a=>mine.add(a)));
-  const bad=[];mine.forEach(a=>{if(txt.includes(a))bad.push("one of your own addresses ("+a.slice(0,10)+"…)")});
+  const pool=new Map((cfg.pools||[]).filter(p=>p.addr).map(p=>[p.addr,p.name||"a pool"])),bad=[];cfg._pub=[];
+  mine.forEach(a=>{if(!txt.includes(a))return;if(pool.has(a))cfg._pub.push(pool.get(a));else bad.push("one of your own addresses ("+a.slice(0,10)+"…)")});
   if(/(api[_-]?key|token|secret|password|passwd|auth)=/i.test(txt))bad.push("a web address that looks like it holds a key or token");
   return bad}
 async function publish(){
   if(!sb||!user||(user.email||"").toLowerCase()!==OWNER){alert("Sign in with "+OWNER+" first.");return}
   const cfg=buildSite(),bad=siteProblems(cfg);
   if(bad.length){alert("Not published. The default would contain "+bad.join(" and ")+", and everyone can read it. Remove that from your Data Sources or Pools and try again.");return}
+  const pub=cfg._pub;delete cfg._pub;
   const n=(cfg.sources||[]).length,np=(cfg.pools||[]).length,kb=Math.round(JSON.stringify(cfg).length/1024*10)/10;
-  if(!confirm("Make your current layout the default for everyone?\n\nIncluded: the order and visibility of sections and Live Data blocks, "+n+" data sources and "+np+" pools ("+kb+" KB).\nNot included: your addresses, machines, notes, links, groups and nicknames.\n\nOther people see the new layout the next time they open the page."))return;
+  if(!confirm("Make your current layout the default for everyone?\n\nIncluded: the order and visibility of sections and Live Data blocks, "+n+" data sources and "+np+" pools ("+kb+" KB).\n"+(pub.length?"Pool addresses included, which are public: "+[...new Set(pub)].join(", ")+".\n":"")+"Not included: your addresses, machines, notes, links, groups and nicknames.\n\nOther people see the new layout the next time they open the page."))return;
   const {error}=await sb.from("site_config").upsert({key:"default",value:cfg,updated_at:new Date().toISOString()});
   if(error){alert("Could not publish: "+msg(error));return}
   try{localStorage.setItem(SITEK,JSON.stringify(cfg))}catch(e){}
