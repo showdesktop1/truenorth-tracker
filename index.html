@@ -1286,7 +1286,9 @@ function renderScanOut(){
   $("scanout").innerHTML=`<p><small>${miners.length} miners, ${fee.length} fee-wallet addresses.</small></p><div class="scroll"><table style="min-width:0"><thead><tr>${th}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total Miners (${miners.length})</td><td></td><td class="n">${miners.reduce((t,m)=>t+m.n,0)}</td><td class="n">${esc(nf(miners.reduce((t,m)=>t+m.total,0)))}</td><td></td></tr></tfoot></table></div>`}
 function fillScan(){const f=$("scanform");f.base.value=S.scan.base;f.pool.value=S.scan.pool;renderScanOut();syncPoolSel()}
 async function jget(url,o){
-  if(!(o&&o.live)){try{const c=await chainAnswer(url);if(c!==undefined)return c}catch(e){}}
+  if(!(o&&o.live)){
+    try{if(/\/api\/(address|tx|block|mining\/miner-summary)\b/.test(url))await chainReady}catch(e){} // wait for the shared chain data on first load
+    try{const c=await chainAnswer(url);if(c!==undefined)return c}catch(e){}}
   const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
 // Answers some explorer requests from the shared chain data, so tabs need no explorer scanning.
 // Address lookups are answered only while the chain copy is within 30 blocks of the latest block; transactions and blocks only
