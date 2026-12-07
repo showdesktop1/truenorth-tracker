@@ -2759,7 +2759,7 @@ function renderPoolsTab(){
     const fl=view.filter(r=>typeof r.first==="number").sort((x,y)=>x.first-y.first)[0],ll=view.filter(r=>typeof r.last==="number").sort((x,y)=>y.last-x.last)[0];
     const th=(c,l,cls,tip,attr)=>`<th class="${cls}"${attr||""} data-ptsort="${esc(k)}|${c}" style="cursor:pointer" title="${esc(tip)} Click to sort.">${l}${msArrow(sl,c,c==="a")}</th>`;
     const body=rows.map(r=>{const c=calc(r);return `<tr${tint(GC[r.a])}><td>${ptCell(r.a,k)}</td>${IRON?ipCols(r.a):""}${ptN(r.n||undefined,I0)}${ptN(c.paid,nf)}${ptN(c.bal,nf)}${ptN(adv(r.a,"recv"),nf)}${ptN(adv(r.a,"sent"),nf)}${ptN(c.ib,I0)}${ptN(c.indn,nf)}${dcell(c.bvp,pvsCls(c.bvp),PCT)}${tcell(r.first,r.ftx)}${tcell(r.last,r.tx)}</tr>`}).join("");
-    const PV=poolV(Object.assign({},poolFind(P.name),{addr:P.addr||undefined})),info=`<p style="margin:6px 0">${PV.addr}</p><table class="dense" style="width:auto;max-width:100%;margin:6px 0 10px"><tbody>${popRows("pool",PV,false)}</tbody></table>`;
+    const PV=poolV(Object.assign({},poolFind(P.name),{addr:P.addr||undefined})),PD=((S.poolinfo||{})[String(P.name||"").toLowerCase().trim()]||{}).desc,info=`<p style="margin:6px 0">${PV.addr}</p>${PD?`<p style="margin:6px 0;white-space:pre-wrap">${esc(PD)}</p>`:""}<table class="dense" style="width:auto;max-width:100%;margin:6px 0 10px"><tbody>${popRows("pool",PV,false)}</tbody></table>`;
     const chk=(w,l)=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0 16px 0 0;font-size:.85rem"><input type="checkbox" data-pthide="${esc(k)}|${w}"${h[w]?" checked":""} style="width:auto;margin:0">${l}</label>`;
     const LL=TX.by[P.addr],sub=`${fmt(list.length,0)} address${list.length===1?"":"es"}${D?(P.p2p?` from ${fmt(D.done.length,0)} blocks found by this pool`:` from ${fmt(D.done.length,0)} payout transactions`):""}${LL&&!LL.err&&LL.count>LL.ids.length?` \u00b7 the explorer lists ${fmt(LL.ids.length,0)} of ${fmt(LL.count,0)} transactions of this address`:""}${view.length!==list.length?` \u00b7 ${fmt(view.length,0)} shown`:""}`;
     const head=`<div style="display:flex;align-items:center;gap:8px"><button class="ghost" data-ptcol="${esc(k)}" aria-label="Show or hide this pool">${collapsed?"\u25b8":"\u25be"}</button><span class="ud owner-only lay"><button class="ghost" data-ptmv="${esc(k)}|-1"${pi===0?" disabled":""} aria-label="Move up">\u25b2</button><button class="ghost" data-ptmv="${esc(k)}|1"${pi===pools.length-1?" disabled":""} aria-label="Move down">\u25bc</button></span><h2 style="margin:0;flex:1">${poolNameLink(P.name,P.name)}</h2></div>${collapsed?"":`<p style="margin:2px 0 8px"><small style="color:var(--muted)">${sub}</small></p>`}`;
@@ -3096,9 +3096,9 @@ function poolFind(name){
   const k=String(name||"").toLowerCase(),P2=p2pPools().find(p=>[p.name,p.tag,...(p.aliases||[])].filter(Boolean).some(x=>String(x).toLowerCase()===k));
   const sp=P2?null:(S.pools||[]).find(p=>{const n=String(p.name||"").toLowerCase();return n&&(n===k||n.includes(k)||k.includes(n))});
   return{name:P2?P2.name:sp?sp.name:name,P2,addr:sp&&sp.addr||undefined}}
-const PPROWS=[["tag","Reward Tag"],["paid","Total Paid Out by Pool"],["uniq","Unique Addresses Paid"],["bal","Balance"],["recv","Total Received"],["sent","Total Sent"],["tx","Transactions"],["blocks","Blocks Mined"],["first","First Block"],["last","Last Block"],["w7","Blocks (7 Days)"],["found","Blocks Found in List"]];
+const PPROWS=[["tag","Reward Tag"],["paid","Total Paid Out by Pool"],["uniq","Unique Addresses Paid"],["bal","Balance"],["recv","Total Received"],["sent","Total Sent"],["tx","Transactions"],["blocks","Blocks Mined"],["first","First Block"],["last","Last Block"]];
 const APROWS=[["bal","Balance"],["recv","Total Received"],["sent","Total Sent"],["tx","Transactions"],["blocks","Blocks Mined"],["first","First Active"],["last","Last Active"]];
-const POPDEF={pool:{rows:PPROWS,hide:{w7:true,found:true},front:["tag"],key:"pprows"},addr:{rows:APROWS,hide:{},key:"aprows"}};
+const POPDEF={pool:{rows:PPROWS,hide:{},front:["tag"],key:"pprows"},addr:{rows:APROWS,hide:{},key:"aprows"}};
 function popLayout(kind){
   const D=POPDEF[kind],ps=POPSITE?(POPSITE.v===2?POPSITE[kind]:(kind==="pool"?POPSITE:null)):null,src=IS_OWNER?(S.layout[D.key]||ps):ps,ok=src&&Array.isArray(src.order);
   const o=(ok?src.order:[]).filter((k,i,a)=>D.rows.some(r=>r[0]===k)&&a.indexOf(k)===i);{const miss=D.rows.map(r=>r[0]).filter(k=>!o.includes(k)),fr=(D.front||[]).filter(k=>miss.includes(k));o.unshift(...fr);miss.filter(k=>!fr.includes(k)).forEach(k=>o.push(k))}
@@ -3153,8 +3153,7 @@ function poolV(F){
     blocks,
     first:first?xlink(base+"/block-height/"+first.h,fmt(first.h,0))+(typeof first.t==="number"?" · "+esc(fmtTsS(first.t)):""):BL.all?"–":dots,
     last:last?xlink(base+"/block-height/"+last.h,fmt(last.h,0))+(typeof last.t==="number"?" · "+esc(fmtTsS(last.t)):""):BL.all?"–":dots,
-    w7:BL.all?fmt(rows.filter(r=>r.t>=cut).length,0):dots,
-    found:D&&D.found!==undefined?fmt(D.found,0):"–"}}
+    }}
 async function poolPop(name){
   aiClose();const base=explorerBase(),F=poolFind(name),nm=F.name,k=nm.toLowerCase(),site=poolSite(nm),PK=k.trim(),pinf=(S.poolinfo||{})[PK]||{};
   const pks=[...new Set((F.P2?[F.P2.name,F.P2.tag,...(F.P2.aliases||[])]:[nm]).filter(Boolean).map(x=>String(x).toLowerCase()))];
