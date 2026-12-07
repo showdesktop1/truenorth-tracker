@@ -438,7 +438,7 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
 <script id="account-code">
 // Table sorting, filters and page sizes the owner publishes as the starting view; visitors can still change their own
 var VIEW_KEYS=["sort","aasort","ptsort","txsort","blksort","usort","rsort","aahz","aaf","pthide","ptcol","pagesize","ptpage","tgmin","tgmax","tgslash","tgrand","blxall"];
-var cloudHook=null,SITE=null,IS_OWNER=false,LINKSITE=null,linksHook=null;try{LINKSITE=JSON.parse(localStorage.getItem("truenorth-links-v1")||"null")}catch(e){}
+var cloudHook=null,SITE=null,IS_OWNER=false,LINKSITE=null,POPSITE=null,linksHook=null;try{POPSITE=JSON.parse(localStorage.getItem("truenorth-pop-v1")||"null")}catch(e){}try{LINKSITE=JSON.parse(localStorage.getItem("truenorth-links-v1")||"null")}catch(e){}
 try{SITE=JSON.parse(localStorage.getItem("truenorth-site-v1"))}catch(e){}
 try{IS_OWNER=localStorage.getItem("truenorth-owner-v1")==="1"}catch(e){}
 if(IS_OWNER)document.documentElement.classList.add("owner");
@@ -473,12 +473,14 @@ async function publish(){
   alert("Published.")}
 async function loadSite(){
   try{
-    const {data,error}=await sb.from("site_config").select("key,value").in("key",["default","links"]);
+    const {data,error}=await sb.from("site_config").select("key,value").in("key",["default","links","popups"]);
     if(error||!Array.isArray(data))return;
     let changed=false;
     const d=data.find(r=>r.key==="default"),l=data.find(r=>r.key==="links");
     if(d&&d.value){const s=JSON.stringify(d.value);if(s!==localStorage.getItem(SITEK)){localStorage.setItem(SITEK,s);changed=true}}
     if(l&&l.value){const s=JSON.stringify(l.value);if(s!==localStorage.getItem("truenorth-links-v1")){localStorage.setItem("truenorth-links-v1",s);changed=true}}
+    const pp=data.find(r=>r.key==="popups");
+    if(pp&&pp.value){const s=JSON.stringify(pp.value);if(s!==localStorage.getItem("truenorth-pop-v1")){localStorage.setItem("truenorth-pop-v1",s);changed=true}}
     if(IS_OWNER&&!l)pushLinks(true);
     if(changed&&!IS_OWNER&&!sessionStorage.getItem("tn-site-reload")){sessionStorage.setItem("tn-site-reload","1");location.reload()}
   }catch(e){}}
@@ -494,6 +496,13 @@ function pushLinks(now){
     if(!error){try{localStorage.setItem("truenorth-links-v1",h)}catch(e){}}};
   if(now)go();else linksT=setTimeout(go,1500)}
 linksHook=pushLinks;
+// Saves the pool pop-up table layout as the default for everyone (owner only).
+window.publishPop=async function(v){
+  if(!sb||!user||(user.email||"").toLowerCase()!==OWNER||!IS_OWNER)return"Sign in with "+OWNER+" first.";
+  const {error}=await sb.from("site_config").upsert({key:"popups",value:v,updated_at:new Date().toISOString()});
+  if(error)return"Could not save: "+msg(error);
+  try{localStorage.setItem("truenorth-pop-v1",JSON.stringify(v))}catch(e){}
+  return""};
 const SB_URL="https://sikssdcdalooxwhhwidy.supabase.co",SB_KEY="sb_publishable_RTwjvAiAlhO-yklCHKUoxw_pwhMhxnI";
 const MARK="truenorth-sync-v1",BACKUP="truenorth-before-sync-v1",TABLE="user_data";
 let sb=null,user=null,ready=false,recon=false,busy=false,pending=false,pushT=null,lastSeen=0;
@@ -2938,6 +2947,11 @@ function poolFind(name){
   const k=String(name||"").toLowerCase(),P2=p2pPools().find(p=>[p.name,p.tag,...(p.aliases||[])].filter(Boolean).some(x=>String(x).toLowerCase()===k));
   const sp=P2?null:(S.pools||[]).find(p=>{const n=String(p.name||"").toLowerCase();return n&&(n===k||n.includes(k)||k.includes(n))});
   return{name:P2?P2.name:sp?sp.name:name,P2,addr:sp&&sp.addr||undefined}}
+const PPROWS=[["paid","Total Paid Out by Pool"],["uniq","Unique Addresses Paid"],["bal","Balance"],["recv","Total Received"],["sent","Total Sent"],["tx","Transactions"],["blocks","Blocks Mined"],["first","First Block"],["last","Last Block"],["w7","Blocks (7 Days)"]];
+function ppLayout(){
+  const src=IS_OWNER?(S.layout.pprows||POPSITE):POPSITE,ok=src&&Array.isArray(src.order);
+  const o=(ok?src.order:[]).filter((k,i,a)=>PPROWS.some(r=>r[0]===k)&&a.indexOf(k)===i);PPROWS.forEach(r=>{if(!o.includes(r[0]))o.push(r[0])});
+  return{order:o,hide:Object.assign({w7:true},(ok&&src.hide)||{})}}
 async function poolPop(name){
   aiClose();const base=explorerBase(),F=poolFind(name),nm=F.name,k=nm.toLowerCase(),site=poolSite(nm),PK=k.trim(),pinf=(S.poolinfo||{})[PK]||{};
   const pks=[...new Set((F.P2?[F.P2.name,F.P2.tag,...(F.P2.aliases||[])]:[nm]).filter(Boolean).map(x=>String(x).toLowerCase()))];
@@ -2958,20 +2972,36 @@ async function poolPop(name){
   const sv=card.querySelector("#ppSaveInfo");if(sv)sv.onclick=()=>{const w=card.querySelector("#ppWeb").value.trim(),d=card.querySelector("#ppDesc").value.trim(),m=card.querySelector("#ppInfoMsg");
     if(w&&!safeUrl(w)){m.textContent="The link must start with http:// or https://";return}
     S.poolinfo=S.poolinfo||{};if(w||d)S.poolinfo[PK]={web:w,desc:d};else delete S.poolinfo[PK];save();renderPoolsTab();poolPop(nm)};
+  let editing=false;
   const info=()=>{
     const rows=(BL.rows||[]).filter(r=>r.type!=="address"&&pks.includes(String(r.who||"").toLowerCase())),cut=Date.now()-7*864e5;
     const last=rows.reduce((m,r)=>!m||r.h>m.h?r:m,null),first=rows.reduce((m,r)=>!m||r.h<m.h?r:m,null),D=F.P2?P2P.data[F.P2.name]:null;
     let n;if(D&&typeof D.found==="number")n=D.found;else if(BL.all)n=rows.length;
-    const RW=blockReward(),d=F.addr?AAD[F.addr]:null,row=(l,v)=>`<tr><td><b>${l}</b></td><td>${v}</td></tr>`,dots="\u2026";
-    let h=row("Total Blocks",n===undefined?dots:fmt(n,0))+row("Blocks (7 Days)",BL.all?fmt(rows.filter(r=>r.t>=cut).length,0):dots)
-      +row("First Block",first?xlink(base+"/block-height/"+first.h,fmt(first.h,0))+(typeof first.t==="number"?" \u00b7 "+esc(fmtTsS(first.t)):""):BL.all?"\u2013":dots)
-      +row("Last Block",last?xlink(base+"/block-height/"+last.h,fmt(last.h,0))+(typeof last.t==="number"?" \u00b7 "+esc(fmtTsS(last.t)):""):BL.all?"\u2013":dots);
-    if(D){const m=Object.values(D.m||{});h+=row("Addresses Paid",fmt(m.length,0))+row("Total Paid by Pool",esc(nf(r8(m.reduce((a,x)=>a+(x[1]||0),0)))))}
-    if(F.addr){const ok=d&&d.ok;h+=row("Balance",ok?esc(nf(d.bal)):dots)+row("Total Received",ok?esc(nf(d.recv)):dots)+row("Total Sent",ok?esc(nf(d.sent)):dots)+row("Transactions",ok?fmt(d.tx,0):dots)}
-    const el=card.querySelector("#ppInfo");if(el)el.innerHTML=`<table class="dense" style="width:100%"><tbody>${h}</tbody></table>`};
+    const d=F.addr?AAD[F.addr]:null,ok=d&&d.ok,dots="\u2026",NA="N/A";
+    let paid=NA,uniq=NA;
+    if(D){const m=Object.values(D.m||{});paid=esc(nf(r8(m.reduce((a,x)=>a+(x[1]||0),0))));uniq=fmt(m.length,0)}
+    else if(!F.P2&&k==="ironpool"){const A=Object.values((S.pays&&S.pays.addrs)||{});if(A.length){paid=esc(nf(r8(A.reduce((a,x)=>a+(x.tot||0),0))));uniq=fmt(A.length,0)}}
+    const acct=f=>F.addr?(ok?f(d):dots):NA;
+    const V={paid,uniq,bal:acct(x=>esc(nf(x.bal))),recv:acct(x=>esc(nf(x.recv))),sent:acct(x=>esc(nf(x.sent))),tx:acct(x=>fmt(x.tx,0)),
+      blocks:n===undefined?dots:fmt(n,0),
+      first:first?xlink(base+"/block-height/"+first.h,fmt(first.h,0))+(typeof first.t==="number"?" \u00b7 "+esc(fmtTsS(first.t)):""):BL.all?"\u2013":dots,
+      last:last?xlink(base+"/block-height/"+last.h,fmt(last.h,0))+(typeof last.t==="number"?" \u00b7 "+esc(fmtTsS(last.t)):""):BL.all?"\u2013":dots,
+      w7:BL.all?fmt(rows.filter(r=>r.t>=cut).length,0):dots};
+    const L=ppLayout();let h="";
+    L.order.forEach((key,i)=>{const lab=PPROWS.find(r=>r[0]===key)[1],off=!!L.hide[key];if(off&&!editing)return;
+      h+=editing?`<tr${off?' style="opacity:.55"':""}><td><span class="ud"><button class="ghost" type="button" data-ppm="${key}:-1" aria-label="Move up">\u25b2</button><button class="ghost" type="button" data-ppm="${key}:1" aria-label="Move down">\u25bc</button></span> <b>${lab}</b></td><td>${V[key]}</td><td><label style="margin:0;flex-direction:row;gap:4px;align-items:center"><input type="checkbox" data-pph="${key}"${off?"":" checked"} style="width:auto"> Show</label></td></tr>`
+        :`<tr><td><b>${lab}</b></td><td>${V[key]}</td></tr>`});
+    const bar=IS_OWNER?`<div class="owner-only" style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="ghost" type="button" id="ppEdit">${editing?"Done Editing":"Edit Table Layout"}</button>${editing?'<button class="btn" type="button" id="ppDefault">Save as Default for Everyone</button>':""}<small id="ppEditMsg"></small></div>`:"";
+    const el=card.querySelector("#ppInfo");if(el)el.innerHTML=`<table class="dense" style="width:100%"><tbody>${h}</tbody></table>${bar}`};
+  card.addEventListener("click",async e=>{
+    if(!IS_OWNER)return;const t=e.target.closest("button");if(!t)return;
+    if(t.id==="ppEdit"){editing=!editing;info();return}
+    if(t.dataset.ppm){const[key,dd]=t.dataset.ppm.split(":"),L=ppLayout(),o=L.order,a=o.indexOf(key),b=a+Number(dd);if(a<0||b<0||b>=o.length)return;[o[a],o[b]]=[o[b],o[a]];S.layout.pprows={order:o,hide:L.hide};save();info();return}
+    if(t.id==="ppDefault"){const L=ppLayout(),m=card.querySelector("#ppEditMsg");m.textContent="Saving\u2026";const r=await window.publishPop({v:1,order:L.order,hide:L.hide});m.textContent=r||"Saved as the default for everyone \u2713";m.style.color=r?"var(--danger)":"var(--good)"}});
+  card.addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-pph]");if(!c||!IS_OWNER)return;const L=ppLayout();L.hide[c.dataset.pph]=!c.checked;S.layout.pprows={order:L.order,hide:L.hide};save();info()});
   info();
   if(!BL.all)blAll().catch(()=>{}).then(()=>info());
-  if(F.addr){await aaLoad(F.addr,true);info()}}
+  if(F.addr){if(!(AAD[F.addr]&&AAD[F.addr].ok&&AAD[F.addr].chain&&!ownAddr(F.addr)))await aaLoad(F.addr,true);info()}}
 document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("[data-poolpop]");if(!a)return;e.preventDefault();poolPop(a.dataset.poolpop)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")aiClose()});
 document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("[data-aipop]");if(!a)return;e.preventDefault();aiPop(a.dataset.aipop)});
