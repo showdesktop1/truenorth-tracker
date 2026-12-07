@@ -78,6 +78,7 @@ tfoot td{font-weight:600;border-top:2px solid var(--line)}
 .ac{display:flex;align-items:stretch;gap:6px}
 .ac .ghost{padding:0 8px;min-height:0}
 .ud{display:inline-flex;flex-direction:column;align-self:stretch;flex:none}
+html:not(.owner) .owner-only{display:none!important}
 .ud .ghost,.ac .ud .ghost{flex:1 1 0;padding:0 8px;font-size:.7rem;line-height:1;min-height:18px;min-width:30px;margin:0}
 .ac .at{line-height:1.35;min-width:0}
 .dense th,.dense td{white-space:nowrap;padding:5px 7px}
@@ -148,7 +149,7 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
 <div id="topbar"><header>
   <h1>TrueNorth Mining Tracker</h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
-  <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
+  <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><span id="acct" hidden><button class="ghost acctbtn owner-only" id="publish" type="button" title="Make this layout the default for everyone">Publish Layout</button> <button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
 <pre id="errbox" hidden style="margin:0;padding:10px 20px;background:#fde8e6;color:#8a1f17;white-space:pre-wrap;font-size:.85rem"></pre>
 <nav role="tablist" id="tabs"></nav></div>
@@ -450,8 +451,44 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
 <script id="embedded-data" type="application/json"></script>
 <script src="supabase.js"></script>
 <script id="account-code">
-var cloudHook=null;
+var cloudHook=null,SITE=null,IS_OWNER=false;
+try{SITE=JSON.parse(localStorage.getItem("truenorth-site-v1"))}catch(e){}
+try{IS_OWNER=localStorage.getItem("truenorth-owner-v1")==="1"}catch(e){}
+if(IS_OWNER)document.documentElement.classList.add("owner");
 (function(){
+const OWNER="showdesktop@gmail.com",SITEK="truenorth-site-v1",OWNK="truenorth-owner-v1";
+function setOwner(on){IS_OWNER=!!on;document.documentElement.classList.toggle("owner",IS_OWNER);try{localStorage.setItem(OWNK,IS_OWNER?"1":"0")}catch(e){}}
+// what everyone gets by default: the order and visibility of sections, the Live Data setup and the pool list
+function buildSite(){
+  const L=S.layout,hide={};Object.keys(L.hide||{}).forEach(k=>{if(!/^rig:/.test(k)&&k!=="chainnote")hide[k]=L.hide[k]});
+  return{v:1,layout:{panels:L.panels||{},hide,hcols:L.hcols||{},blocks:L.blocks||[],statorder:L.statorder||[]},
+    sources:S.sources||[],pools:S.pools||[],p2pPools:S.p2pPools||[],scan:{base:S.scan.base,pool:S.scan.pool}}}
+function siteProblems(cfg){
+  const txt=JSON.stringify(cfg),mine=new Set();
+  (S.addresses||[]).forEach(a=>a.addr&&mine.add(a.addr));(S.rigs.list||[]).forEach(r=>r.addr&&mine.add(r.addr));
+  (S.wgroups||[]).forEach(g=>(g.addrs||[]).forEach(a=>mine.add(a)));
+  Object.values(S.poolwatch||{}).forEach(l=>(l||[]).forEach(a=>mine.add(a)));
+  const bad=[];mine.forEach(a=>{if(txt.includes(a))bad.push("one of your own addresses ("+a.slice(0,10)+"…)")});
+  if(/(api[_-]?key|token|secret|password|passwd|auth)=/i.test(txt))bad.push("a web address that looks like it holds a key or token");
+  return bad}
+async function publish(){
+  if(!sb||!user||(user.email||"").toLowerCase()!==OWNER){alert("Sign in with "+OWNER+" first.");return}
+  const cfg=buildSite(),bad=siteProblems(cfg);
+  if(bad.length){alert("Not published. The default would contain "+bad.join(" and ")+", and everyone can read it. Remove that from your Data Sources or Pools and try again.");return}
+  const n=(cfg.sources||[]).length,np=(cfg.pools||[]).length,kb=Math.round(JSON.stringify(cfg).length/1024*10)/10;
+  if(!confirm("Make your current layout the default for everyone?\n\nIncluded: the order and visibility of sections and Live Data blocks, "+n+" data sources and "+np+" pools ("+kb+" KB).\nNot included: your addresses, machines, notes, links, groups and nicknames.\n\nOther people see the new layout the next time they open the page."))return;
+  const {error}=await sb.from("site_config").upsert({key:"default",value:cfg,updated_at:new Date().toISOString()});
+  if(error){alert("Could not publish: "+msg(error));return}
+  try{localStorage.setItem(SITEK,JSON.stringify(cfg))}catch(e){}
+  alert("Published.")}
+async function loadSite(){
+  try{
+    const {data,error}=await sb.from("site_config").select("value").eq("key","default").maybeSingle();
+    if(error||!data||!data.value)return;
+    const s=JSON.stringify(data.value);if(s===localStorage.getItem(SITEK))return;
+    localStorage.setItem(SITEK,s);
+    if(!IS_OWNER&&!sessionStorage.getItem("tn-site-reload")){sessionStorage.setItem("tn-site-reload","1");location.reload()}
+  }catch(e){}}
 const SB_URL="https://sikssdcdalooxwhhwidy.supabase.co",SB_KEY="sb_publishable_RTwjvAiAlhO-yklCHKUoxw_pwhMhxnI";
 const MARK="truenorth-sync-v1",BACKUP="truenorth-before-sync-v1",TABLE="user_data";
 let sb=null,user=null,ready=false,recon=false,busy=false,pending=false,pushT=null,lastSeen=0;
@@ -533,12 +570,12 @@ async function begin(){
 function auth(session){
   const u=(session&&session.user)||null;
   if(u&&user&&u.id===user.id){user=u;ui();return}
-  user=u;ready=false;recon=false;busy=false;pending=false;clearTimeout(pushT);lastSeen=0;
+  user=u;setOwner(!!u&&(u.email||"").toLowerCase()===OWNER);ready=false;recon=false;busy=false;pending=false;clearTimeout(pushT);lastSeen=0;
   ui();
   if(u){cloudHook=queue;begin()}else cloudHook=null}
 function init(){
   if(!/^https?:$/.test(location.protocol)||!window.supabase||!window.supabase.createClient)return;
-  g("acct").hidden=false;
+  g("acct").hidden=false;g("publish").onclick=()=>publish().catch(e=>alert(msg(e)));
   sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:"pkce",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   g("signin").onclick=async()=>{
     const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname.replace(/index\.html$/,"")}});
@@ -546,6 +583,7 @@ function init(){
   g("signout").onclick=async()=>{
     if(pending&&ready){clearTimeout(pushT);await run()}
     await sb.auth.signOut()};
+  loadSite();
   sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>auth(session),0)});
   window.addEventListener("online",()=>{if(user&&ready&&!busy)queue()})}
 document.addEventListener("DOMContentLoaded",()=>{try{init()}catch(e){try{report(e,"account")}catch(x){}}});
@@ -609,7 +647,18 @@ function norm(){S.settings=S.settings||{price:0,cur:"$",rate:0};S.sources=S.sour
   if(!S.seed.pw1){
     S.rigs.list=S.rigs.list.filter(r=>{if(r.pool==="AriaPool"||r.pool==="Polarka"){if(!S.poolwatch[r.pool].includes(r.addr))S.poolwatch[r.pool].push(r.addr);return false}return true});
     S.seed.pw1=1}
-  migrate()}
+  migrate();applySite()}
+// Visitors other than the owner get the owner's published layout and setup; their own lists stay their own.
+function applySite(){
+  if(IS_OWNER||!SITE||SITE.v!==1)return;
+  const L=SITE.layout||{},h=clone(L.hide||{});
+  Object.keys(S.layout.hide||{}).forEach(k=>{if(/^rig:/.test(k)||k==="chainnote")h[k]=S.layout.hide[k]});
+  S.layout.hide=h;S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);
+  S.layout.hcols=Object.assign({},S.layout.hcols,clone(L.hcols||{}));
+  if(Array.isArray(SITE.sources))S.sources=clone(SITE.sources);
+  if(Array.isArray(SITE.pools))S.pools=clone(SITE.pools);
+  if(Array.isArray(SITE.p2pPools))S.p2pPools=clone(SITE.p2pPools);
+  if(SITE.scan){if(SITE.scan.base)S.scan.base=SITE.scan.base;if(SITE.scan.pool)S.scan.pool=SITE.scan.pool}}
 function migrate(){if(S.notesOrder!=="manual"){S.notes.reverse();S.notesOrder="manual"}S.sources=S.sources.filter(s=>s.url!=="https://tnexplore.com/api/blocks/tip"&&s.url!=="https://tnexplore.com/api/mining/hashrate"&&s.url!=="https://tnexplore.com/api/mining/miner-summary?since=1d"&&s.url!=="https://tnexplore.com/api/address/{address}");
   const rn={"Network hashrate":"Network Hashrate","Address balance":"Address Balance","Who found blocks (24h)":"Who Found Blocks (24h)"};
   const rl={"Hashrate, 1 day":"Hashrate, 1 Day","Hashrate, 7 day":"Hashrate, 7 Day","Hashrate, 30 day":"Hashrate, 30 Day","IronPool blocks":"IronPool Blocks","IronPool share":"IronPool Share","AriaPool share":"AriaPool Share"};
@@ -654,7 +703,7 @@ function showTab(id){
   if(id==="addresses")aaShow();
   if(id==="live"&&S.live.auto&&Date.now()-liveLast>=S.live.mins*60000)refresh(true);
 }
-TABS.forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;b.dataset.k=k;b.setAttribute("role","tab");b.onclick=()=>showTab(k);$("tabs").appendChild(b)});
+TABS.forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;b.dataset.k=k;if(k==="backup")b.className="owner-only";b.setAttribute("role","tab");b.onclick=()=>showTab(k);$("tabs").appendChild(b)});
 
 const RTP="\u200bH";
 function rtClean(h){const t=document.createElement("template");t.innerHTML=h;const ok={B:1,STRONG:1,I:1,EM:1,U:1,BR:1,DIV:1,P:1};
@@ -715,7 +764,7 @@ function addrLink(a,o){
   return `<a href="#" data-aipop="${esc(a)}" title="${esc(a)}. Click for details" style="color:var(--accent)">${esc(a.slice(0,7)+"..."+a.slice(-6))}</a>`+addrTabs(a)+(o&&o.plain?"":nickTag(a)+(o&&o.nogroup?"":groupTag(a)))}
 const niceUrl=u=>u.replace(/^https?:\/\/(www\.)?/i,"").replace(/\/+$/,"");
 function tg(k){return `<button class="ghost" data-t="${esc(k)}" aria-label="Show or hide">${S.layout.hide[k]?"▸":"▾"}</button>`}
-function arrUD(k,x,extra=""){return `<span class="ud"><button class="ghost" data-mv="${k}:${x}:-1${extra}" aria-label="Move earlier">\u25b2</button><button class="ghost" data-mv="${k}:${x}:1${extra}" aria-label="Move later">\u25bc</button></span>`}
+function arrUD(k,x,extra=""){return `<span class="ud${k==="addr"?"":" owner-only"}"><button class="ghost" data-mv="${k}:${x}:-1${extra}" aria-label="Move earlier">\u25b2</button><button class="ghost" data-mv="${k}:${x}:1${extra}" aria-label="Move later">\u25bc</button></span>`}
 function arr(k,x,extra="",a="▲",b="▼"){return `<button class="ghost" data-mv="${k}:${x}:-1${extra}" aria-label="Move earlier">${a}</button><button class="ghost" data-mv="${k}:${x}:1${extra}" aria-label="Move later">${b}</button>`}
 let addrSort={k:"",d:-1};const ADB={},TXT={};
 function addrFull(a){return addrLink(a)}
@@ -847,7 +896,7 @@ function renderLive(){
   $("slist").querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{if(await ask("Delete this source?")){S.sources=S.sources.filter(x=>x.id!=b.dataset.d);delete results[b.dataset.d];save();renderLive()}});
   let h="";
   S.sources.forEach((s,si)=>{const rs=results[s.id];if(!rs)return;const k="src:"+s.id;
-    h+=`<h3 style="margin:14px 0 6px;display:flex;justify-content:flex-start;gap:8px;align-items:center"><span class="mv">${tg(k)}</span>${arrUD("src",si)}<span>${esc(s.name)}${s.link&&safeUrl(s.link)?` <small><a href="${esc(safeUrl(s.link))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:400">${esc(niceUrl(s.link))} ↗</a></small>`:""}</span></h3>`;
+    h+=`<h3 style="margin:14px 0 6px;display:flex;justify-content:flex-start;gap:8px;align-items:center"><span class="mv owner-only">${tg(k)}</span>${arrUD("src",si)}<span>${esc(s.name)}${s.link&&safeUrl(s.link)?` <small><a href="${esc(safeUrl(s.link))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:400">${esc(niceUrl(s.link))} ↗</a></small>`:""}</span></h3>`;
     if(S.layout.hide[k])return;
     if(!rs.length){h+='<p class="empty">Add an address above first.</p>';return}
     if(s.url.includes("{address}")&&s.fields.length){
@@ -1182,13 +1231,19 @@ function wireControls(){
 }
 wireControls();
 
+/* Scanning, import and setup tools that only the owner sees. Everyone else uses the shared data. */
+function ownerLock(){
+  ["txchain","mnread","mnblocks","mnstop","tgnew","tgold","tgstop","np2go","scanbtn","scanstop"].forEach(id=>{const e=$(id);if(e)e.classList.add("owner-only")});
+  const bm=$("mnbmode");if(bm&&bm.closest("label"))bm.closest("label").classList.add("owner-only");
+  const only=new Set(["Backup","Chain Copy","Data Sources","Pools","Find Addresses Based on Pool"]);
+  document.querySelectorAll("main > section > .panel").forEach(p=>{const h=p.querySelector("h2");if(h&&only.has(p.dataset.k||h.textContent.trim()))p.classList.add("owner-only")})}
 function setupMove(){
   document.querySelectorAll("main > section").forEach(sec=>{
     const panels=[...sec.querySelectorAll(":scope > .panel")];
     panels.forEach(p=>{const h=p.querySelector("h2");if(!h)return;p.dataset.k=h.textContent.trim();
       h.style.display="flex";h.style.justifyContent="flex-start";h.style.gap="8px";h.style.alignItems="center";
       const hk="panel:"+sec.id+"|"+p.dataset.k,off=!!S.layout.hide[hk];
-      h.insertAdjacentHTML("afterbegin",`<span class="ud"><button class="ghost" data-m="-1" aria-label="Move section up">▲</button><button class="ghost" data-m="1" aria-label="Move section down">▼</button></span><span class="mv"><button class="ghost" data-t="${esc(hk)}" aria-label="Show or hide section">${off?"▸":"▾"}</button></span>`);
+      h.insertAdjacentHTML("afterbegin",`<span class="ud owner-only"><button class="ghost" data-m="-1" aria-label="Move section up">▲</button><button class="ghost" data-m="1" aria-label="Move section down">▼</button></span><span class="mv owner-only"><button class="ghost" data-t="${esc(hk)}" aria-label="Show or hide section">${off?"▸":"▾"}</button></span>`);
       if(off)p.classList.add("collapsed")});
     (S.layout.panels[sec.id]||[]).forEach(k=>{const p=panels.find(x=>x.dataset.k===k);if(p)sec.appendChild(p)});
     sec.addEventListener("click",e=>{const b=e.target.closest("[data-m]");if(!b)return;
@@ -3229,8 +3284,8 @@ document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest
 let started=false,loaded=true;
 function start(){if(started)return;started=true;
   const step=(n,f)=>{try{f()}catch(e){report(e,n)}};
-  step("tab",()=>{const h=location.hash==="#cal"?"#earnings":location.hash;showTab(TABS.some(([k])=>"#"+k===h)?h.slice(1):"live")});
-  step("theme",applyTheme);step("layout",setupMove);step("render",renderAll)}
+  step("tab",()=>{const h=location.hash==="#cal"?"#earnings":location.hash;showTab(TABS.some(([k])=>"#"+k===h&&(k!=="backup"||IS_OWNER))?h.slice(1):"live")});
+  step("theme",applyTheme);step("layout",setupMove);step("lock",ownerLock);step("render",renderAll)}
 try{const d=loadBest();if(d)S=d}catch(e){report(e,"saved data")}
 norm();start();
 try{idb({k:"chain"}).then(t=>{if(t)loadChain(t,{})}).catch(()=>{}).then(loadShared).catch(()=>{})}catch(e){loadShared().catch(()=>{})}
