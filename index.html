@@ -1653,7 +1653,33 @@ function calForget(list){
   list.forEach(a=>{if(keep.has(a))return;delete S.cal.txs[a];delete S.cal.oth[a];delete S.cal.solo[a];delete S.cal.soloN[a];delete S.cal.soloH[a]});
   S.cal.soloFor=(S.cal.soloFor||[]).filter(a=>keep.has(a))}
 /* The explorer's CSV of every block. It answers HTTP 400 for a bad range, such as asking for blocks past the newest one */
+/* The same CSV, built from the shared chain data and reward tags for every block at least 6 deep. Pool blocks are the ones whose
+   reward tag names the pool (IronPool also when its payout address is paid and there is no tag); every other block is credited to
+   the address paid the most. Weight and difficulty are left empty; the page does not use them. */
+function chainCsvSafeTop(){return CH&&CHT&&CHI?Math.min(CH.tip-6,CHT.tip):-1}
+function chainCsv(from,to){
+  const top=Math.min(to,chainCsvSafeTop());if(top<from)return"";
+  chainBlock(top);const iron=(poolInfo("IronPool")||{}).addr||S.scan.pool||"";
+  const rule=t=>{t=(t||"").toLowerCase();return t.includes("p2pool")?"NorthP2Pool":t.includes("ironpool")?"IronPool":t.includes("ariapool")?"AriaPool":t.includes("polarka")?"Polarka":""};
+  const A=CH.addrs,out=[];
+  for(let h=Math.max(0,from);h<=top;h++){
+    const l=CHB.get(h);if(!l||!CH.txs[l[0]][3])continue;
+    const cb=CH.txs[l[0]];let pay=0,best=null,bv=-1,hasIron=false;
+    for(const[i,v]of cb[5]){pay+=v;if(i>=0){if(A[i]===iron)hasIron=true;if(v>bv){bv=v;best=A[i]}}}
+    let fees=0;for(let k=1;k<l.length;k++){const t=CH.txs[l[k]];fees+=t[4].reduce((x,y)=>x+y[1],0)-t[5].reduce((x,y)=>x+y[1],0)}
+    const tag=tagKnown(h)?CHT.tags[h]:"";let pool=rule(tag);if(!pool&&!tag&&hasIron)pool="IronPool";
+    out.push([h,new Date(cb[1]*1000).toISOString(),pool||best||"Unknown",pool?"pool":"address",l.length,r8((pay-fees)/1e8),r8(fees/1e8),"",""].join(","))}
+  return out.join("\r\n")}
 async function csvBlocks(from,to){
+  await chainReady;
+  const top=chainCsvSafeTop();
+  if(top>=from){
+    const head=chainCsv(from,to===undefined?top:to);
+    if(to!==undefined&&to<=top)return head+"\r\n";
+    let tail="";try{tail=await csvBlocksNet(top+1,to)}catch(e){if(to!==undefined)throw e}
+    return head+"\r\n"+tail}
+  return csvBlocksNet(from,to)}
+async function csvBlocksNet(from,to){
   const base=explorerBase();let tip;
   if(to!==undefined){const r=await fetch(`${base}/api/v1/blocks.csv?from=${from}&to=${to}`);if(!r.ok)throw new Error("HTTP "+r.status);return r.text()}
   try{const j=await jget(base+"/api/v1/summary");tip=Number(j&&j.height)}catch(e){}
