@@ -140,7 +140,7 @@ h2>.mv,h3>.mv{display:inline-flex;flex:none}
 .ac .ud[data-dh],.todo:has(br)>.ud[data-dh]{align-self:stretch}
 .dragging{opacity:.45}
 .dragline{position:fixed;height:3px;background:var(--accent);border-radius:2px;pointer-events:none;z-index:3000}
-button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],button[data-pe],button[data-lcc],button[data-lce],button[data-t],button[data-calhide],button[data-agc],button[data-opcol],button[data-blx]{padding:0 6px!important;min-height:0!important;height:auto;font-size:.8rem;line-height:1.35;align-self:center}
+button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],button[data-pe],button[data-lcc],button[data-lce],button[data-t],button[data-calhide],button[data-agc],button[data-ptcol],button[data-blx]{padding:0 6px!important;min-height:0!important;height:auto;font-size:.8rem;line-height:1.35;align-self:center}
 .todo:has(br)>button[data-e],.todo:has(br)>button[data-pe]{align-self:stretch;display:inline-flex;align-items:center}
 .mrest{display:none}.exp .mrest{display:inline}
 </style>
@@ -238,7 +238,7 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
       <p><small>Each pool below lists the addresses it has paid. They are added automatically whenever a transaction that the pool's main address sent is read, on the Transactions tab or here. Scan Blocks goes through the chain block by block and reads every transaction. Payouts sent from a pool main address are added to that pool's list even when the explorer's own list for the address is incomplete, and every address in those transactions is added to the All Addresses tab. It remembers how far it got and carries on from there next time, and Stop pauses it. Blocks With Fees only reads blocks that have transactions other than the block reward, which is much faster.<br>Find Pool Addresses reads the pool main addresses' transactions with the same reader and saved details as the Transactions tab (the Group list there has "Pool Main Addresses"), so nothing is read twice.<br>Total Balance is read from the address itself, for the page you are looking at. # of Payments from Pool is the number of payouts counted from the transactions that were read.<br>The explorer gives an address's transactions 1,000 at a time, and these are read page by page until all are loaded. If the explorer stops giving more, only the newest and oldest 1,000 are used and the pool's subtitle says how many of the address's transactions were listed. Some addresses that were paid may not be miners, for example another wallet of the pool.<br>Pools are added with their main address in the pools list on the Chain tab. Copy Addresses and Download CSV use the pool chosen above, or every pool if All Pools is chosen.</small></p>
     </details>
   </div>
-  <div id="oppanels"></div>
+  <div id="ptpanels"></div>
 </section>
 <section id="blocks">
   <div class="panel">
@@ -656,8 +656,9 @@ function norm(){S.settings=S.settings||{price:0,cur:"$",rate:0};S.sources=S.sour
     S.seed.pw1=1}
   migrate();applySite()}
 // Visitors other than the owner get the owner's published layout and setup; their own lists stay their own.
-// The Other Pools tab is now called Pools: carry over any saved section order and collapsed state
+// The Other Pools tab is now called Pools: carry over its saved section order, collapsed state, sorting and paging
 function renamePoolsKeys(L){if(!L)return;
+  ["sort","hide","col","order","page"].forEach(k=>{if(L["op"+k]!==undefined){if(L["pt"+k]===undefined)L["pt"+k]=L["op"+k];delete L["op"+k]}});
   if(L.panels&&L.panels.otherpools){if(!L.panels.pools)L.panels.pools=L.panels.otherpools;delete L.panels.otherpools}
   if(L.hide)Object.keys(L.hide).forEach(k=>{if(k.indexOf("panel:otherpools|")===0){const n="panel:pools|"+k.slice(17);if(L.hide[n]===undefined)L.hide[n]=L.hide[k];delete L.hide[k]}})}
 function applySite(){
@@ -711,7 +712,7 @@ function showTab(id){
   if(id==="earnings"){calMeasure();if(!calBusy&&Date.now()-calLast>300000)calLoad()}
   if(id==="blocks")blShow();
   if(id==="txs")txShow();
-  if(id==="pools")renderOP();
+  if(id==="pools")renderPoolsTab();
   if(id==="addresses")aaShow();
   if(id==="live"&&S.live.auto&&Date.now()-liveLast>=S.live.mins*60000)refresh(true);
 }
@@ -744,7 +745,7 @@ function isDark(){const t=S.layout&&S.layout.theme;return t==="dark"||(t!=="ligh
 function applyTheme(){const d=isDark();document.documentElement.setAttribute("data-theme",d?"dark":"light");const b=$("themebtn");if(b){b.textContent="Dark Mode: "+(d?"On":"Off");b.setAttribute("aria-pressed",String(d))}}
 $("themebtn").onclick=()=>{S.layout.theme=isDark()?"light":"dark";applyTheme();save()};
 try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(!S.layout.theme)applyTheme()})}catch(e){}
-function renderAll(){[applyTheme,renderOP,fillPool,fillScan,fillLive,renderLive,renderLinks,renderNotes,renderChain,renderPools,renderLatest,renderStats,renderChainNote,renderRigs,renderCal,renderAG].forEach(f=>{try{f()}catch(e){report(e,f.name)}})}
+function renderAll(){[applyTheme,renderPoolsTab,fillPool,fillScan,fillLive,renderLive,renderLinks,renderNotes,renderChain,renderPools,renderLatest,renderStats,renderChainNote,renderRigs,renderCal,renderAG].forEach(f=>{try{f()}catch(e){report(e,f.name)}})}
 
 const today=()=>new Date().toISOString().slice(0,10);
 function endNoteEdit(){editNote=null;$("nbtn").textContent="Save Note";$("ncancel").hidden=true;$("nform").reset();rtSet($("nbody"),"")}
@@ -843,14 +844,14 @@ $("wgform").onsubmit=e=>{
   if(wgEdit){const g=S.wgroups.find(x=>x.id===wgEdit);if(g){g.name=name;g.addrs=list}}
   else{gid=rigId();S.wgroups.push({id:gid,name,addrs:list})}
   if(gid){S.gcolors[gid]=col;if(gn)S.nnotes["g:"+gid]=gn;else delete S.nnotes["g:"+gid]}
-  wgReset();save();renderPool();renderRigs();renderCal();renderAddrs();renderOP();loadBalances();calChain(()=>{}).catch(()=>{}).then(()=>renderAddrs())};
+  wgReset();save();renderPool();renderRigs();renderCal();renderAddrs();renderPoolsTab();loadBalances();calChain(()=>{}).catch(()=>{}).then(()=>renderAddrs())};
 $("wglist").addEventListener("click",async e=>{
   const t=e.target.closest("button");if(!t)return;const D=t.dataset;
   if(D.wgm){const[id,d]=D.wgm.split("|"),L=S.wgroups,i=L.findIndex(g=>g.id===id),j=i+Number(d);if(i<0||j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];save();renderAddrs();renderRigs();return}
   if(D.wge){const g=S.wgroups.find(x=>x.id===D.wge);if(!g)return;wgEdit=g.id;const E=$("wgform").elements;E.gname.value=g.name;E.gaddrs.value=g.addrs.join(", ");E.gcolor.value=gColor(g);E.gnote.value=(S.nnotes&&S.nnotes["g:"+g.id])||"";$("wgbtn").textContent="Save Group";$("wgcancel").hidden=false;E.gname.focus();return}
   if(D.wgdel){const g=S.wgroups.find(x=>x.id===D.wgdel);
     if(g&&await ask(`Delete the group "${g.name}"? Its addresses stay wherever else they are listed.`)){S.wgroups=S.wgroups.filter(x=>x!==g);if(wgEdit===g.id)wgReset();save();renderAddrs()}}});
-$("wglist").addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dataset.gcol)return;S.gcolors[el.dataset.gcol]=el.value;save();renderPool();renderRigs();renderCal();renderAddrs();renderOP()});
+$("wglist").addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dataset.gcol)return;S.gcolors[el.dataset.gcol]=el.value;save();renderPool();renderRigs();renderCal();renderAddrs();renderPoolsTab()});
 $("alist").addEventListener("click",async e=>{
   const t=e.target.closest("button");if(!t)return;const D=t.dataset;
   if(D.wmv){const i0=D.wmv.lastIndexOf("|"),key=D.wmv.slice(0,i0),d=Number(D.wmv.slice(i0+1)),L=watchKeysNow.slice(),i=L.indexOf(key),j=i+d;
@@ -873,7 +874,7 @@ async function loadStats(){
     const j=rest[i],t=j&&j.overall?Number(j.overall.blockCount):NaN,h=nsGet(hr,c[1]);
     const mc=n=>{if(!(t>=0))return undefined;const ks=Object.keys(j.miners||{}),k=ks.find(x=>x.toLowerCase()===n.toLowerCase())||ks.find(x=>x.toLowerCase().includes(n.toLowerCase())),m=k?j.miners[k]:undefined;return Number(m&&m.subsidyCount)||0};
     return{hr:h&&typeof h.raw==="number"?h.raw:undefined,total:isNaN(t)?undefined:t,iron:mc("IronPool"),aria:mc("AriaPool"),pol:mc("Polarka"),np2:mc("NorthP2Pool"),all:Object.fromEntries(Object.entries((j&&j.miners)||{}).map(([k,m])=>[k.toLowerCase(),Number(m&&m.subsidyCount)||0]))}});
-  NSerr=err;renderStats();try{renderOP()}catch(e){}}
+  NSerr=err;renderStats();try{renderPoolsTab()}catch(e){}}
 function renderStats(){
   if(!NS){$("statsbody").innerHTML='<p class="empty">Loading…</p>';return}
   const cnt=v=>typeof v==="number"?fmt(v,0):"N/A",pct=(b,t)=>typeof b==="number"&&typeof t==="number"&&t>0?fmtH2(b/t*100)+"%":"N/A";
@@ -900,7 +901,7 @@ async function loadBalances(onlyMissing,only){
       ADB[a]={tx:Number(h.txCount)||0,recv:(Number(h.totalReceivedSat)||0)/1e8,sent:(Number(h.totalSentSat)||0)/1e8,bal:(Number(h.balanceSat)||0)/1e8,lastT:lt,lastX:id,at:Date.now()}}
     catch(e){ADB[a]={err:(e&&e.message)||String(e),at:Date.now()}}}};
   await Promise.all(Array.from({length:Math.min(4,list.length)},run));
-  renderAddrs();try{renderRigs();renderPool();renderOP()}catch(e){}}
+  renderAddrs();try{renderRigs();renderPool();renderPoolsTab()}catch(e){}}
 function renderLive(){
   renderAddrs();
   $("slist").innerHTML=S.sources.map((s,i)=>`<div class="todo">${arrUD("src",i)}<button class="ghost" data-e="${s.id}" title="Edit" aria-label="Edit">✏️</button><button class="x" data-d="${s.id}" aria-label="Delete source">✕</button><span><b>${esc(s.name)}</b><br><small>${esc(s.url)}</small></span></div>`).join("")||'<p class="empty">No sources yet.</p>';
@@ -1066,7 +1067,7 @@ UCOLS.push(
   {k:"lpT",h:"Last Payment",g:"Historical",kind:"pay",ak:"lpA",xk:"lpX",t:TIPS.lp,u:1});
 const isHid=g=>!!(S.layout.hcols&&S.layout.hcols[g]);
 const visCount=()=>UCOLS.filter(c=>!isHid(c.g)).length+GROUPS.filter(isHid).length;
-function toggleCols(g){S.layout.hcols[g]=!S.layout.hcols[g];save();renderPool();renderRigs();renderCal();renderAddrs();renderOP()}
+function toggleCols(g){S.layout.hcols[g]=!S.layout.hcols[g];save();renderPool();renderRigs();renderCal();renderAddrs();renderPoolsTab()}
 function payList(j){
   const D=S.pool.div||1,arr=Array.isArray(j.payments)?j.payments.slice():[],lp=j.last_payment,out=[];
   if(lp&&typeof lp==="object")arr.push(lp);
@@ -1655,12 +1656,12 @@ function nickSave(box){
     const mg=S.wgroups.find(x=>x.id===NE.key);
     if(mg){if(v)mg.name=v;setNote("g:"+mg.id)}}
   else{const a=nickAddr();if(a){if(v){S.nicks[a]=v;S.addresses.forEach(x=>{if(x.addr===a)x.label=v})}else delete S.nicks[a];setNote(a)}}
-  NE=null;unfocus();save();renderPool();renderRigs();renderCal();renderAddrs();renderOP()}
+  NE=null;unfocus();save();renderPool();renderRigs();renderCal();renderAddrs();renderPoolsTab()}
 function nickBind(box){
   box.addEventListener("click",e=>{
     const t=e.target.closest("button");if(!t)return;const D=t.dataset;
-    if(D.ne){const i=D.ne.indexOf("|");NE={sc:D.ne.slice(0,i),key:D.ne.slice(i+1)};renderPool();renderRigs();renderCal();renderAddrs();renderOP();const x=box.querySelector("[data-nin]");if(x){x.focus();x.select()}return}
-    if(D.ncancel){NE=null;unfocus();renderPool();renderRigs();renderCal();renderAddrs();renderOP();return}
+    if(D.ne){const i=D.ne.indexOf("|");NE={sc:D.ne.slice(0,i),key:D.ne.slice(i+1)};renderPool();renderRigs();renderCal();renderAddrs();renderPoolsTab();const x=box.querySelector("[data-nin]");if(x){x.focus();x.select()}return}
+    if(D.ncancel){NE=null;unfocus();renderPool();renderRigs();renderCal();renderAddrs();renderPoolsTab();return}
     if(D.nsave)nickSave(box)});
   box.addEventListener("input",e=>{
     const i=e.target.closest&&e.target.closest("[data-nin],[data-nnote]");if(!i||!NE)return;
@@ -1668,7 +1669,7 @@ function nickBind(box){
   box.addEventListener("keydown",e=>{
     const i=e.target.closest&&e.target.closest("[data-nin],[data-nnote]");if(!i)return;
     if(e.key==="Enter"){e.preventDefault();nickSave(box)}
-    else if(e.key==="Escape"){NE=null;unfocus();renderPool();renderRigs();renderCal();renderAddrs();renderOP()}})}
+    else if(e.key==="Escape"){NE=null;unfocus();renderPool();renderRigs();renderCal();renderAddrs();renderPoolsTab()}})}
 nickBind($("pbody"));nickBind($("rigbody"));
 $("pbody").addEventListener("click",e=>{
   const t=e.target.closest("button,th");if(!t)return;const D=t.dataset,cur=()=>S.layout.sort||{k:"",d:0};
@@ -2124,8 +2125,8 @@ function blRender(){
   if(!rows.length){el.innerHTML=BL.loaded?`<p class="empty">${BL.pool?"No blocks found for that pool yet.":q?"No blocks found for that address.":"No blocks to show."}</p>`:"";return}
   const dash='<span style="color:var(--muted)">–</span>';
   BLP2.need=[];BLS.need=[];IPC.need=[];
-  if(!BL.all&&!OPBLT){OPBLT=true;blAll().catch(()=>{}).then(()=>{try{blRender()}catch(e){}})}
-  const SMB=opSoloMap(),SN={};Object.values(S.blocks.seen).forEach(b=>{SN[b[0]]=(SN[b[0]]||0)+1});
+  if(!BL.all&&!PTBLT){PTBLT=true;blAll().catch(()=>{}).then(()=>{try{blRender()}catch(e){}})}
+  const SMB=ptSoloMap(),SN={};Object.values(S.blocks.seen).forEach(b=>{SN[b[0]]=(SN[b[0]]||0)+1});
   const mh=(BL.rows||[]).reduce((m,x)=>x.h>m?x.h:m,0),NEWB=(BL.all?BL.latest:[]).filter(x=>x.h>mh);
   const IPN=Object.values(blockStats()).reduce((n,x)=>n+x.a,0),RW=blockReward();
   try{np2Soon()}catch(e){}
@@ -2138,7 +2139,7 @@ function blRender(){
     if(pn){const D=P2r?P2P.data[P2r.name]:null;
       if(D&&typeof D.found==="number")nP=D.found;
       else if(!P2r)nP=IPN;
-      else if(OPSM.p)nP=pks.reduce((n,k)=>n+(OPSM.p.get(k)||0),0)+NEWB.filter(x=>x.type!=="address"&&pks.includes(String(x.who||"").toLowerCase())).length}
+      else if(PTSM.p)nP=pks.reduce((n,k)=>n+(PTSM.p.get(k)||0),0)+NEWB.filter(x=>x.type!=="address"&&pks.includes(String(x.who||"").toLowerCase())).length}
     const tB=pn?(nP===undefined?"\u2026":fmt(nP,0)):"",tT=pn?(pa?(pd&&pd.ok?fmt(pd.tx,0):pd&&pd.err?"\u2013":"\u2026"):dash):"",tL=pn?(nP===undefined||!(RW>0)?dash:esc(nf(r8(nP*RW)))):"";
     if(!ad.length)return `<td class="n">${dash}</td><td class="n">${dash}</td><td class="n">${dash}</td>`;
     ad.forEach(a=>{if((!AAD[a]||Date.now()-(AAD[a].at||0)>300000)&&!BLS.req.has(a))BLS.need.push(a)});
@@ -2217,7 +2218,7 @@ async function ipScan(){
         miss=0;const i=IPC.i[r.h],ts=(i&&i[1])||(typeof r.t==="number"?Math.round(r.t/1000):0);
         if(i&&ts)ch+=ipApply({txid:i[0],time:ts,recipients:o.map(([a,v])=>({address:a,amount:v}))})}}
     if(ch){save();try{renderPool();renderRigs();renderCal()}catch(e){}}
-  }catch(e){}finally{IPC.busy=false;IPC.at=Date.now();try{renderOP()}catch(e){}}}
+  }catch(e){}finally{IPC.busy=false;IPC.at=Date.now();try{renderPoolsTab()}catch(e){}}}
 const ipSoon=()=>{if(!IPC.busy&&Date.now()-IPC.at>300000)ipScan()};
 const blP2Of=r=>r.type!=="address"&&p2pPools().find(p=>p2Names(p).includes(String(r.who||"").toLowerCase()));
 function blAddrsOf(r){
@@ -2319,7 +2320,7 @@ const mnSave=()=>{try{localStorage.setItem(MNKEY,JSON.stringify(MN.data))}catch(
 const mnPools=()=>(S.pools||[]).filter(p=>p.addr);
 const mnSel=()=>{const v=$("mnpool").value;return v==="*"?mnPools():mnPools().filter(p=>p.addr===v)};
 const mnPoolName=n=>{const l=String(n||"").toLowerCase();return l.includes("aria")?"AriaPool":l.includes("polarka")?"Polarka":l.includes("iron")?"IronPool":n};
-const opPools=()=>{const o=(S.layout&&S.layout.oporder)||[],ix=P=>{const i=o.indexOf(mnPoolName(P.name));return i<0?1e9:i};return mnPools().concat(p2pPools()).map((p,i)=>[p,i]).sort((x,y)=>(ix(x[0])-ix(y[0]))||(x[1]-y[1])).map(x=>x[0])};
+const ptPools=()=>{const o=(S.layout&&S.layout.ptorder)||[],ix=P=>{const i=o.indexOf(mnPoolName(P.name));return i<0?1e9:i};return mnPools().concat(p2pPools()).map((p,i)=>[p,i]).sort((x,y)=>(ix(x[0])-ix(y[0]))||(x[1]-y[1])).map(x=>x[0])};
 function mnFill(){
   const sel=$("mnpool"),v=sel.value;
   sel.innerHTML='<option value="*">All Pools</option>'+mnPools().map(p=>`<option value="${esc(p.addr)}">${esc(p.name||p.addr.slice(0,10))}</option>`).join("")+p2pPools().map(p=>`<option value="p2p:${esc(p.name)}">${esc(p.name)}</option>`).join("");
@@ -2356,7 +2357,7 @@ async function p2pScan(P,say){
       caIngest({t,i:[],o:D.b[r.h]});
       D.done.push(r.h)}catch(e){}
     n++;if(n%5===0)say(P.name+": reading block rewards ("+n+" of "+todo.length+")\u2026");
-    if(n%50===0){p2Save();renderOP()}});
+    if(n%50===0){p2Save();renderPoolsTab()}});
   p2Save();
   if(fatal)say(P.name+": "+fatal+", so its block rewards cannot be read this way.");}
 const NP2={busy:false,at:0,sort:null};
@@ -2403,7 +2404,7 @@ function p2Info(P,D,bmTxt){
   const found=D&&D.found!==undefined?fmt(D.found,0):"\u2013";
   return `<table class="dense" style="width:auto;margin:6px 0 10px"><tbody><tr><td><b>Main Address</b></td><td>None. A peer-to-peer pool pays its miners directly in each block reward.</td></tr><tr><td><b>Reward Tag</b></td><td>${esc(P.tag)}${D&&D.tagN?` <small>(found in the reward of ${fmt(D.tagOk||0,0)} of ${fmt(D.tagN,0)} blocks read)</small>`:""}</td></tr><tr><td><b>Blocks Mined</b></td><td>${bmTxt}</td></tr><tr><td><b>Blocks Found in List</b></td><td>${found}</td></tr></tbody></table>`}
 let mnT=0;
-function mnTouch(){clearTimeout(mnT);mnT=setTimeout(()=>{mnSave();try{renderOP()}catch(e){}},600)}
+function mnTouch(){clearTimeout(mnT);mnT=setTimeout(()=>{mnSave();try{renderPoolsTab()}catch(e){}},600)}
 function mnIngest(id,d){
   if(!d||d.err||!Array.isArray(d.i))return false;
   const senders=new Set(d.i.map(x=>x[0]));let hit=false;
@@ -2473,7 +2474,7 @@ async function mnBlocks(){
     else{MNS.next=tip+1;say("Block scan finished up to block "+fmt(tip,0)+". "+fmt(txRead,0)+" transactions read"+(errs?", "+fmt(errs,0)+" could not be read and will be tried again if you reset the scan":"")+".")}
     mnsSave();mnSave()
   }catch(e){say("Could not scan the blocks ("+((e&&e.message)||e)+")."+(/fetch/i.test((e&&e.message)||"")?" \"Failed to fetch\" usually means the explorer does not allow other pages to read its data (CORS).":""))}
-  finally{MN.busy=false;TX.busy=false;for(const id of["mnread","mnblocks","aafind"])$(id).disabled=false;$("mnstop").hidden=true;$("aastop").hidden=true;caSave();mnRender();renderOP();try{aaRender()}catch(e){}}}
+  finally{MN.busy=false;TX.busy=false;for(const id of["mnread","mnblocks","aafind"])$(id).disabled=false;$("mnstop").hidden=true;$("aastop").hidden=true;caSave();mnRender();renderPoolsTab();try{aaRender()}catch(e){}}}
 async function mnRepair(pools,say){
   for(const P of pools){
     const D=MN.data[P.addr];if(!D)continue;
@@ -2503,7 +2504,7 @@ async function mnRead(){
     for(const P of p2){if(MN.stop)break;await p2pScan(P,say)}
     say(MN.stop?"Stopped. Press Find Pool Addresses to carry on.":ids.length||p2.length?"":"Nothing new to find.")
   }catch(e){say("Could not read the transactions ("+((e&&e.message)||e)+")."+(/fetch/i.test((e&&e.message)||"")?" \"Failed to fetch\" usually means the explorer does not allow other pages to read its data (CORS).":""))}
-  finally{MN.busy=false;TX.busy=false;$("mnread").disabled=false;$("mnblocks").disabled=false;$("mnstop").hidden=true;mnSave();mnRender();renderOP();if(TX.loaded)txFill();if(limited&&!MN.stop){$("mnstat").textContent="The explorer lists only part of a pool address\u2019s transactions, so the chain is being scanned block by block instead\u2026";setTimeout(()=>mnBlocks(),100)}}}
+  finally{MN.busy=false;TX.busy=false;$("mnread").disabled=false;$("mnblocks").disabled=false;$("mnstop").hidden=true;mnSave();mnRender();renderPoolsTab();if(TX.loaded)txFill();if(limited&&!MN.stop){$("mnstat").textContent="The explorer lists only part of a pool address\u2019s transactions, so the chain is being scanned block by block instead\u2026";setTimeout(()=>mnBlocks(),100)}}}
 function mnRows(){
   const out=[];
   mnSel().forEach(P=>{const D=MN.data[P.addr];if(!D)return;
@@ -2531,25 +2532,25 @@ $("mncsv").onclick=()=>{
   const csv=["Pool,Address,Payments,Total Paid,First Payout,Last Payout,Last Payout Transaction"].concat(list.map(x=>[q(x.pool),q(x.a),x.n,x.total.toFixed(8),q(iso(x.first)),q(iso(x.last)),q(x.tx)].join(","))).join("\r\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="pool-addresses.csv";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
   $("mnstat").textContent="Saved "+fmt(list.length,0)+" rows."};
-$("mnclear").onclick=async()=>{const ps=mnSel().concat(mnSelP2());if(!ps.length)return;if(await ask('Clear the collected addresses for '+(ps.length>1?"all pools":(ps[0].name||"this pool"))+'? You can find them again at any time.')){ps.forEach(P=>{if(P.p2p)delete P2P.data[P.name];else delete MN.data[P.addr]});p2Save();MNS.next=0;mnsSave();mnSave();mnRender();renderOP()}};
+$("mnclear").onclick=async()=>{const ps=mnSel().concat(mnSelP2());if(!ps.length)return;if(await ask('Clear the collected addresses for '+(ps.length>1?"all pools":(ps[0].name||"this pool"))+'? You can find them again at any time.')){ps.forEach(P=>{if(P.p2p)delete P2P.data[P.name];else delete MN.data[P.addr]});p2Save();MNS.next=0;mnsSave();mnSave();mnRender();renderPoolsTab()}};
 
 /* one section per pool */
-const OPPG={},OPB=new Set();let OPST=false,OPBLT=false,OPSM={n:-1,m:null};
+const PTPG={},PTB=new Set();let PTST=false,PTBLT=false,PTSM={n:-1,m:null};
 function caSeen(a,t){if(!a||typeof t!=="number")return;const r=CA.m[a]||(CA.m[a]=[null,null]);if(r[0]==null||t<r[0])r[0]=t;if(r[1]==null||t>r[1])r[1]=t}
-function opSoloMap(){
+function ptSoloMap(){
   if(!BL.all)return null;
-  if(OPSM.m&&OPSM.n===BL.rows.length)return OPSM.m;
+  if(PTSM.m&&PTSM.n===BL.rows.length)return PTSM.m;
   const m=new Map(),p=new Map(),pa={};(S.pools||[]).forEach(q=>{if(q.addr)pa[String(q.name||"").toLowerCase()]=q.addr});
   BL.rows.forEach(r=>{if(r.type==="address"){m.set(r.who,(m.get(r.who)||0)+1);caSeen(r.who,r.t)}else{const k=String(r.who||"").toLowerCase();p.set(k,(p.get(k)||0)+1);if(pa[k])caSeen(pa[k],r.t)}});caTouch();
-  OPSM={n:BL.rows.length,m,p};return m}
-const opN=(v,f)=>`<td class="n">${typeof v==="number"?esc(f(v)):"\u2013"}</td>`;
-const opCell=(a,pool)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">${addrCell(a,{sc:"r",key:a,noMove:true})}${(S.poolwatch[pool]||[]).includes(a)?`<button class="x" data-opx="${esc(pool+"|"+a)}" aria-label="Remove address from this list">\u2715</button>`:""}</div>`;
+  PTSM={n:BL.rows.length,m,p};return m}
+const ptN=(v,f)=>`<td class="n">${typeof v==="number"?esc(f(v)):"\u2013"}</td>`;
+const ptCell=(a,pool)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">${addrCell(a,{sc:"r",key:a,noMove:true})}${(S.poolwatch[pool]||[]).includes(a)?`<button class="x" data-ptx="${esc(pool+"|"+a)}" aria-label="Remove address from this list">\u2715</button>`:""}</div>`;
 /* NORTH paid straight from a coinbase by IronPool, per address, from the blocks that have been read */
 function ipAgg(){const o={};Object.entries(IPC.m).forEach(([h,outs])=>{if(!Array.isArray(outs))return;const i=IPC.i[h],t=i?i[1]*1000:undefined,id=i?i[0]:undefined;
   outs.forEach(([a,v])=>{const r=o[a]||(o[a]=[0,0,undefined,undefined,undefined,undefined]);r[0]++;r[1]=r8(r[1]+v);
     if(t!==undefined){if(r[2]===undefined||t<r[2]){r[2]=t;r[5]=id}if(r[3]===undefined||t>r[3]){r[3]=t;r[4]=id}}})});return o}
 /* only addresses that received NORTH from the pool: payouts from its main address and, for NorthP2Pool and IronPool, block rewards paid in a coinbase */
-function opList(P){
+function ptList(P){
   const m=new Map(),D=P.p2p?P2P.data[P.name]:MN.data[P.addr];
   if(D)Object.entries(D.m).forEach(([a,r])=>m.set(a,{a,n:r[0],total:r[1],first:r[2],last:r[3],tx:r[4],ftx:r[5]}));
   if(/ironpool/i.test(P.name||""))Object.entries(ipAgg()).forEach(([a,r])=>{const o=m.get(a);
@@ -2557,30 +2558,30 @@ function opList(P){
     o.n+=r[0];o.total=r8(o.total+r[1]);if(r[2]!==undefined&&(o.first===undefined||r[2]<o.first)){o.first=r[2];o.ftx=r[5]}if(r[3]!==undefined&&(o.last===undefined||r[3]>o.last)){o.last=r[3];o.tx=r[4]}});
   if(P.addr)m.delete(P.addr);
   return[...m.values()].sort((x,y)=>(y.total-x.total)||x.a.localeCompare(y.a))}
-function opAdd(pool,text,msg){
+function ptAdd(pool,text,msg){
   const list=[...new Set(String(text||"").split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean))],bad=list.filter(a=>!/^north1[a-z0-9]{20,}$/i.test(a)),ok=list.filter(a=>!bad.includes(a));
   const W=S.poolwatch[pool]=S.poolwatch[pool]||[];let added=0;
   ok.forEach(a=>{if(!W.includes(a)){W.push(a);added++}});
   msg.textContent=ok.length?`Added ${added}${ok.length-added?`, ${ok.length-added} already there`:""}.`+(bad.length?` ${bad.length} did not look like an address and was skipped.`:""):(list.length?"None of those looked like an address.":"Paste at least one address.");
-  if(added){save();renderOP()}return ok.length}
-function opRemove(pool,a){const W=S.poolwatch[pool];if(W)S.poolwatch[pool]=W.filter(x=>x!==a);save();renderOP()}
-function renderOP(){
-  const el=$("oppanels");if(!el)return;
+  if(added){save();renderPoolsTab()}return ok.length}
+function ptRemove(pool,a){const W=S.poolwatch[pool];if(W)S.poolwatch[pool]=W.filter(x=>x!==a);save();renderPoolsTab()}
+function renderPoolsTab(){
+  const el=$("ptpanels");if(!el)return;
   const ae=document.activeElement;if(ae&&el.contains(ae)&&((ae.tagName==="INPUT"&&ae.type!=="checkbox")||ae.tagName==="TEXTAREA"))return;
-  const pools=opPools(),pend="";
+  const pools=ptPools(),pend="";
   if(!pools.length){el.innerHTML=pend||'<div class="panel"><p class="empty">No pool with a main address yet. Add a pool and its main address in the pools list on the Chain tab.</p></div>';try{mnRender()}catch(e){}return}
-  if(!NS&&!OPST){OPST=true;try{loadStats()}catch(e){}}
+  if(!NS&&!PTST){PTST=true;try{loadStats()}catch(e){}}
   try{ipSoon()}catch(e){}
-  if(!BL.all&&!OPBLT){OPBLT=true;blAll().catch(()=>{}).then(()=>{try{renderOP()}catch(e){}})}
-  const SM=opSoloMap(),GC=gcMap(),ps=pageSize(),want=[],base=explorerBase(),keys=pools.map(P=>mnPoolName(P.name));
+  if(!BL.all&&!PTBLT){PTBLT=true;blAll().catch(()=>{}).then(()=>{try{renderPoolsTab()}catch(e){}})}
+  const SM=ptSoloMap(),GC=gcMap(),ps=pageSize(),want=[],base=explorerBase(),keys=pools.map(P=>mnPoolName(P.name));
   const life=NS?NS[NS_COLS.findIndex(c=>c[2]==="life")]:null;
-  const need=a=>{if((!ADB[a]||Date.now()-(ADB[a].at||0)>300000)&&!OPB.has(a)&&!want.includes(a))want.push(a)};
+  const need=a=>{if((!ADB[a]||Date.now()-(ADB[a].at||0)>300000)&&!PTB.has(a)&&!want.includes(a))want.push(a)};
   pools.forEach(P=>{if(P.addr)need(P.addr)});
   const adv=(a,f)=>ADB[a]&&typeof ADB[a][f]==="number"?ADB[a][f]:undefined;
   const tcell=(t,id)=>`<td>${typeof t==="number"?(id?xlink(base+"/tx/"+id,fmtTsS(t)):esc(fmtTsS(t))):"\u2013"}</td>`;
   el.innerHTML=pools.map((P,pi)=>{
-    const k=keys[pi],ps=(S.layout.oppage||{})[k]||pageSize(),h=(S.layout.ophide||{})[k]||{},collapsed=!!(S.layout.opcol||{})[k],sl=msList((S.layout.opsort||{})[k]);
-    const list=opList(P),D=P.p2p?P2P.data[P.name]:MN.data[P.addr],M=ADB[P.addr]||{},mv=v=>typeof v==="number"?esc(nf(v)):"\u2013";
+    const k=keys[pi],ps=(S.layout.ptpage||{})[k]||pageSize(),h=(S.layout.pthide||{})[k]||{},collapsed=!!(S.layout.ptcol||{})[k],sl=msList((S.layout.ptsort||{})[k]);
+    const list=ptList(P),D=P.p2p?P2P.data[P.name]:MN.data[P.addr],M=ADB[P.addr]||{},mv=v=>typeof v==="number"?esc(nf(v)):"\u2013";
     const calc=r=>{const bal=adv(r.a,"bal"),rcv=adv(r.a,"recv"),ib=SM?(SM.get(r.a)||0):undefined,indn=typeof ib==="number"?ib*512:undefined,paid=typeof r.total==="number"?r.total:undefined;return{bal,ib,indn,paid,bvp:pcOf(paid,rcv)}};
     const CK={indb:"ib",indn:"indn",paid:"paid",bvp:"bvp"};
     const gv=(r,key)=>key==="bal"||key==="recv"||key==="sent"?adv(r.a,key):key==="n"?r.n:key==="first"?r.first:key==="last"?r.last:calc(r)[CK[key]];
@@ -2592,7 +2593,7 @@ function renderOP(){
       return x.a.localeCompare(y.a)});
     if(!collapsed&&(h.zero||sl.some(x=>["bal","recv","sent","paid","bvp"].includes(x.k))))list.forEach(r=>need(r.a));
     const view=list.filter(r=>{if(h.zero&&typeof adv(r.a,"bal")==="number"&&Math.round(adv(r.a,"bal")*1e8)===0)return false;if(h.one&&r.n<=1)return false;return true});
-    const pages=Math.max(1,Math.ceil(view.length/ps)),pg=Math.min(Math.max(1,OPPG[k]||1),pages);OPPG[k]=pg;
+    const pages=Math.max(1,Math.ceil(view.length/ps)),pg=Math.min(Math.max(1,PTPG[k]||1),pages);PTPG[k]=pg;
     const rows=view.slice((pg-1)*ps,pg*ps);if(!collapsed)rows.forEach(r=>need(r.a));
     const sum=f=>{const kn=view.filter(r=>typeof adv(r.a,f)==="number");return{n:kn.length,v:kn.reduce((t,r)=>t+adv(r.a,f),0)}};
     const sb=sum("bal"),sr=sum("recv"),ss=sum("sent"),np=view.reduce((t,r)=>t+r.n,0);
@@ -2601,36 +2602,36 @@ function renderOP(){
     const kb=view.filter(r=>typeof adv(r.a,"recv")==="number"),bB=kb.reduce((t,r)=>t+adv(r.a,"recv"),0),fPaid=view.length?r8(view.reduce((t,r)=>t+(r.total||0),0)):undefined,fBvp=pcOf(kb.length?r8(kb.reduce((t,r)=>t+(r.total||0),0)):undefined,bB);
     const dcell=(v,cls,f)=>`<td class="n ${cls}">${typeof v==="number"?esc(f(v)):"\u2013"}</td>`;
     const fl=view.filter(r=>typeof r.first==="number").sort((x,y)=>x.first-y.first)[0],ll=view.filter(r=>typeof r.last==="number").sort((x,y)=>y.last-x.last)[0];
-    const th=(c,l,cls,tip,attr)=>`<th class="${cls}"${attr||""} data-opsort="${esc(k)}|${c}" style="cursor:pointer" title="${esc(tip)} Click to sort.">${l}${msArrow(sl,c,c==="a")}</th>`;
-    const body=rows.map(r=>{const c=calc(r);return `<tr${tint(GC[r.a])}><td>${opCell(r.a,k)}</td>${opN(r.n||undefined,I0)}${opN(c.paid,nf)}${opN(c.bal,nf)}${opN(adv(r.a,"recv"),nf)}${opN(adv(r.a,"sent"),nf)}${opN(c.ib,I0)}${opN(c.indn,nf)}${dcell(c.bvp,pvsCls(c.bvp),PCT)}${tcell(r.first,r.ftx)}${tcell(r.last,r.tx)}</tr>`}).join("");
+    const th=(c,l,cls,tip,attr)=>`<th class="${cls}"${attr||""} data-ptsort="${esc(k)}|${c}" style="cursor:pointer" title="${esc(tip)} Click to sort.">${l}${msArrow(sl,c,c==="a")}</th>`;
+    const body=rows.map(r=>{const c=calc(r);return `<tr${tint(GC[r.a])}><td>${ptCell(r.a,k)}</td>${ptN(r.n||undefined,I0)}${ptN(c.paid,nf)}${ptN(c.bal,nf)}${ptN(adv(r.a,"recv"),nf)}${ptN(adv(r.a,"sent"),nf)}${ptN(c.ib,I0)}${ptN(c.indn,nf)}${dcell(c.bvp,pvsCls(c.bvp),PCT)}${tcell(r.first,r.ftx)}${tcell(r.last,r.tx)}</tr>`}).join("");
     const nm=String(P.name||"").toLowerCase(),all=life&&life.all?life.all:null,key=all?(Object.keys(all).find(x=>x===nm)||Object.keys(all).find(x=>nm&&(x.includes(nm)||nm.includes(x)))):undefined;
     const bm=key!==undefined?all[key]:undefined,bmTxt=typeof bm==="number"?fmt(bm,0)+(life.total>0?` <small>(${fmtH2(bm/life.total*100)}% of all blocks)</small>`:""):(NS?"\u2013":"Loading\u2026");
     const info=P.p2p?p2Info(P,D,bmTxt):`<table class="dense" style="width:auto;margin:6px 0 10px"><tbody><tr><td><b>Main Address</b></td><td>${addrLink(P.addr)}</td></tr><tr><td><b>Blocks Mined</b></td><td>${bmTxt}</td></tr><tr><td><b>Total Balance</b></td><td>${mv(M.bal)}</td></tr><tr><td><b>Total Received</b></td><td>${mv(M.recv)}</td></tr><tr><td><b>Total Sent</b></td><td>${mv(M.sent)}</td></tr></tbody></table>`;
-    const chk=(w,l)=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0 16px 0 0;font-size:.85rem"><input type="checkbox" data-ophide="${esc(k)}|${w}"${h[w]?" checked":""} style="width:auto;margin:0">${l}</label>`;
+    const chk=(w,l)=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0 16px 0 0;font-size:.85rem"><input type="checkbox" data-pthide="${esc(k)}|${w}"${h[w]?" checked":""} style="width:auto;margin:0">${l}</label>`;
     const LL=TX.by[P.addr],sub=`${fmt(list.length,0)} address${list.length===1?"":"es"}${D?(P.p2p?` from ${fmt(D.done.length,0)} blocks found by this pool`:` from ${fmt(D.done.length,0)} payout transactions`):""}${LL&&!LL.err&&LL.count>LL.ids.length?` \u00b7 the explorer lists ${fmt(LL.ids.length,0)} of ${fmt(LL.count,0)} transactions of this address`:""}${view.length!==list.length?` \u00b7 ${fmt(view.length,0)} shown`:""}`;
-    const head=`<div style="display:flex;align-items:center;gap:8px"><button class="ghost" data-opcol="${esc(k)}" aria-label="Show or hide this pool">${collapsed?"\u25b8":"\u25be"}</button><span class="ud"><button class="ghost" data-opmv="${esc(k)}|-1"${pi===0?" disabled":""} aria-label="Move up">\u25b2</button><button class="ghost" data-opmv="${esc(k)}|1"${pi===pools.length-1?" disabled":""} aria-label="Move down">\u25bc</button></span><h2 style="margin:0;flex:1">${poolNameLink(P.name,P.name)}</h2></div><p style="margin:2px 0 8px"><small style="color:var(--muted)">${sub}</small></p>`;
+    const head=`<div style="display:flex;align-items:center;gap:8px"><button class="ghost" data-ptcol="${esc(k)}" aria-label="Show or hide this pool">${collapsed?"\u25b8":"\u25be"}</button><span class="ud"><button class="ghost" data-ptmv="${esc(k)}|-1"${pi===0?" disabled":""} aria-label="Move up">\u25b2</button><button class="ghost" data-ptmv="${esc(k)}|1"${pi===pools.length-1?" disabled":""} aria-label="Move down">\u25bc</button></span><h2 style="margin:0;flex:1">${poolNameLink(P.name,P.name)}</h2></div><p style="margin:2px 0 8px"><small style="color:var(--muted)">${sub}</small></p>`;
     if(collapsed)return `<div class="panel">${head}</div>`;
-    const table=list.length?`<p style="margin:0 0 8px">${chk("zero","Hide Zero Balance")}${chk("one","Hide 1 Payment or Less")}</p>${view.length?`<div class="scroll"><table class="dense"><thead><tr>${th("a","Address","","Sorts by nickname first when an address has one, then by address.",' rowspan="2"')}${th("n","# of Payments<br>from Pool","n","Number of times the pool paid this address: payouts from the pool's main address and block rewards paid to it in a block's coinbase.",' rowspan="2"')}${th("paid","Paid by<br>Pool","n","NORTH the pool paid to this address: payouts from the pool's main address and block rewards paid to it in a block's coinbase. Nothing else is counted.",' rowspan="2"')}${th("bal","Total Balance","n","Current balance of the address on the explorer.",' rowspan="2"')}${th("recv","Total Received","n","Total ever received by the address, from the explorer.",' rowspan="2"')}${th("sent","Total Sent","n","Total ever sent from the address, from the explorer.",' rowspan="2"')}<th class="n" colspan="2" title="Blocks this address found on its own (solo), counted from the block list. NORTH is the blocks times 512.">Independent<br>Mining</th>${th("bvp","Pooled vs<br>Total Received","n","Paid by Pool as a percentage of Total Received. Green: exactly 100%, yellow: over, red: under.",' rowspan="2"')}${th("first","First Payment","","Time of the first payment from the pool to this address, from the payments that have been read.",' rowspan="2"')}${th("last","Last Payment","","Time of the latest payment from the pool to this address, from the payments that have been read.",' rowspan="2"')}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total (${fmt(view.length,0)})${sb.n<view.length?` <small>balances read for ${fmt(sb.n,0)}</small>`:""}</td>${opN(np||undefined,I0)}${opN(fPaid,nf)}${opN(sb.n?sb.v:undefined,nf)}${opN(sr.n?sr.v:undefined,nf)}${opN(ss.n?ss.v:undefined,nf)}${opN(fIb,I0)}${opN(fIn,nf)}${dcell(fBvp,pvsCls(fBvp),PCT)}${tcell(fl&&fl.first,fl&&fl.ftx)}${tcell(ll&&ll.last,ll&&ll.tx)}</tr></tfoot></table></div>${pagerHtml("op|"+k,pg,pages,ps,view.length)}`:'<p class="empty">Every address is hidden by the filters above.</p>'}`:`<p class="empty">No addresses yet. Press Find Pool Addresses${P.p2p?"":" above, or read this pool's payouts on the Transactions tab"}.</p>`;
+    const table=list.length?`<p style="margin:0 0 8px">${chk("zero","Hide Zero Balance")}${chk("one","Hide 1 Payment or Less")}</p>${view.length?`<div class="scroll"><table class="dense"><thead><tr>${th("a","Address","","Sorts by nickname first when an address has one, then by address.",' rowspan="2"')}${th("n","# of Payments<br>from Pool","n","Number of times the pool paid this address: payouts from the pool's main address and block rewards paid to it in a block's coinbase.",' rowspan="2"')}${th("paid","Paid by<br>Pool","n","NORTH the pool paid to this address: payouts from the pool's main address and block rewards paid to it in a block's coinbase. Nothing else is counted.",' rowspan="2"')}${th("bal","Total Balance","n","Current balance of the address on the explorer.",' rowspan="2"')}${th("recv","Total Received","n","Total ever received by the address, from the explorer.",' rowspan="2"')}${th("sent","Total Sent","n","Total ever sent from the address, from the explorer.",' rowspan="2"')}<th class="n" colspan="2" title="Blocks this address found on its own (solo), counted from the block list. NORTH is the blocks times 512.">Independent<br>Mining</th>${th("bvp","Pooled vs<br>Total Received","n","Paid by Pool as a percentage of Total Received. Green: exactly 100%, yellow: over, red: under.",' rowspan="2"')}${th("first","First Payment","","Time of the first payment from the pool to this address, from the payments that have been read.",' rowspan="2"')}${th("last","Last Payment","","Time of the latest payment from the pool to this address, from the payments that have been read.",' rowspan="2"')}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total (${fmt(view.length,0)})${sb.n<view.length?` <small>balances read for ${fmt(sb.n,0)}</small>`:""}</td>${ptN(np||undefined,I0)}${ptN(fPaid,nf)}${ptN(sb.n?sb.v:undefined,nf)}${ptN(sr.n?sr.v:undefined,nf)}${ptN(ss.n?ss.v:undefined,nf)}${ptN(fIb,I0)}${ptN(fIn,nf)}${dcell(fBvp,pvsCls(fBvp),PCT)}${tcell(fl&&fl.first,fl&&fl.ftx)}${tcell(ll&&ll.last,ll&&ll.tx)}</tr></tfoot></table></div>${pagerHtml("pt|"+k,pg,pages,ps,view.length)}`:'<p class="empty">Every address is hidden by the filters above.</p>'}`:`<p class="empty">No addresses yet. Press Find Pool Addresses${P.p2p?"":" above, or read this pool's payouts on the Transactions tab"}.</p>`;
     return `<div class="panel">${head}${P.p2p?`<p style="margin:0 0 8px"><button class="btn" type="button" data-p2find="${esc(P.name)}">Find Pool Addresses</button></p>`:""}${info}${table}</div>`}).join("")+pend;
-  if(want.length){want.forEach(a=>OPB.add(a));loadBalances(false,want).then(()=>want.forEach(a=>OPB.delete(a)))}
+  if(want.length){want.forEach(a=>PTB.add(a));loadBalances(false,want).then(()=>want.forEach(a=>PTB.delete(a)))}
   try{mnRender()}catch(e){}}
-function loadPoolsTab(){renderOP();return Promise.resolve()}
-$("oppanels").addEventListener("submit",e=>{
-  const f=e.target.closest("[data-opform]");if(!f)return;e.preventDefault();if(opAdd(f.dataset.opform,f.elements.list.value,f.querySelector("small")))f.elements.list.value=""});
-$("oppanels").addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-ophide]");if(!c)return;
-  const v=c.dataset.ophide,i=v.indexOf("|"),k=v.slice(0,i),w=v.slice(i+1);S.layout.ophide=S.layout.ophide||{};const h=S.layout.ophide[k]=S.layout.ophide[k]||{};h[w]=c.checked;OPPG[k]=1;save();renderOP()});
-$("oppanels").addEventListener("click",async e=>{
+function loadPoolsTab(){renderPoolsTab();return Promise.resolve()}
+$("ptpanels").addEventListener("submit",e=>{
+  const f=e.target.closest("[data-ptform]");if(!f)return;e.preventDefault();if(ptAdd(f.dataset.ptform,f.elements.list.value,f.querySelector("small")))f.elements.list.value=""});
+$("ptpanels").addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-pthide]");if(!c)return;
+  const v=c.dataset.pthide,i=v.indexOf("|"),k=v.slice(0,i),w=v.slice(i+1);S.layout.pthide=S.layout.pthide||{};const h=S.layout.pthide[k]=S.layout.pthide[k]||{};h[w]=c.checked;PTPG[k]=1;save();renderPoolsTab()});
+$("ptpanels").addEventListener("click",async e=>{
   const fb=e.target.closest("[data-p2find]");if(fb){mnRender();$("mnpool").value="p2p:"+fb.dataset.p2find;mnRead();return}
-  const cb=e.target.closest("[data-opcol]");
-  if(cb){S.layout.opcol=S.layout.opcol||{};S.layout.opcol[cb.dataset.opcol]=!S.layout.opcol[cb.dataset.opcol];save();renderOP();return}
-  const mvb=e.target.closest("[data-opmv]");
-  if(mvb){if(mvb.disabled)return;const v=mvb.dataset.opmv,i0=v.lastIndexOf("|"),k=v.slice(0,i0),d=Number(v.slice(i0+1)),ks=opPools().map(P=>mnPoolName(P.name)),i=ks.indexOf(k),j=i+d;
-    if(i>=0&&j>=0&&j<ks.length){[ks[i],ks[j]]=[ks[j],ks[i]];S.layout.oporder=ks;save();renderOP()}return}
-  const st=e.target.closest("[data-opsort]");
-  if(st){const v=st.dataset.opsort,i=v.indexOf("|"),pool=v.slice(0,i),col=v.slice(i+1);S.layout.opsort=S.layout.opsort||{};S.layout.opsort[pool]=msNext(S.layout.opsort[pool],col,e.shiftKey);OPPG[pool]=1;save();renderOP();return}
-  const b=e.target.closest("[data-opx]");if(!b)return;const k=b.dataset.opx,i=k.indexOf("|"),pool=k.slice(0,i),a=k.slice(i+1);
-  if(await ask('Remove '+(S.nicks[a]||a.slice(0,7)+"..."+a.slice(-6))+' from the '+pool+' list?'))opRemove(pool,a)});
-nickBind($("oppanels"));
+  const cb=e.target.closest("[data-ptcol]");
+  if(cb){S.layout.ptcol=S.layout.ptcol||{};S.layout.ptcol[cb.dataset.ptcol]=!S.layout.ptcol[cb.dataset.ptcol];save();renderPoolsTab();return}
+  const mvb=e.target.closest("[data-ptmv]");
+  if(mvb){if(mvb.disabled)return;const v=mvb.dataset.ptmv,i0=v.lastIndexOf("|"),k=v.slice(0,i0),d=Number(v.slice(i0+1)),ks=ptPools().map(P=>mnPoolName(P.name)),i=ks.indexOf(k),j=i+d;
+    if(i>=0&&j>=0&&j<ks.length){[ks[i],ks[j]]=[ks[j],ks[i]];S.layout.ptorder=ks;save();renderPoolsTab()}return}
+  const st=e.target.closest("[data-ptsort]");
+  if(st){const v=st.dataset.ptsort,i=v.indexOf("|"),pool=v.slice(0,i),col=v.slice(i+1);S.layout.ptsort=S.layout.ptsort||{};S.layout.ptsort[pool]=msNext(S.layout.ptsort[pool],col,e.shiftKey);PTPG[pool]=1;save();renderPoolsTab();return}
+  const b=e.target.closest("[data-ptx]");if(!b)return;const k=b.dataset.ptx,i=k.indexOf("|"),pool=k.slice(0,i),a=k.slice(i+1);
+  if(await ask('Remove '+(S.nicks[a]||a.slice(0,7)+"..."+a.slice(-6))+' from the '+pool+' list?'))ptRemove(pool,a)});
+nickBind($("ptpanels"));
 /* ---- All Addresses and the address pop-up ---- */
 const AAD={},AA={page:1,busy:false,stop:false,req:new Set(),sel:new Set(),pageRows:[]};
 let chainWait=true,chainDone,chainReady=new Promise(r=>chainDone=r);
@@ -2665,7 +2666,7 @@ function aaUniverse(){
   Object.keys(S.nicks).forEach(add);
   Object.keys(CA.m).forEach(add);
   if(CH)CH.addrs.forEach(add);
-  const sm=opSoloMap();if(sm)sm.forEach((n,a)=>add(a));
+  const sm=ptSoloMap();if(sm)sm.forEach((n,a)=>add(a));
   return[...set]}
 async function aaLoadLite(a){
   const e=AAD[a];if(e&&(e.ok||e.err)&&Date.now()-(e.at||0)<300000)return e;
@@ -2690,9 +2691,9 @@ async function aaLoad(a,force){
 let SNM={t:0,m:{}};
 const aaSeenN=a=>{if(Date.now()-SNM.t>2000){const m={};Object.values(S.blocks.seen).forEach(b=>{const x=S.blocks.addrs[b[0]];if(x)m[x]=(m[x]||0)+1});SNM={t:Date.now(),m}}return SNM.m[a]||0};
 function aaBlocks(a){
-  const sm=opSoloMap();if(!sm)return undefined;
+  const sm=ptSoloMap();if(!sm)return undefined;
   let n=(sm.get(a)||0)+aaSeenN(a);const P=(S.pools||[]).find(p=>p.addr===a);
-  if(P&&OPSM.p)n+=OPSM.p.get(String(P.name||"").toLowerCase())||0;
+  if(P&&PTSM.p)n+=PTSM.p.get(String(P.name||"").toLowerCase())||0;
   return n}
 function aaGet(a,k){
   if(k==="blocks")return aaBlocks(a);
@@ -2702,7 +2703,7 @@ function aaGet(a,k){
   return own}
 function aaShow(){
   renderAG();
-  if(!BL.all&&!OPBLT){OPBLT=true;blAll().catch(()=>{}).then(()=>{try{aaRender()}catch(e){}})}
+  if(!BL.all&&!PTBLT){PTBLT=true;blAll().catch(()=>{}).then(()=>{try{aaRender()}catch(e){}})}
   aaRender()}
 const aaHzDet=()=>{const z=S.layout.aahz||{},f=S.layout.aaf||{};return["bal","recv","sent","tx"].some(k=>z[k]||(f[k]&&(f[k].min!=null||f[k].max!=null)))};
 const aaVal=(a,k)=>k==="blocks"?aaBlocks(a):(AAD[a]&&AAD[a].ok?AAD[a][k]:undefined);
@@ -2854,7 +2855,7 @@ $("agform").onsubmit=e=>{e.preventDefault();const v=$("agname").value.trim();if(
 /* pop-up with the same details */
 function aiClose(){const p=$("aipop");if(p)p.remove()}
 function aiRefreshViews(){
-  for(const f of[renderAddrs,renderPool,renderRigs,renderCal,renderOP,aaRender,txRender,blRender,mnRender,renderAG]){try{f()}catch(e){}}}
+  for(const f of[renderAddrs,renderPool,renderRigs,renderCal,renderPoolsTab,aaRender,txRender,blRender,mnRender,renderAG]){try{f()}catch(e){}}}
 async function aiPop(a){
   aiClose();const base=explorerBase();
   const lab=S.addresses.find(w=>w.addr===a&&w.label);
@@ -2903,7 +2904,7 @@ async function aiPop(a){
     save();aiRefreshViews();
     const m=card.querySelector("#aiMsg");m.textContent="Saved \u2713";m.style.color="var(--good)"};
   info();
-  if(!BL.all&&!OPBLT){OPBLT=true;blAll().catch(()=>{}).then(()=>info())}
+  if(!BL.all&&!PTBLT){PTBLT=true;blAll().catch(()=>{}).then(()=>info())}
   await aaLoad(a,true);info()}
 let PLH={n:-1,m:{}};
 const poolLastH=pks=>{const L=BL.rows||[];if(PLH.n!==L.length){const m={};L.forEach(r=>{if(r.type!=="address"){const k=String(r.who||"").toLowerCase();if(!(m[k]>=r.h))m[k]=r.h}});PLH={n:L.length,m}}return Math.max(0,...pks.map(k=>PLH.m[k]||0))};
@@ -2958,7 +2959,7 @@ document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest
 function pagerHtml(k,page,pages,ps,total){
   const b=(a,t,dis)=>`<button class="ghost" type="button" data-pg="${a}" data-pk="${k}"${dis?" disabled":""}>${t}</button>`;
   return `<div class="pager" data-cur="${page}" data-max="${pages}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0">${b("first","\u00ab First",page<=1)}${b("prev","\u2039 Prev",page<=1)}<span style="display:inline-flex;align-items:center;gap:6px">Page <input type="number" min="1" max="${pages}" value="${page}" data-pgin="${k}" style="width:76px" aria-label="Go to page"> of ${fmt(pages,0)}</span>${b("go","Go",false)}${b("next","Next \u203a",page>=pages)}${b("last","Last \u00bb",page>=pages)}<label style="display:inline-flex;align-items:center;gap:6px;margin:0">Per page <select data-pgsize="${k}" style="width:auto">${[25,50,100].map(n=>`<option value="${n}"${n===ps?" selected":""}>${n}</option>`).join("")}</select></label><small>${fmt(total,0)} total</small></div>`}
-function pgGo(k,p){if(k==="blocks")blGoto(p);else if(k==="aa"){AA.page=p;aaRender()}else if(k.startsWith("op|")){OPPG[k.slice(3)]=p;renderOP()}else txGo(p)}
+function pgGo(k,p){if(k==="blocks")blGoto(p);else if(k==="aa"){AA.page=p;aaRender()}else if(k.startsWith("pt|")){PTPG[k.slice(3)]=p;renderPoolsTab()}else txGo(p)}
 document.addEventListener("click",e=>{
   const b=e.target.closest&&e.target.closest("[data-pg]");if(!b||b.disabled)return;
   const box=b.closest(".pager"),cur=Number(box.dataset.cur)||1,max=Number(box.dataset.max)||1,inp=box.querySelector("[data-pgin]");
@@ -2970,9 +2971,9 @@ document.addEventListener("keydown",e=>{
   pgGo(i.dataset.pgin,Math.min(Math.max(1,Math.floor(Number(i.value))||1),max))});
 document.addEventListener("change",e=>{
   const sel=e.target.closest&&e.target.closest("[data-pgsize]");if(!sel)return;
-  if(sel.dataset.pgsize.startsWith("op|")){const k=sel.dataset.pgsize.slice(3);S.layout.oppage=S.layout.oppage||{};S.layout.oppage[k]=Number(sel.value)||50;OPPG[k]=1;save();renderOP();return}
+  if(sel.dataset.pgsize.startsWith("pt|")){const k=sel.dataset.pgsize.slice(3);S.layout.ptpage=S.layout.ptpage||{};S.layout.ptpage[k]=Number(sel.value)||50;PTPG[k]=1;save();renderPoolsTab();return}
   S.layout.pagesize=Number(sel.value)||50;save();
-  BL.page=1;TX.page=1;AA.page=1;if($("aabody")&&$("aabody").innerHTML)aaRender();Object.keys(OPPG).forEach(k=>OPPG[k]=1);renderOP();
+  BL.page=1;TX.page=1;AA.page=1;if($("aabody")&&$("aabody").innerHTML)aaRender();Object.keys(PTPG).forEach(k=>PTPG[k]=1);renderPoolsTab();
   if(BL.loaded){if(BL.q)blRender();else blGoto(1)}
   if(TX.loaded)txRender()});
 
@@ -3254,7 +3255,7 @@ function renderRigs(){
       +(hid?"":(ms.length?secs:'<p class="empty">No machines in this group yet. Add addresses to it on the Earnings tab.</p>'))+"</div>"}).join("")}
 $("rigsortbar").addEventListener("click",e=>{if(e.target.closest("[data-runsort]")){S.layout.rsort={k:"",d:0};save();renderRigs()}});
 function rigRefresh(pool){
-  save();renderRigs();renderPool();renderAddrs();renderOP();
+  save();renderRigs();renderPool();renderAddrs();renderPoolsTab();
   if(/northp2/i.test(pool||""))np2Run();
   if(pool==="IronPool")loadRigs().then(()=>{renderRigs();renderPool()});
   else{loadBalances();calChain(()=>{}).catch(()=>{}).then(()=>{renderRigs();renderAddrs()})}}
