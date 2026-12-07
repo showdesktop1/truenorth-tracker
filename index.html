@@ -950,7 +950,7 @@ async function refresh(auto){
       }));
     }));
     await Promise.all([loadBlocks(),loadPayments(),calChain(()=>{}).catch(()=>{})]);try{renderLatest()}catch(e){}
-    if(S.pool.url&&hasAddrSource())await loadPool(auto);
+    if(S.pool.url&&hasAddrSource()&&poolDetailsOn())await loadPool(auto);
     await loadRigs();
     await loadBalances(true);
     await loadPoolsTab();
@@ -1021,6 +1021,9 @@ function extractAddrs(j,P){
     if(typeof a==="string"&&a.length>10&&!out.includes(a))out.push(a)}
   return out}
 function parseLists(t){return(t||"").split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const[u,p="",f=""]=l.split("|").map(x=>x.trim());return{url:u,path:p,field:f}})}
+// The pool's per-miner details (pending balances, shares) come from the pool's own website, one request per miner, so visitors load them on request
+let poolManual=false;
+const poolDetailsOn=()=>IS_OWNER||poolManual;
 async function loadPool(auto){
   if(!auto)skippedScan.clear();
   const P=S.pool;poolList={addrs:[],err:null,warn:[],loaded:true,raw:null,rawMore:[],extraAdded:0,scanHidden:0,histAdded:0,capped:0};poolRes={};
@@ -1207,12 +1210,13 @@ function groupMetrics(gr,BS,R){
   const lt=good.filter(m=>typeof m.lastTs==="number").sort((x,y)=>y.lastTs-x.lastTs)[0];
   if(lt){o.lastTime=lt.lastTime;o.lastTs=lt.lastTs}
   return o}
+document.addEventListener("click",e=>{if(e.target&&e.target.id==="pooldet"){poolManual=true;e.target.disabled=true;e.target.textContent="Loading…";refresh()}});
 function renderPool(){
   const P=S.pool,el=$("pbody"),ae=document.activeElement;
   renderUnmatched();
   if(ae&&el.contains(ae)&&ae.tagName==="INPUT")return;
   if(!P.url||!hasAddrSource()){el.innerHTML='<p class="empty">Open Pool data settings below and enter the address list URL and the per-address URL, then press Refresh all.</p>';return}
-  if(!poolList.loaded){el.innerHTML='<p class="empty">Press Refresh all to load the pool table.</p>';return}
+  if(!poolList.loaded){el.innerHTML=poolDetailsOn()?'<p class="empty">Press Refresh all to load the pool table.</p>':'<p class="empty">The pool table shows each miner\'s pending balance and shares, which come from the pool\'s own website, one request per miner. <button class="ghost" type="button" id="pooldet">Load Pool Details</button></p>';return}
   if(poolList.err){el.innerHTML=`<p style="color:var(--danger)">Could not load the address list (${esc(poolList.err)}). "Failed to fetch" usually means the site does not allow other pages to read its data (CORS), or the URL is wrong.</p>`;return}
   const warn=poolList.warn.length?`<p style="color:var(--danger)">Could not load: ${esc(poolList.warn.join("; "))}</p>`:"";
   if(!poolList.addrs.length){el.innerHTML='<p class="empty">The list loaded but no addresses were found in it. Check the path and address field under Pool data settings.</p>';return}
