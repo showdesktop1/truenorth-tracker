@@ -121,6 +121,7 @@ td.caltoday{box-shadow:inset 0 0 0 2px var(--accent)}
 #savestate.saving{color:#ffd23f}#savestate.saved{color:#5fe39a}#savestate.err{color:#ff8a80}
 #themebtn{margin-top:8px;background:none;border:1px solid #4a5a78;color:#fff;border-radius:6px;padding:4px 12px;font:inherit;font-size:.85rem;cursor:pointer}
 #themebtn:hover{background:rgba(255,255,255,.1)}
+.acctbtn{margin:8px 0 0 8px;background:none;border:1px solid #4a5a78;color:#fff;border-radius:6px;padding:4px 12px;font:inherit;font-size:.85rem;cursor:pointer}.acctbtn:hover{background:rgba(255,255,255,.1)}#acctmail{color:#aebbd0;font-size:.85rem;margin-left:8px}
 .scroll tr.gtint>td,tr.gtint>td{background-image:linear-gradient(var(--gc),var(--gc))!important}
 .tabl{text-decoration:none;font-size:.9em;margin-left:2px}
 .ud{display:flex;flex-direction:column;flex:none}.ud .ghost{flex:1 1 0;padding:0 6px;font-size:.7rem;line-height:1;min-height:0;margin:0}
@@ -146,8 +147,8 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
 <body>
 <div id="topbar"><header>
   <h1>TrueNorth Mining Tracker</h1>
-  <p>A private view of your addresses and pools with links and notes. Saved only in this browser. <span id="savestate"></span></p>
-  <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button>
+  <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
+  <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
 <pre id="errbox" hidden style="margin:0;padding:10px 20px;background:#fde8e6;color:#8a1f17;white-space:pre-wrap;font-size:.85rem"></pre>
 <nav role="tablist" id="tabs"></nav></div>
@@ -156,7 +157,7 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
 <section id="backup">
   <div class="panel">
     <h2>Backup</h2>
-    <p><small>Your settings and notes save automatically in this browser. To carry everything to another device, press "Save page with my data" and open the file it makes there. Export and Import backup also work.</small></p>
+    <p><small>Your settings and notes save automatically in this browser. If you sign in with Google at the top of the page, they also save to your account and stay the same on every device where you sign in. To carry everything to another device, press "Save page with my data" and open the file it makes there. Export and Import backup also work.</small></p>
     <div class="row">
       <button class="ghost" id="savepage">Save Page with My Data</button>
       <button class="ghost" id="exp">Export Backup</button>
@@ -447,6 +448,109 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
 </main>
 <dialog id="dlg"><p id="dmsg"></p><div class="row"><button class="btn" id="dok">OK</button><button class="ghost" id="dno">Cancel</button></div></dialog>
 <script id="embedded-data" type="application/json"></script>
+<script src="supabase.js"></script>
+<script id="account-code">
+var cloudHook=null;
+(function(){
+const SB_URL="https://sikssdcdalooxwhhwidy.supabase.co",SB_KEY="sb_publishable_RTwjvAiAlhO-yklCHKUoxw_pwhMhxnI";
+const MARK="truenorth-sync-v1",BACKUP="truenorth-before-sync-v1",TABLE="user_data";
+let sb=null,user=null,ready=false,recon=false,busy=false,pending=false,pushT=null,lastSeen=0;
+const g=id=>document.getElementById(id);
+const msg=e=>(e&&e.message)||String(e);
+const hs=v=>{if(v===undefined)return"u";const s=JSON.stringify(v);let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)+":"+s.length};
+const hashes=o=>{const r={};Object.keys(o).forEach(k=>{if(k!=="savedAt")r[k]=hs(o[k])});return r};
+const readMark=()=>{try{return JSON.parse(localStorage.getItem(MARK))}catch(e){return null}};
+const writeMark=b=>{try{localStorage.setItem(MARK,JSON.stringify({uid:user.id,savedAt:b.savedAt,h:hashes(b)}))}catch(e){}};
+const lsave=o=>new Promise((res,rej)=>store.save(JSON.stringify(o),res,rej));
+const stash=()=>{try{localStorage.setItem(BACKUP,localStorage.getItem(KEY)||"")}catch(e){}};
+function ui(){g("signin").hidden=!!user;g("acctinfo").hidden=!user;g("acctmail").textContent=(user&&user.email)||"";
+  const w=g("savewhere");if(w)w.textContent=user?"Saved to your account and this browser.":"Saved only in this browser."}
+async function remoteStamp(){
+  const {data,error}=await sb.from(TABLE).select("sv:data->>savedAt").eq("user_id",user.id).maybeSingle();
+  if(error)throw error;return data?(Number(data.sv)||0):-1}
+async function fetchRemote(){
+  const {data,error}=await sb.from(TABLE).select("data").eq("user_id",user.id).maybeSingle();
+  if(error)throw error;return data?data.data:null}
+async function upload(body){
+  const size=JSON.stringify(body).length;
+  if(size>20e6)throw new Error("your saved data is too large to sync ("+(size/1e6).toFixed(1)+" MB)");
+  const {error}=await sb.from(TABLE).upsert({user_id:user.id,data:body,updated_at:new Date().toISOString()});
+  if(error)throw error;lastSeen=body.savedAt;writeMark(body)}
+function merge(local,remote,base){
+  const out={};let took=false;
+  new Set([...Object.keys(local),...Object.keys(remote)]).forEach(k=>{
+    if(k==="savedAt")return;
+    const hl=hs(local[k]),hr=hs(remote[k]);
+    if(hl===hr){if(local[k]!==undefined)out[k]=local[k];return}
+    const hb=base[k]||"u",lc=hl!==hb,rc=hr!==hb;
+    if(rc&&!lc){if(remote[k]!==undefined)out[k]=remote[k];took=true}
+    else if(local[k]!==undefined)out[k]=local[k]});
+  return{out,took}}
+async function sync(){
+  const rs=await remoteStamp(),local=S;
+  if(rs===-1){
+    if(!(local.savedAt>0))local.savedAt=Date.now();
+    await upload(clone(local));return"first"}
+  if(rs===lastSeen&&lastSeen>0){
+    if((local.savedAt||0)===lastSeen)return"ok";
+    await upload(clone(local));return"ok"}
+  const remote=await fetchRemote();
+  if(!remote){if(!(local.savedAt>0))local.savedAt=Date.now();await upload(clone(local));return"first"}
+  const m=readMark(),base=m&&m.uid===user.id&&m.h?m.h:null;
+  if(!base){
+    if(!(local.savedAt>0)){stash();await lsave(remote);writeMark(remote);return"reload"}
+    if(JSON.stringify(hashes(local))===JSON.stringify(hashes(remote))){await upload(clone(local));return"ok"}
+    const when=t=>t>0?new Date(t).toLocaleString():"never";
+    const keep=await ask("Your account and this browser both have saved data. Account copy saved: "+when(rs)+". This browser saved: "+when(local.savedAt)+". Press OK to use this browser's data, which replaces the account copy. Press Cancel to use your account's data instead; this browser's data is kept as a backup in this browser.");
+    if(keep){await upload(clone(local));return"ok"}
+    stash();await lsave(remote);writeMark(remote);return"reload"}
+  const {out,took}=merge(local,remote,base);
+  if(took){out.savedAt=Date.now();stash();await lsave(out);await upload(out);return"reload"}
+  local.savedAt=Date.now();await lsave(local);await upload(clone(local));return"ok"}
+async function run(){
+  if(busy){pushT=setTimeout(run,1000);return}
+  busy=true;pending=false;
+  try{const r=await sync();
+    if(r==="reload"){setSave("Updating from your account…","saving");location.reload();return}
+    if(!pending)setSave("Saved","saved")}
+  catch(e){setSave("Saved in this browser only: "+msg(e),"err")}
+  finally{busy=false}}
+function queue(){
+  if(!user)return;
+  if(recon){pending=true;return}
+  if(!ready){begin();return}
+  setSave("Saving…","saving");pending=true;clearTimeout(pushT);pushT=setTimeout(run,2000)}
+async function begin(){
+  if(recon||!user)return;
+  recon=true;setSave("Checking your account…","saving");
+  try{const m=readMark();lastSeen=m&&m.uid===user.id?(Number(m.savedAt)||0):0;
+    const r=await sync();ready=true;
+    if(r==="reload"){setSave("Updating from your account…","saving");location.reload();return}
+    setSave("Saved","saved");
+    if(r==="first")ask("Your data from this browser is now saved to your account. It will be the same on any device where you sign in with Google.",false)}
+  catch(e){ready=false;setSave("Saved in this browser only: "+msg(e),"err")}
+  finally{recon=false;if(pending&&ready)queue()}}
+function auth(session){
+  const u=(session&&session.user)||null;
+  if(u&&user&&u.id===user.id){user=u;ui();return}
+  user=u;ready=false;recon=false;busy=false;pending=false;clearTimeout(pushT);lastSeen=0;
+  ui();
+  if(u){cloudHook=queue;begin()}else cloudHook=null}
+function init(){
+  if(!/^https?:$/.test(location.protocol)||!window.supabase||!window.supabase.createClient)return;
+  g("acct").hidden=false;
+  sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:"pkce",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  g("signin").onclick=async()=>{
+    const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname.replace(/index\.html$/,"")}});
+    if(error)report(error,"sign in")};
+  g("signout").onclick=async()=>{
+    if(pending&&ready){clearTimeout(pushT);await run()}
+    await sb.auth.signOut()};
+  sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>auth(session),0)});
+  window.addEventListener("online",()=>{if(user&&ready&&!busy)queue()})}
+document.addEventListener("DOMContentLoaded",()=>{try{init()}catch(e){try{report(e,"account")}catch(x){}}});
+})();
+</script>
 <script>
 const SRC=document.documentElement.outerHTML;
 function clone(o){return JSON.parse(JSON.stringify(o))}
@@ -526,7 +630,7 @@ function loadBest(){let a=null,b=null;
 let saveTimer=null,dirty=false;
 function setSave(t,st){const e=document.getElementById("savestate");if(!e)return;e.className=st||"";e.textContent=st==="saved"?t+" ✓":t}
 function save(){if(!loaded){setSave("Not saved: your saved data has not loaded","err");return}dirty=true;setSave("Saving…","saving");clearTimeout(saveTimer);saveTimer=setTimeout(()=>{
-  S.savedAt=Date.now();store.save(JSON.stringify(S),()=>{dirty=false;setSave("Saved","saved")},e=>setSave("Could not save: "+((e&&e.message)||e),"err"))},600)}
+  S.savedAt=Date.now();store.save(JSON.stringify(S),()=>{dirty=false;if(cloudHook)cloudHook();else setSave("Saved","saved")},e=>setSave("Could not save: "+((e&&e.message)||e),"err"))},600)}
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
 function ask(msg,cancel=true){return new Promise(res=>{const d=document.getElementById("dlg");document.getElementById("dmsg").textContent=msg;document.getElementById("dno").hidden=!cancel;
   const done=v=>{d.close();res(v)};document.getElementById("dok").onclick=()=>done(true);document.getElementById("dno").onclick=()=>done(false);d.onclose=()=>res(false);d.showModal()})}
