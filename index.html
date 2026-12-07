@@ -455,7 +455,8 @@ function tabConfig(id){
   Object.keys(L.hide||{}).forEach(k=>{if(k.indexOf(pre)===0)hide[k]=L.hide[k]});
   Object.keys(L.pubhide||{}).forEach(k=>{if(k.indexOf(pre)===0&&L.pubhide[k])pubhide[k]=true});
   (TABVIEW[id]||[]).forEach(k=>{if(L[k]!==undefined)view[k]=clone(L[k])});
-  const c={v:2,tab:id,panels:clone((L.panels||{})[id]||[]),hide,pubhide,view,hcols:clone(L.hcols||{})};
+  const colorder={};Object.keys(L.colorder||{}).forEach(k=>{if(k.indexOf(id+"|")===0)colorder[k]=clone(L.colorder[k])});
+  const c={v:2,tab:id,colorder,panels:clone((L.panels||{})[id]||[]),hide,pubhide,view,hcols:clone(L.hcols||{})};
   if(id==="live"){c.blocks=clone(L.blocks||[]);c.statorder=clone(L.statorder||[])}
   if(id==="pools")c.ptorder=clone(L.ptorder||[]);
   return c}
@@ -709,7 +710,7 @@ function siteEff(){
   ["panels","hide","pubhide","view","hcols"].forEach(k=>{L[k]=L[k]||{}});
   Object.keys(t).forEach(id=>{const c=t[id];if(!c)return;
     if(Array.isArray(c.panels))L.panels[id]=c.panels;
-    Object.assign(L.hide,c.hide||{});Object.assign(L.pubhide,c.pubhide||{});Object.assign(L.view,c.view||{});Object.assign(L.hcols,c.hcols||{});
+    Object.assign(L.hide,c.hide||{});Object.assign(L.pubhide,c.pubhide||{});Object.assign(L.view,c.view||{});Object.assign(L.hcols,c.hcols||{});L.colorder=Object.assign(L.colorder||{},c.colorder||{});
     ["blocks","statorder","ptorder"].forEach(k=>{if(c[k]!==undefined)L[k]=c[k]})});
   const d=SITE2&&SITE2.data;if(d)["sources","pools","p2pPools","poolinfo","scan"].forEach(k=>{if(d[k]!==undefined)E[k]=d[k]});
   if(SITE2&&Array.isArray(SITE2.taborder))L.taborder=SITE2.taborder;
@@ -721,7 +722,7 @@ function applySite(){
   if(IS_OWNER||!SITE||SITE.v!==1)return;
   const L=SITE.layout||{};
   S.layout.hide=Object.assign(clone(L.hide||{}),S.layout.hide||{}); // collapsing is each person's own; the published state is where they start
-  S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);S.layout.ptorder=clone(L.ptorder||[]);S.layout.taborder=clone(L.taborder||[]);S.layout.pubhide=clone(L.pubhide||{});
+  S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);S.layout.ptorder=clone(L.ptorder||[]);S.layout.taborder=clone(L.taborder||[]);S.layout.pubhide=clone(L.pubhide||{});S.layout.colorder=clone(L.colorder||{});
   const pristine=(k,v)=>v===undefined||v===null||(k==="pagesize"&&v===50)||(typeof v==="object"&&!Array.isArray(v)&&"k" in v&&!v.k);
   Object.keys(L.view||{}).forEach(k=>{const d=L.view[k],g=S.layout[k];
     if(pristine(k,g))S.layout[k]=clone(d);
@@ -1334,6 +1335,64 @@ function ownerLock(){
   const bm=$("mnbmode");if(bm&&bm.closest("label"))bm.closest("label").classList.add("owner-only");
   const only=new Set(["Backup","Chain Copy","Data Sources","Pools","Add a Link"]);
   document.querySelectorAll("main > section > .panel").forEach(p=>{const h=p.querySelector("h2");if(h&&only.has(p.dataset.k||h.textContent.trim()))p.classList.add("owner-only")})}
+/* ---- Table columns: the owner can move them (Layout unlocked), the order is published per tab ---- */
+const coClean=t=>String(t||"").replace(/[\u25b2\u25bc\u25c2\u25b8\u25be\u25b4\u2191\u2193\u2039\u203a\u283f]/g,"").replace(/\s+/g," ").trim();
+function coGrid(tb){
+  const trs=[...tb.rows],occ=[],rows=[];
+  trs.forEach((tr,ri)=>{occ[ri]=occ[ri]||[];let c=0;const cells=[];
+    [...tr.cells].forEach(el=>{while(occ[ri][c])c++;const cs=el.colSpan||1,rs=el.rowSpan||1;cells.push({el,c0:c,cs});
+      for(let dr=0;dr<rs;dr++){occ[ri+dr]=occ[ri+dr]||[];for(let dc=0;dc<cs;dc++)occ[ri+dr][c+dc]=1}c+=cs});
+    rows.push({tr,cells})});
+  return{rows,N:Math.max(0,...occ.map(r=>r.length))}}
+const coFull=(r,N)=>r.cells.length===1&&r.cells[0].cs>=N;
+function coInfo(tb){
+  if(!tb.tHead||!tb.tHead.rows.length)return null;
+  const g=coGrid(tb);if(g.N<2)return null;
+  const cross=new Array(g.N+1).fill(false);
+  g.rows.forEach(r=>{if(coFull(r,g.N))return;r.cells.forEach(x=>{for(let b=x.c0+1;b<x.c0+x.cs;b++)cross[b]=true})});
+  const units=[];let st=0;for(let b=1;b<=g.N;b++){if(b===g.N||!cross[b]){units.push([st,b]);st=b}}
+  if(units.length<2)return null;
+  const head=g.rows[0],seen={},labels=units.map(([a],i)=>{const c=head.cells.find(x=>x.c0===a);let t="";
+    if(c){const n=c.el.cloneNode(true);n.querySelectorAll(".comv,input,select,textarea,button").forEach(x=>x.remove());t=coClean(n.textContent)}
+    t=t||("col"+i);seen[t]=(seen[t]||0)+1;return seen[t]>1?t+"#"+seen[t]:t});
+  return{g,units,labels,head}}
+function coKey(tb,info){const sec=tb.closest("main > section");return sec?sec.id+"|"+[...info.labels].sort().join("|"):null}
+function coPermute(info,order){
+  const{g,units}=info,ns=new Map();let pos=0;order.forEach(ui=>{ns.set(units[ui][0],pos);pos+=units[ui][1]-units[ui][0]});
+  const unitOf=c=>units.find(([a,b])=>c>=a&&c<b);
+  g.rows.forEach(r=>{if(coFull(r,g.N))return;
+    r.cells.map(x=>{const u=unitOf(x.c0);return{x,k:ns.get(u[0])+(x.c0-u[0])}}).sort((p,q)=>p.k-q.k).forEach(o=>r.tr.appendChild(o.x.el))})}
+function coApply(tb){
+  let info=coInfo(tb);if(!info)return;
+  const sec=tb.closest("main > section");if(!sec||!LOCKTABS.includes(sec.id))return;
+  const key=coKey(tb,info),saved=(S.layout.colorder||{})[key];
+  if(Array.isArray(saved)){
+    const idx=l=>{const i=saved.indexOf(l);return i<0?1e6:i},order=info.units.map((_,i)=>i).sort((a,b)=>idx(info.labels[a])-idx(info.labels[b])||a-b);
+    if(order.some((v,i)=>v!==i)){coPermute(info,order);info=coInfo(tb)||info}}
+  if(IS_OWNER){
+    info.g.rows[0].cells.forEach(c=>{const ui=info.units.findIndex(([a])=>a===c.c0);if(ui<0)return;
+      let box=c.el.querySelector(":scope > .comv");if(box)box.remove();
+      c.el.insertAdjacentHTML("afterbegin",`<span class="comv lay owner-only" style="white-space:nowrap"><button type="button" class="ghost" data-comv="${ui}:-1" aria-label="Move column left" style="padding:0 5px;min-height:0">\u2039</button><button type="button" class="ghost" data-comv="${ui}:1" aria-label="Move column right" style="padding:0 5px;min-height:0">\u203a</button></span>`)})}}
+let coObs=null,coT=0,coPend=new Set();
+function coRun(){
+  coT=0;const list=[...coPend];coPend.clear();
+  if(coObs)coObs.disconnect();
+  try{list.forEach(tb=>{if(tb.isConnected)coApply(tb)})}catch(e){}
+  if(coObs){coObs.takeRecords();coObs.observe($("main")||document.querySelector("main"),{childList:true,subtree:true})}}
+function coStart(){
+  const main=document.querySelector("main");if(!main)return;
+  coObs=new MutationObserver(recs=>{recs.forEach(r=>{const t=r.target&&r.target.nodeType===1?r.target:r.target.parentElement;if(!t)return;
+    const tb=t.closest&&t.closest("table");if(tb)coPend.add(tb);
+    r.addedNodes.forEach(n=>{if(n.nodeType===1){if(n.tagName==="TABLE")coPend.add(n);else if(n.querySelectorAll)n.querySelectorAll("table").forEach(x=>coPend.add(x))}})});
+    if(coPend.size&&!coT)coT=requestAnimationFrame(coRun)});
+  main.querySelectorAll("table").forEach(t=>coPend.add(t));coRun()}
+document.addEventListener("click",e=>{
+  const b=e.target.closest&&e.target.closest("[data-comv]");if(!b||!IS_OWNER)return;
+  e.preventDefault();e.stopPropagation();
+  const tb=b.closest("table"),info=tb&&coInfo(tb);if(!info)return;
+  const[i,d]=b.dataset.comv.split(":").map(Number),j=i+d;if(j<0||j>=info.labels.length)return;
+  const lab=info.labels.slice();[lab[i],lab[j]]=[lab[j],lab[i]];
+  S.layout.colorder=S.layout.colorder||{};S.layout.colorder[coKey(tb,info)]=lab;save();coPend.add(tb);coRun()},true);
 const LOCKTABS=["live","earnings","blocks","txs","pools","addresses","chain"];
 function setupMove(){
   document.querySelectorAll("main > section").forEach(sec=>{
@@ -3415,7 +3474,7 @@ let started=false,loaded=true;
 function start(){if(started)return;started=true;
   const step=(n,f)=>{try{f()}catch(e){report(e,n)}};
   step("tab",()=>{const h=location.hash==="#cal"?"#earnings":location.hash==="#otherpools"?"#pools":location.hash;showTab(TABS.some(([k])=>"#"+k===h&&(k!=="backup"||IS_OWNER))?h.slice(1):"live")});
-  step("theme",applyTheme);step("layout",setupMove);step("lock",ownerLock);step("render",renderAll)}
+  step("theme",applyTheme);step("layout",setupMove);step("lock",ownerLock);step("render",renderAll);step("cols",coStart)}
 try{const d=loadBest();if(d)S=d}catch(e){report(e,"saved data")}
 norm();start();
 try{idb({k:"chain"}).then(t=>{if(t)loadChain(t,{})}).catch(()=>{}).then(loadShared).catch(()=>{})}catch(e){loadShared().catch(()=>{})}
