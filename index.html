@@ -651,9 +651,9 @@ function norm(){S.settings=S.settings||{price:0,cur:"$",rate:0};S.sources=S.sour
 // Visitors other than the owner get the owner's published layout and setup; their own lists stay their own.
 function applySite(){
   if(IS_OWNER||!SITE||SITE.v!==1)return;
-  const L=SITE.layout||{},h=clone(L.hide||{});
-  Object.keys(S.layout.hide||{}).forEach(k=>{if(/^rig:/.test(k)||k==="chainnote")h[k]=S.layout.hide[k]});
-  S.layout.hide=h;S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);
+  const L=SITE.layout||{};
+  S.layout.hide=Object.assign(clone(L.hide||{}),S.layout.hide||{}); // collapsing is each person's own; the published state is where they start
+  S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);
   S.layout.hcols=Object.assign({},S.layout.hcols,clone(L.hcols||{}));
   if(Array.isArray(SITE.sources))S.sources=clone(SITE.sources);
   if(Array.isArray(SITE.pools))S.pools=clone(SITE.pools);
@@ -896,7 +896,7 @@ function renderLive(){
   $("slist").querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{if(await ask("Delete this source?")){S.sources=S.sources.filter(x=>x.id!=b.dataset.d);delete results[b.dataset.d];save();renderLive()}});
   let h="";
   S.sources.forEach((s,si)=>{const rs=results[s.id];if(!rs)return;const k="src:"+s.id;
-    h+=`<h3 style="margin:14px 0 6px;display:flex;justify-content:flex-start;gap:8px;align-items:center"><span class="mv owner-only">${tg(k)}</span>${arrUD("src",si)}<span>${esc(s.name)}${s.link&&safeUrl(s.link)?` <small><a href="${esc(safeUrl(s.link))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:400">${esc(niceUrl(s.link))} ↗</a></small>`:""}</span></h3>`;
+    h+=`<h3 style="margin:14px 0 6px;display:flex;justify-content:flex-start;gap:8px;align-items:center"><span class="mv">${tg(k)}</span>${arrUD("src",si)}<span>${esc(s.name)}${s.link&&safeUrl(s.link)?` <small><a href="${esc(safeUrl(s.link))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:400">${esc(niceUrl(s.link))} ↗</a></small>`:""}</span></h3>`;
     if(S.layout.hide[k])return;
     if(!rs.length){h+='<p class="empty">Add an address above first.</p>';return}
     if(s.url.includes("{address}")&&s.fields.length){
@@ -1243,7 +1243,7 @@ function setupMove(){
     panels.forEach(p=>{const h=p.querySelector("h2");if(!h)return;p.dataset.k=h.textContent.trim();
       h.style.display="flex";h.style.justifyContent="flex-start";h.style.gap="8px";h.style.alignItems="center";
       const hk="panel:"+sec.id+"|"+p.dataset.k,off=!!S.layout.hide[hk];
-      h.insertAdjacentHTML("afterbegin",`<span class="ud owner-only"><button class="ghost" data-m="-1" aria-label="Move section up">▲</button><button class="ghost" data-m="1" aria-label="Move section down">▼</button></span><span class="mv owner-only"><button class="ghost" data-t="${esc(hk)}" aria-label="Show or hide section">${off?"▸":"▾"}</button></span>`);
+      h.insertAdjacentHTML("afterbegin",`<span class="ud owner-only"><button class="ghost" data-m="-1" aria-label="Move section up">▲</button><button class="ghost" data-m="1" aria-label="Move section down">▼</button></span><span class="mv"><button class="ghost" data-t="${esc(hk)}" aria-label="Show or hide section">${off?"▸":"▾"}</button></span>`);
       if(off)p.classList.add("collapsed")});
     (S.layout.panels[sec.id]||[]).forEach(k=>{const p=panels.find(x=>x.dataset.k===k);if(p)sec.appendChild(p)});
     sec.addEventListener("click",e=>{const b=e.target.closest("[data-m]");if(!b)return;
