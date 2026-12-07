@@ -1023,13 +1023,15 @@ function extractAddrs(j,P){
 function parseLists(t){return(t||"").split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const[u,p="",f=""]=l.split("|").map(x=>x.trim());return{url:u,path:p,field:f}})}
 // The pool's per-miner details (pending balances, shares) come from the pool's own website, one request per miner, so visitors load them on request
 let poolManual=false;
-const poolDetailsOn=()=>IS_OWNER||poolManual;
+const poolDetailsOn=()=>IS_OWNER||poolManual||!!(PSITE&&PSITE.wallets);
 async function loadPool(auto){
   if(!auto)skippedScan.clear();
   const P=S.pool;poolList={addrs:[],err:null,warn:[],loaded:true,raw:null,rawMore:[],extraAdded:0,scanHidden:0,histAdded:0,capped:0};poolRes={};
   const lists=[];if(P.listUrl)lists.push({url:P.listUrl,path:P.listPath||"",field:P.listField||"",main:true});
   parseLists(P.moreLists).forEach(l=>lists.push(l));
-  const got=await Promise.all(lists.map(async l=>({l,r:await getJson(l.url)})));
+  const W=await getWallets(); // saved copy of each miner's pool details; no per-miner requests when it exists
+  if(W)poolList.asOf=W.generated;
+  const got=W?[]:await Promise.all(lists.map(async l=>({l,r:await getJson(l.url)})));
   let addrs=[];
   for(const{l,r}of got){
     if(r.err){poolList.warn.push(l.url+" ("+r.err+")");continue}
@@ -1042,9 +1044,11 @@ async function loadPool(auto){
   const scanOnly=new Set();Object.keys(scanAll()).forEach(a=>{if(!addrs.includes(a)){if(auto&&skippedScan.has(a))return;addrs.push(a);scanOnly.add(a)}});
   if(!addrs.length&&poolList.warn.length){poolList.err=poolList.warn.join("; ");return}
   poolList.capped=Math.max(0,addrs.length-250);poolList.addrs=addrs.slice(0,250);
-  let i=0;const run=async()=>{while(i<poolList.addrs.length){const a=poolList.addrs[i++];poolRes[a]=await getJson(P.url.split("{address}").join(encodeURIComponent(a)))}};
+  let i=0;const run=async()=>{while(i<poolList.addrs.length){const a=poolList.addrs[i++],sv=W&&W.wallets&&W.wallets[a];
+    if(sv)poolRes[a]={j:sv};else if(!W||IS_OWNER||poolManual)poolRes[a]=await getJson(P.url.split("{address}").join(encodeURIComponent(a)));else poolRes[a]={err:"skip"}}};
   await Promise.all(Array.from({length:Math.min(6,poolList.addrs.length)},run));
   poolList.addrs=poolList.addrs.filter(a=>{
+    if(poolRes[a]&&poolRes[a].err==="skip"){delete poolRes[a];return false}
     if(!scanOnly.has(a))return true;
     const r=poolRes[a];let keep=false;
     if(r&&!r.err)keep=["pending","paidAll","shAll"].some(k=>{const v=P.paths[k]?valueOf(r.j,{path:P.paths[k],unit:"",div:0}):undefined;return typeof v==="number"&&v>0});
@@ -2673,7 +2677,12 @@ nickBind($("ptpanels"));
 const AAD={},AA={page:1,busy:false,stop:false,req:new Set(),sel:new Set(),pageRows:[]};
 let chainWait=true,chainDone,chainReady=new Promise(r=>chainDone=r);
 /* The pool's block and payment history, kept as shared files by the update job so no visitor has to read hundreds of its pages */
-let PSITE=null;
+let PSITE=null,WAL=null;
+async function getWallets(){
+  if(WAL!==null)return WAL;
+  try{await chainReady;const e=PSITE&&PSITE.wallets;if(!e){WAL=false;return false}
+    const x=await fetch("data/"+e.file+"?v="+e.hash);WAL=x.ok?await x.json():false}catch(e){WAL=false}
+  return WAL}
 async function seedPoolSite(kind){
   try{await chainReady;const e=PSITE&&PSITE[kind];if(!e)return;
     const O=kind==="blocks"?S.blocks:S.pays;if(!O||O.seed===e.hash)return;

@@ -7,6 +7,8 @@ const path = require("path");
 const crypto = require("crypto");
 
 const BASE = "https://ironpoolmining.com/history/";
+const WALLET = "https://ironpoolmining.com/wallet/";
+const POOL = "north1zsvmulyjwha9lwg0myy06nfzyqxdmw54udceh8r7udxngp7pekxssrvrmd6"; // IronPool main address
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const sha12 = s => crypto.createHash("sha256").update(s).digest("hex").slice(0, 12);
 
@@ -75,6 +77,57 @@ async function run(dir, f) {
     if (!old || JSON.stringify({ v: 1, addrs: old.addrs, items: old.items }) !== body) fs.writeFileSync(file, body);
     m.poolsite.pays = { file: "ironpool-pays.json", count: rows.length, bytes: Buffer.byteLength(body), hash: sha12(body) };
     console.log("payments: " + rows.length);
+  }
+  // each miner's pool details (pending balance, shares, total paid): the pool now pays from the chain, so these barely change.
+  // Read once a day, for every address the pool has paid or credited.
+  {
+    const file = path.join(dir, "ironpool-wallets.json"), old = load(file), cur = m.poolsite.wallets;
+    if (!old || !cur || now - (old.generated || 0) > 20 * 3600) {
+      const addrs = new Set();
+      for (const f2 of ["ironpool-pays.json", "ironpool-blocks.json"]) { const d = load(path.join(dir, f2)); if (d) d.addrs.forEach(a => addrs.add(a)); }
+      // everyone the pool's main address has paid, by the same rule the page uses (change and fee-wallet outputs left out)
+      const pay = [], fund = new Set();
+      for (const sh of m.shards) {
+        const d = load(path.join(dir, sh.file)); if (!d) continue;
+        for (const t of d.txs) {
+          if (t[3] || !t[4].some(x => x[0] >= 0 && d.addrs[x[0]] === POOL)) continue;
+          pay.push([t[4].map(x => [x[0] < 0 ? null : d.addrs[x[0]], x[1]]), t[5].map(x => [x[0] < 0 ? null : d.addrs[x[0]], x[1]])]);
+        }
+      }
+      pay.forEach(([ins]) => ins.forEach(x => { if (x[0] && x[0] !== POOL) fund.add(x[0]); }));
+      for (const [ins, outs] of pay) {
+        const fe = ins.reduce((t, x) => t + x[1], 0) - outs.reduce((t, x) => t + x[1], 0);
+        const other = ins.filter(x => x[0] !== POOL).reduce((t, x) => t + x[1], 0), change = other ? other - fe : null;
+        const inSet = new Set(ins.map(x => x[0]));
+        for (const [a, v] of outs) {
+          if (!a || inSet.has(a) || fund.has(a)) continue;
+          if (change !== null && Math.abs(v - change) <= 2) continue;
+          addrs.add(a);
+        }
+      }
+      const wallets = {}, list = [...addrs];
+      for (let i = 0; i < list.length; i += 4) {
+        await Promise.all(list.slice(i, i + 4).map(async a => {
+          try {
+            const r = await (f || fetch)(WALLET + encodeURIComponent(a), { headers: { accept: "application/json" } });
+            if (!r.ok) return;
+            const j = await r.json();
+            if (!j || typeof j !== "object") return;
+            const o = {};
+            ["hashrate_hps", "share_count", "shares_since", "shares_7d", "paid_7d", "pending_balance", "total_paid"].forEach(k => { if (j[k] !== undefined) o[k] = j[k]; });
+            if (j.last_payment) o.last_payment = { time: j.last_payment.time, amount: j.last_payment.amount, txid: j.last_payment.txid, height: j.last_payment.height };
+            wallets[a] = o;
+          } catch (e) { /* leave it out; the next daily run tries again */ }
+        }));
+        await sleep(150);
+      }
+      if (Object.keys(wallets).length) {
+        const body = JSON.stringify({ v: 1, generated: now, wallets });
+        fs.writeFileSync(file, body);
+        m.poolsite.wallets = { file: "ironpool-wallets.json", count: Object.keys(wallets).length, generated: now, bytes: Buffer.byteLength(body), hash: sha12(body) };
+        console.log("miner details: " + Object.keys(wallets).length + " of " + list.length);
+      } else console.log("miner details: none could be read, keeping the old file");
+    } else console.log("miner details: up to date");
   }
   fs.writeFileSync(mf, JSON.stringify(m, null, 1) + "\n");
 }
