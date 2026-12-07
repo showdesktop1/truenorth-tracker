@@ -1280,7 +1280,7 @@ function renderChainStatus(){
   if(!CH){$("chainstatus").innerHTML='<small>No chain copy yet. Run export_chain.py on your node, then import the file it writes. The copy is kept in this browser only (it is too big to store in the page file), so import it again on another device.</small>'+extra;return}
   const g=LB&&typeof LB.height==="number"?LB.height-CH.tip:null;
   const tail=g===null?".":g>0?`, ${fmt(g,0)} block${g===1?"":"s"} behind the latest.`:g===0?", which is the latest block.":".";
-  $("chainstatus").innerHTML=`Your chain copy is up to block ${fmt(CH.tip,0)}${tail}<br>${fmt(CH.addrs.length,0)} addresses, ${fmt(CH.txs.length,0)} transactions`+extra}
+  $("chainstatus").innerHTML=`${CH.shared?"The shared chain data":"Your chain copy"} is up to block ${fmt(CH.tip,0)}${tail}<br>${fmt(CH.addrs.length,0)} addresses, ${fmt(CH.txs.length,0)} transactions`+extra}
 function renderChainNote(){
   const hid=!!S.layout.hide.chainnote,box=$("chainnotebox");
   $("notetoggle").textContent=hid?"Show Update Notes":"Hide Update Notes";
@@ -1346,10 +1346,30 @@ function derivePool(){skippedScan.clear();S.scan.addrs={};S.scan.complete=false;
 function poolSay(r){const n=S.scan.pool;scanSay(r.found?`${Object.keys(r.A).length} miners and ${r.fee.size} fee-wallet addresses found for ${n.slice(0,7)}...${n.slice(-6)} in the chain copy (up to block ${CH.tip}).`:"That payout address is not on the imported chain copy.")}
 function loadChain(text,o){
   let d;try{d=JSON.parse(text);if(d.v!==1||!Array.isArray(d.txs)||!Array.isArray(d.addrs))throw 0}catch(e){chainSay("That file is not a chain file from export_chain.py.");return}
+  loadChainObj(d,o,text)}
+function loadChainObj(d,o,text){
   CH=d;CHX=buildIndex(d);analyzeKnown();chainShown=100;renderChain();renderPools();renderLatest();
   chainMsg="";renderChainStatus();
   if(o.derive){S.scan.pool=($("scanform").elements.pool.value||S.scan.pool).trim();const r=derivePool();save();renderScanOut();poolSay(r);if(S.pool.url&&hasAddrSource())refresh()}
-  if(o.persist)idb({w:1,k:"chain",v:text}).catch(e=>chainSay("It could not be kept in this browser ("+((e&&e.message)||e)+"), so import it again next time."))}
+  if(o.shared){const r=analyzePool(CH,S.scan.pool);
+    if(S.scan.nodeHeight!==CH.tip||JSON.stringify(r.A)!==JSON.stringify(S.scan.nodeAddrs)){const r2=derivePool();save();renderScanOut();poolSay(r2);if(S.pool.url&&hasAddrSource())refresh()}}
+  if(o.persist&&text)idb({w:1,k:"chain",v:text}).catch(e=>chainSay("It could not be kept in this browser ("+((e&&e.message)||e)+"), so import it again next time."))}
+// The shared chain files in the data folder next to this page: one small index plus one file per 5,000 blocks.
+async function loadShared(){
+  if(!/^https?:$/.test(location.protocol))return;
+  try{
+    const r=await fetch("data/manifest.json",{cache:"no-cache"});if(!r.ok)return;
+    const m=await r.json();if(m.v!==2||!Array.isArray(m.shards)||!m.shards.length)return;
+    if(CH&&CH.tip>=m.tip)return;
+    chainSay("Loading the shared chain data…");
+    const parts=await Promise.all(m.shards.map(async s=>{const x=await fetch("data/"+s.file+"?v="+s.hash);if(!x.ok)throw new Error(s.file+" could not be loaded");return x.json()}));
+    const addrs=[],idx=new Map(),txs=[];
+    for(const p of parts){
+      const map=p.addrs.map(a=>{let i=idx.get(a);if(i===undefined){i=addrs.length;addrs.push(a);idx.set(a,i)}return i});
+      const re=x=>[x[0]<0?-1:map[x[0]],x[1]];
+      for(const t of p.txs)txs.push([t[0],t[1],t[2],t[3],t[4].map(re),t[5].map(re)])}
+    loadChainObj({v:1,tip:m.tip,tipHash:m.tipHash,generated:m.generated,addrs,txs,shared:true},{shared:true})
+  }catch(e){chainSay("The shared chain data could not be loaded ("+((e&&e.message)||e)+").")}}
 function setPoolAddr(){
   const f=$("scanform"),b=f.elements.base.value.trim().replace(/\/+$/,"");
   S.scan.pool=f.elements.pool.value.trim();if(b)S.scan.base=b;
@@ -3122,7 +3142,7 @@ function start(){if(started)return;started=true;
   step("theme",applyTheme);step("layout",setupMove);step("render",renderAll)}
 try{const d=loadBest();if(d)S=d}catch(e){report(e,"saved data")}
 norm();start();
-try{idb({k:"chain"}).then(t=>{if(t)loadChain(t,{})}).catch(()=>{})}catch(e){}
+try{idb({k:"chain"}).then(t=>{if(t)loadChain(t,{})}).catch(()=>{}).then(loadShared)}catch(e){loadShared()}
 </script>
 </body>
 </html>

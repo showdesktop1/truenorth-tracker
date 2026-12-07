@@ -1,0 +1,72 @@
+{
+ "v": 2,
+ "tip": 33322,
+ "tipHash": "98e53b0b17309b99bb150023f655ea1d67126cff9267215325e1a335d482db95",
+ "generated": 1795754972,
+ "shardSize": 5000,
+ "shards": [
+  {
+   "file": "chain-0000.json",
+   "from": 0,
+   "to": 4999,
+   "txs": 5137,
+   "bytes": 652010,
+   "hash": "de326a449560",
+   "complete": true
+  },
+  {
+   "file": "chain-0001.json",
+   "from": 5000,
+   "to": 9999,
+   "txs": 5581,
+   "bytes": 712883,
+   "hash": "bbf011d8c86c",
+   "complete": true
+  },
+  {
+   "file": "chain-0002.json",
+   "from": 10000,
+   "to": 14999,
+   "txs": 5929,
+   "bytes": 829433,
+   "hash": "48257d1f6ec7",
+   "complete": true
+  },
+  {
+   "file": "chain-0003.json",
+   "from": 15000,
+   "to": 19999,
+   "txs": 5946,
+   "bytes": 835585,
+   "hash": "2db17e3f2abf",
+   "complete": true
+  },
+  {
+   "file": "chain-0004.json",
+   "from": 20000,
+   "to": 24999,
+   "txs": 6465,
+   "bytes": 1031884,
+   "hash": "a90c21ece171",
+   "complete": true
+  },
+  {
+   "file": "chain-0005.json",
+   "from": 25000,
+   "to": 29999,
+   "txs": 6807,
+   "bytes": 1147095,
+   "hash": "cc758e0e9a0b",
+   "complete": true
+  },
+  {
+   "file": "chain-0006.json",
+   "from": 30000,
+   "to": 34999,
+   "txs": 4514,
+   "bytes": 718209,
+   "hash": "4afcab389197",
+   "complete": false
+  }
+ ]
+}

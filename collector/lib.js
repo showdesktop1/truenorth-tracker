@@ -196,7 +196,7 @@
     for (const b of blocks) {
       bl.push([b.h, b.time, b.txs.length, b.coinbase]);
       for (const t of b.txs) {
-        txs.push([t.id, b.time, b.h, t.cb ? 1 : 0,
+        txs.push([b.h, b.time, t.id, t.cb ? 1 : 0,
           t.ins.map(x => [ai(x.a), x.v]), t.outs.map(x => [ai(x.a), x.v])]);
       }
     }
