@@ -1473,7 +1473,7 @@ async function fillGap(){
     const txs=CH.txs.slice();let last=CH.tip;
     for(const h of hs){if(!got[h])break;got[h].forEach(r=>txs.push(r));last=h}
     if(last===CH.tip)return;
-    loadChainObj({v:1,tip:last,tipHash:undefined,generated:CH.generated,addrs,txs,shared:true},{shared:true});
+    loadChainObj({v:1,tip:last,tipHash:undefined,generated:CH.generated,addrs,txs,shared:true},{shared:true});aiRefreshViews();
   }catch(e){}finally{gapBusy=false}}
 async function loadSharedInner(){
   if(!/^https?:$/.test(location.protocol))return;
@@ -2110,7 +2110,7 @@ function blFind(q){
   Object.entries(IPC.m).forEach(([h,o])=>{if(Array.isArray(o)&&o.some(x=>String(x[0]).toLowerCase().includes(ql)))add(h)});
   try{ipSoon()}catch(e){}
   out.sort((x,y)=>y.h-x.h);return out}
-const blDet=a=>{const e=AAD[a];return e&&e.ok&&!e.lite?aaLoad(a,true):aaLoadLite(a)};
+const blDet=a=>{const e=AAD[a];if(e&&e.ok&&e.chain)return Promise.resolve(e);return e&&e.ok&&!e.lite?aaLoad(a,true):aaLoadLite(a)};
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-blx]");if(!b)return;const h=Number(b.dataset.blx);if(BL.exp.has(h))BL.exp.delete(h);else BL.exp.add(h);blRender()});
 document.addEventListener("change",e=>{if(e.target&&e.target.id==="blxall"){S.layout.blxall=e.target.checked;if(!e.target.checked)BL.exp.clear();save();blRender()}});
 function blRender(){
@@ -2662,7 +2662,7 @@ function chainToAAD(){
     for(const[i,v]of outs){if(i<0)continue;recv[i]+=v;seen.add(i)}
     seen.forEach(i=>{tx[i]++;atx[i].push(p);if(time<first[i]){first[i]=time;fx[i]=id}if(time>=last[i]){last[i]=time;lx[i]=id}})}
   CHI={atx,tidx,aidx,recv,sent};CHB=null;CHF.t=0;
-  for(let i=0;i<n;i++){const a=ch.addrs[i];if(AAD[a]&&AAD[a].ok&&!AAD[a].chain)continue;
+  for(let i=0;i<n;i++){const a=ch.addrs[i],o=AAD[a];if(o&&o.ok&&!o.chain&&!o.viaChain&&Date.now()-(o.at||0)<90000)continue; // only an explorer read from the last minute or so beats the chain
     AAD[a]={ok:true,chain:true,at:Infinity,bal:(recv[i]-sent[i])/1e8,recv:recv[i]/1e8,sent:sent[i]/1e8,tx:tx[i],first:first[i]===Infinity?undefined:first[i]*1000,last:tx[i]?last[i]*1000:undefined,fx:fx[i],lx:lx[i],listed:tx[i],lim:false}}
   if(aaOk)aaRender()}
 function aaUniverse(){
