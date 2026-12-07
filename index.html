@@ -79,6 +79,9 @@ tfoot td{font-weight:600;border-top:2px solid var(--line)}
 .ac .ghost{padding:0 8px;min-height:0}
 .ud{display:inline-flex;flex-direction:column;align-self:stretch;flex:none}
 html:not(.owner) .owner-only{display:none!important}
+main > section:not(.unlocked) .lay{display:none!important}
+html:not(.owner) .pubhidden{display:none!important}
+html.owner .pubhidden{opacity:.55;outline:2px dashed var(--line)}
 .ud .ghost,.ac .ud .ghost{flex:1 1 0;padding:0 8px;font-size:.7rem;line-height:1;min-height:18px;min-width:30px;margin:0}
 .ac .at{line-height:1.35;min-width:0}
 .dense th,.dense td{white-space:nowrap;padding:5px 7px}
@@ -149,7 +152,7 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
 <div id="topbar"><header>
   <h1>TrueNorth Mining Tracker</h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
-  <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><span id="acct" hidden><button class="acctbtn owner-only" id="publish" type="button" title="Make this layout the default for everyone">Publish Layout</button> <button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
+  <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
 <pre id="errbox" hidden style="margin:0;padding:10px 20px;background:#fde8e6;color:#8a1f17;white-space:pre-wrap;font-size:.85rem"></pre>
 <nav role="tablist" id="tabs"></nav></div>
@@ -438,19 +441,25 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
 <script id="account-code">
 // Table sorting, filters and page sizes the owner publishes as the starting view; visitors can still change their own
 var VIEW_KEYS=["sort","aasort","ptsort","txsort","blksort","usort","rsort","aahz","aaf","pthide","ptcol","pagesize","ptpage","tgmin","tgmax","tgslash","tgrand","blxall"];
-var cloudHook=null,SITE=null,IS_OWNER=false,LINKSITE=null,POPSITE=null,linksHook=null;try{POPSITE=JSON.parse(localStorage.getItem("truenorth-pop-v1")||"null")}catch(e){}try{LINKSITE=JSON.parse(localStorage.getItem("truenorth-links-v1")||"null")}catch(e){}
+var cloudHook=null,SITE=null,IS_OWNER=false,LINKSITE=null,POPSITE=null,SITE2=null,linksHook=null;try{SITE2=JSON.parse(localStorage.getItem("truenorth-site2-v1")||"null")}catch(e){}try{POPSITE=JSON.parse(localStorage.getItem("truenorth-pop-v1")||"null")}catch(e){}try{LINKSITE=JSON.parse(localStorage.getItem("truenorth-links-v1")||"null")}catch(e){}
 try{SITE=JSON.parse(localStorage.getItem("truenorth-site-v1"))}catch(e){}
 try{IS_OWNER=localStorage.getItem("truenorth-owner-v1")==="1"}catch(e){}
 if(IS_OWNER)document.documentElement.classList.add("owner");
 (function(){
 const OWNER="showdesktop@gmail.com",SITEK="truenorth-site-v1",OWNK="truenorth-owner-v1";
 function setOwner(on){IS_OWNER=!!on;document.documentElement.classList.toggle("owner",IS_OWNER);try{localStorage.setItem(OWNK,IS_OWNER?"1":"0")}catch(e){}}
-// what everyone gets by default: the order and visibility of sections, the Live Data setup and the pool list
-function buildSite(){
-  const L=S.layout,hide={};Object.keys(L.hide||{}).forEach(k=>{if(!/^rig:/.test(k)&&k!=="chainnote")hide[k]=L.hide[k]});
-  const view={};VIEW_KEYS.forEach(k=>{if(L[k]!==undefined)view[k]=JSON.parse(JSON.stringify(L[k]))});
-  return{v:1,layout:{panels:L.panels||{},hide,hcols:L.hcols||{},blocks:L.blocks||[],statorder:L.statorder||[],ptorder:L.ptorder||[],taborder:L.taborder||[],view},
-    sources:S.sources||[],pools:S.pools||[],p2pPools:S.p2pPools||[],poolinfo:S.poolinfo||{},scan:{base:S.scan.base,pool:S.scan.pool}}}
+// Each tab is published on its own (key "tab:<id>"). Data sources and pools go out together as "data".
+const TABVIEW={live:["sort","usort","rsort"],earnings:[],blocks:["blksort","blxall","pagesize"],txs:["txsort","pagesize"],pools:["ptsort","pthide","ptcol","ptpage","pagesize"],addresses:["aasort","aahz","aaf","pagesize"],chain:["tgmin","tgmax","tgslash","tgrand"]};
+function tabConfig(id){
+  const L=S.layout,pre="panel:"+id+"|",hide={},pubhide={},view={};
+  Object.keys(L.hide||{}).forEach(k=>{if(k.indexOf(pre)===0)hide[k]=L.hide[k]});
+  Object.keys(L.pubhide||{}).forEach(k=>{if(k.indexOf(pre)===0&&L.pubhide[k])pubhide[k]=true});
+  (TABVIEW[id]||[]).forEach(k=>{if(L[k]!==undefined)view[k]=clone(L[k])});
+  const c={v:2,tab:id,panels:clone((L.panels||{})[id]||[]),hide,pubhide,view,hcols:clone(L.hcols||{})};
+  if(id==="live"){c.blocks=clone(L.blocks||[]);c.statorder=clone(L.statorder||[])}
+  if(id==="pools")c.ptorder=clone(L.ptorder||[]);
+  return c}
+function dataConfig(){return{v:1,sources:clone(S.sources||[]),pools:clone(S.pools||[]),p2pPools:clone(S.p2pPools||[]),poolinfo:clone(S.poolinfo||{}),scan:{base:S.scan.base,pool:S.scan.pool}}}
 function siteProblems(cfg){
   const txt=JSON.stringify(cfg),mine=new Set();
   (S.addresses||[]).forEach(a=>a.addr&&mine.add(a.addr));(S.rigs.list||[]).forEach(r=>r.addr&&mine.add(r.addr));
@@ -460,20 +469,38 @@ function siteProblems(cfg){
   mine.forEach(a=>{if(!txt.includes(a))return;if(pool.has(a))cfg._pub.push(pool.get(a));else bad.push("one of your own addresses ("+a.slice(0,10)+"…)")});
   if(/(api[_-]?key|token|secret|password|passwd|auth)=/i.test(txt))bad.push("a web address that looks like it holds a key or token");
   return bad}
-async function publish(){
-  if(!sb||!user||(user.email||"").toLowerCase()!==OWNER){alert("Sign in with "+OWNER+" first.");return}
-  const cfg=buildSite(),bad=siteProblems(cfg);
-  if(bad.length){alert("Not published. The default would contain "+bad.join(" and ")+", and everyone can read it. Remove that from your Data Sources or Pools and try again.");return}
+function keepSite2(){try{localStorage.setItem("truenorth-site2-v1",JSON.stringify(SITE2||{}))}catch(e){}}
+async function upsertSite(key,value){
+  const {error}=await sb.from("site_config").upsert({key,value,updated_at:new Date().toISOString()});
+  return error?"Could not publish: "+msg(error):""}
+const ownerOk=()=>sb&&user&&(user.email||"").toLowerCase()===OWNER&&IS_OWNER;
+const TABNAMES={live:"Live Data",earnings:"Earnings",blocks:"Blocks",txs:"Transactions",pools:"Pools",addresses:"All Addresses",chain:"Chain"};
+window.publishTab=async function(id){
+  if(!ownerOk())return"Sign in with "+OWNER+" first.";
+  const cfg=tabConfig(id),bad=siteProblems(cfg);
+  if(bad.length)return"Not published. This tab would contain "+bad.join(" and ")+".";
+  delete cfg._pub;
+  if(!confirm("Publish the "+(TABNAMES[id]||id)+" tab layout as the default for everyone?\n\nIncluded: the order of sections, which sections are hidden from others, the opening state of sections, and the default sorts and options for this tab.\nOther tabs are not changed. Visitors see it the next time they open the site."))return"Cancelled.";
+  const e=await upsertSite("tab:"+id,cfg);if(e)return e;
+  SITE2=SITE2||{};SITE2.tabs=SITE2.tabs||{};SITE2.tabs[id]=cfg;keepSite2();return"Published \u2713"};
+window.publishData=async function(){
+  if(!ownerOk())return"Sign in with "+OWNER+" first.";
+  const cfg=dataConfig(),bad=siteProblems(cfg);
+  if(bad.length)return"Not published. The data would contain "+bad.join(" and ")+", and everyone can read it. Remove that from your Data Sources or Pools and try again.";
   const pub=cfg._pub;delete cfg._pub;
-  const n=(cfg.sources||[]).length,np=(cfg.pools||[]).length,kb=Math.round(JSON.stringify(cfg).length/1024*10)/10;
-  if(!confirm("Make your current layout the default for everyone?\n\nIncluded: the order and visibility of sections and Live Data blocks, "+n+" data sources and "+np+" pools ("+kb+" KB).\n"+(pub.length?"Pool addresses included, which are public: "+[...new Set(pub)].join(", ")+".\n":"")+"Not included: your addresses, machines, notes, links, groups and nicknames.\n\nOther people see the new layout the next time they open the page."))return;
-  const {error}=await sb.from("site_config").upsert({key:"default",value:cfg,updated_at:new Date().toISOString()});
-  if(error){alert("Could not publish: "+msg(error));return}
-  try{localStorage.setItem(SITEK,JSON.stringify(cfg))}catch(e){}
-  alert("Published.")}
+  if(!confirm("Publish your data sources ("+cfg.sources.length+"), pools ("+cfg.pools.length+") and pool info as the default for everyone?\n"+(pub.length?"Pool addresses included, which are public: "+[...new Set(pub)].join(", ")+".\n":"")+"Not included: your addresses, machines, notes, links, groups and nicknames."))return"Cancelled.";
+  const e=await upsertSite("data",cfg);if(e)return e;
+  SITE2=SITE2||{};SITE2.data=cfg;keepSite2();return"Published \u2713"};
+window.publishTabOrder=async function(){
+  if(!ownerOk())return"Sign in with "+OWNER+" first.";
+  const o=clone(S.layout.taborder||[]);
+  if(!confirm("Publish the order of the tabs as the default for everyone?"))return"Cancelled.";
+  const e=await upsertSite("taborder",{v:1,order:o});if(e)return e;
+  SITE2=SITE2||{};SITE2.taborder=o;keepSite2();return"Published \u2713"};
 async function loadSite(){
   try{
-    const {data,error}=await sb.from("site_config").select("key,value").in("key",["default","links","popups"]);
+    const keys=["default","links","popups","data","taborder",...Object.keys(TABNAMES).map(k=>"tab:"+k)];
+    const {data,error}=await sb.from("site_config").select("key,value").in("key",keys);
     if(error||!Array.isArray(data))return;
     let changed=false;
     const d=data.find(r=>r.key==="default"),l=data.find(r=>r.key==="links");
@@ -481,6 +508,8 @@ async function loadSite(){
     if(l&&l.value){const s=JSON.stringify(l.value);if(s!==localStorage.getItem("truenorth-links-v1")){localStorage.setItem("truenorth-links-v1",s);changed=true}}
     const pp=data.find(r=>r.key==="popups");
     if(pp&&pp.value){const s=JSON.stringify(pp.value);if(s!==localStorage.getItem("truenorth-pop-v1")){localStorage.setItem("truenorth-pop-v1",s);changed=true}}
+    const s2={tabs:{}};data.forEach(r=>{if(!r.value)return;if(r.key.indexOf("tab:")===0)s2.tabs[r.key.slice(4)]=r.value;else if(r.key==="data")s2.data=r.value;else if(r.key==="taborder"&&Array.isArray(r.value.order))s2.taborder=r.value.order});
+    const j2=JSON.stringify(s2);if(!IS_OWNER&&j2!==(localStorage.getItem("truenorth-site2-v1")||"{}")&&(Object.keys(s2.tabs).length||s2.data||s2.taborder)){localStorage.setItem("truenorth-site2-v1",j2);changed=true}
     if(IS_OWNER&&!l)pushLinks(true);
     if(changed&&!IS_OWNER&&!sessionStorage.getItem("tn-site-reload")){sessionStorage.setItem("tn-site-reload","1");location.reload()}
   }catch(e){}}
@@ -589,7 +618,7 @@ function auth(session){
   if(u){cloudHook=queue;begin()}else cloudHook=null}
 function init(){
   if(!/^https?:$/.test(location.protocol)||!window.supabase||!window.supabase.createClient)return;
-  g("acct").hidden=false;g("publish").onclick=()=>publish().catch(e=>alert(msg(e)));
+  g("acct").hidden=false;
   sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:"pkce",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   g("signin").onclick=async()=>{
     const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname.replace(/index\.html$/,"")}});
@@ -673,13 +702,26 @@ function renamePoolsKeys(L){if(!L)return;
   ["sort","hide","col","order","page"].forEach(k=>{if(L["op"+k]!==undefined){if(L["pt"+k]===undefined)L["pt"+k]=L["op"+k];delete L["op"+k]}});
   if(L.panels&&L.panels.otherpools){if(!L.panels.pools)L.panels.pools=L.panels.otherpools;delete L.panels.otherpools}
   if(L.hide)Object.keys(L.hide).forEach(k=>{if(k.indexOf("panel:otherpools|")===0){const n="panel:pools|"+k.slice(17);if(L.hide[n]===undefined)L.hide[n]=L.hide[k];delete L.hide[k]}})}
+function siteEff(){
+  const b=SITE&&SITE.v===1?clone(SITE):null,t=(SITE2&&SITE2.tabs)||{};
+  if(!b&&!Object.keys(t).length&&!(SITE2&&(SITE2.data||SITE2.taborder)))return null;
+  const E=b||{v:1,layout:{}},L=E.layout=E.layout||{};
+  ["panels","hide","pubhide","view","hcols"].forEach(k=>{L[k]=L[k]||{}});
+  Object.keys(t).forEach(id=>{const c=t[id];if(!c)return;
+    if(Array.isArray(c.panels))L.panels[id]=c.panels;
+    Object.assign(L.hide,c.hide||{});Object.assign(L.pubhide,c.pubhide||{});Object.assign(L.view,c.view||{});Object.assign(L.hcols,c.hcols||{});
+    ["blocks","statorder","ptorder"].forEach(k=>{if(c[k]!==undefined)L[k]=c[k]})});
+  const d=SITE2&&SITE2.data;if(d)["sources","pools","p2pPools","poolinfo","scan"].forEach(k=>{if(d[k]!==undefined)E[k]=d[k]});
+  if(SITE2&&Array.isArray(SITE2.taborder))L.taborder=SITE2.taborder;
+  return E}
 function applySite(){
+  const SITE=siteEff();
   renamePoolsKeys(S.layout);if(SITE&&SITE.layout)renamePoolsKeys(SITE.layout);
   if(!IS_OWNER&&LINKSITE&&LINKSITE.v===1&&Array.isArray(LINKSITE.links)){S.links=clone(LINKSITE.links);S.layout.lcats=clone(LINKSITE.lcats||[])}
   if(IS_OWNER||!SITE||SITE.v!==1)return;
   const L=SITE.layout||{};
   S.layout.hide=Object.assign(clone(L.hide||{}),S.layout.hide||{}); // collapsing is each person's own; the published state is where they start
-  S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);S.layout.ptorder=clone(L.ptorder||[]);S.layout.taborder=clone(L.taborder||[]);
+  S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);S.layout.ptorder=clone(L.ptorder||[]);S.layout.taborder=clone(L.taborder||[]);S.layout.pubhide=clone(L.pubhide||{});
   const pristine=(k,v)=>v===undefined||v===null||(k==="pagesize"&&v===50)||(typeof v==="object"&&!Array.isArray(v)&&"k" in v&&!v.k);
   Object.keys(L.view||{}).forEach(k=>{const d=L.view[k],g=S.layout[k];
     if(pristine(k,g))S.layout[k]=clone(d);
@@ -747,7 +789,8 @@ function buildTabs(){
   const nav=$("tabs"),sel=(nav.querySelector("[aria-selected=true]")||{dataset:{}}).dataset.k;nav.innerHTML="";
   tabOrder().forEach(k=>{const l=TABS.find(t=>t[0]===k)[1],b=document.createElement("button");b.textContent=l;b.dataset.k=k;if(k==="backup")b.className="owner-only";b.setAttribute("role","tab");b.setAttribute("aria-selected",k===sel?"true":"false");b.onclick=()=>showTab(k);nav.appendChild(b);
     if(tabArr&&IS_OWNER)["-1","1"].forEach(d=>{const m=document.createElement("button");m.className="ghost owner-only";m.type="button";m.dataset.tmv=k+":"+d;m.textContent=d==="-1"?"\u2039":"\u203a";m.title=d==="-1"?"Move this tab left":"Move this tab right";m.setAttribute("aria-label",m.title);m.style.padding="2px 6px";nav.appendChild(m)})});
-  const a=document.createElement("button");a.type="button";a.id="tabarr";a.className="owner-only";a.textContent=tabArr?"Done":"\u21c4 Arrange";a.title="Rearrange the tabs";a.onclick=()=>{tabArr=!tabArr;buildTabs()};nav.appendChild(a)}
+  const a=document.createElement("button");a.type="button";a.id="tabarr";a.className="owner-only";a.textContent=tabArr?"Done":"\u21c4 Arrange";a.title="Rearrange the tabs";a.onclick=()=>{tabArr=!tabArr;buildTabs()};nav.appendChild(a);
+  if(tabArr&&IS_OWNER){const q=document.createElement("button");q.type="button";q.className="owner-only";q.textContent="Publish Tab Order";q.onclick=async()=>{q.disabled=true;q.textContent="Publishing…";let r;try{r=await window.publishTabOrder()}catch(x){r="Could not publish: "+((x&&x.message)||x)}q.textContent=r==="Published \u2713"?"Published \u2713":(r||"Publish Tab Order");setTimeout(()=>{q.disabled=false;if(q.isConnected)q.textContent="Publish Tab Order"},2500)};nav.appendChild(q)}}
 $("tabs").addEventListener("click",e=>{const m=e.target.closest("[data-tmv]");if(!m||!IS_OWNER)return;const[k,d]=m.dataset.tmv.split(":"),o=tabOrder(),i=o.indexOf(k),j=i+Number(d);if(i<0||j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.layout.taborder=o;save();buildTabs()});
 buildTabs();
 
@@ -810,7 +853,7 @@ function addrLink(a,o){
   return `<a href="#" data-aipop="${esc(a)}" title="${esc(a)}. Click for details" style="color:var(--accent)">${esc(a.slice(0,7)+"..."+a.slice(-6))}</a>`+addrTabs(a)+(o&&o.plain?"":nickTag(a)+(o&&o.nogroup?"":groupTag(a)))}
 const niceUrl=u=>u.replace(/^https?:\/\/(www\.)?/i,"").replace(/\/+$/,"");
 function tg(k){return `<button class="ghost" data-t="${esc(k)}" aria-label="Show or hide">${S.layout.hide[k]?"▸":"▾"}</button>`}
-function arrUD(k,x,extra=""){return `<span class="ud${k==="addr"?"":" owner-only"}"><button class="ghost" data-mv="${k}:${x}:-1${extra}" aria-label="Move earlier">\u25b2</button><button class="ghost" data-mv="${k}:${x}:1${extra}" aria-label="Move later">\u25bc</button></span>`}
+function arrUD(k,x,extra=""){return `<span class="ud${k==="addr"?"":" owner-only lay"}"><button class="ghost" data-mv="${k}:${x}:-1${extra}" aria-label="Move earlier">\u25b2</button><button class="ghost" data-mv="${k}:${x}:1${extra}" aria-label="Move later">\u25bc</button></span>`}
 function arr(k,x,extra="",a="▲",b="▼"){return `<button class="ghost" data-mv="${k}:${x}:-1${extra}" aria-label="Move earlier">${a}</button><button class="ghost" data-mv="${k}:${x}:1${extra}" aria-label="Move later">${b}</button>`}
 let addrSort={k:"",d:-1};const ADB={},TXT={};
 function addrFull(a){return addrLink(a)}
@@ -916,7 +959,7 @@ function renderStats(){
   const ord=(S.layout.statorder||[]).filter(k=>POOLS.some(p=>p[0]===k));POOLS.forEach(p=>{if(!ord.includes(p[0]))ord.push(p[0])});
   const cells=f=>NS.map(c=>`<td class="n">${esc(f(c))}</td>`).join("");
   const poolRows=ord.map((k,i)=>{const P=POOLS.find(p=>p[0]===k),f=P[1];
-    const ud=`<span class="ud owner-only"><button class="ghost" data-statmv="${k}|-1"${i===0?" disabled":""} aria-label="Move earlier">\u25b2</button><button class="ghost" data-statmv="${k}|1"${i===ord.length-1?" disabled":""} aria-label="Move later">\u25bc</button></span>`;
+    const ud=`<span class="ud owner-only lay"><button class="ghost" data-statmv="${k}|-1"${i===0?" disabled":""} aria-label="Move earlier">\u25b2</button><button class="ghost" data-statmv="${k}|1"${i===ord.length-1?" disabled":""} aria-label="Move later">\u25bc</button></span>`;
     return `<tr><td rowspan="2" style="vertical-align:middle"><div class="ac">${ud}<span class="at" style="align-self:center"><b>${poolNameLink(k,k)}</b>${poolTabs(k,{site:true})}</span></div></td><td>Blocks</td>${cells(c=>cnt(f(c)))}</tr><tr><td>Share (%)</td>${cells(c=>pct(f(c),c.total))}</tr>`}).join("");
   $("statsbody").innerHTML=`<div class="scroll"><table class="dense" style="width:100%"><thead><tr><th colspan="2"></th>${NS_COLS.map(c=>`<th class="n">${esc(c[0])}</th>`).join("")}</tr></thead><tbody>`+rows.map(([l,f])=>`<tr><td colspan="2">${esc(l)}</td>${cells(f)}</tr>`).join("")+poolRows+`</tbody></table></div>`
     +(NSerr?`<p style="color:var(--danger)"><small>Could not load some statistics (${esc(NSerr)}).${/fetch/i.test(NSerr)?' "Failed to fetch" usually means the explorer does not allow other pages to read its data (CORS).':""}</small></p>`:"")}
@@ -1291,16 +1334,27 @@ function ownerLock(){
   const bm=$("mnbmode");if(bm&&bm.closest("label"))bm.closest("label").classList.add("owner-only");
   const only=new Set(["Backup","Chain Copy","Data Sources","Pools","Add a Link"]);
   document.querySelectorAll("main > section > .panel").forEach(p=>{const h=p.querySelector("h2");if(h&&only.has(p.dataset.k||h.textContent.trim()))p.classList.add("owner-only")})}
+const LOCKTABS=["live","earnings","blocks","txs","pools","addresses","chain"];
 function setupMove(){
   document.querySelectorAll("main > section").forEach(sec=>{
     const panels=[...sec.querySelectorAll(":scope > .panel")];
     panels.forEach(p=>{const h=p.querySelector("h2");if(!h)return;p.dataset.k=h.textContent.trim();
       h.style.display="flex";h.style.justifyContent="flex-start";h.style.gap="8px";h.style.alignItems="center";
       const hk="panel:"+sec.id+"|"+p.dataset.k,off=!!S.layout.hide[hk];
-      h.insertAdjacentHTML("afterbegin",`<span class="ud owner-only"><button class="ghost" data-m="-1" aria-label="Move section up">▲</button><button class="ghost" data-m="1" aria-label="Move section down">▼</button></span><span class="mv"><button class="ghost" data-t="${esc(hk)}" aria-label="Show or hide section">${off?"▸":"▾"}</button></span>`);
-      if(off)p.classList.add("collapsed")});
+      h.insertAdjacentHTML("afterbegin",`<span class="ud owner-only lay"><button class="ghost" data-m="-1" aria-label="Move section up">▲</button><button class="ghost" data-m="1" aria-label="Move section down">▼</button></span><span class="lay owner-only"><button class="ghost" data-ho="${esc(hk)}" title="Hide this section from other people" aria-label="Hide this section from other people" aria-pressed="${!!(S.layout.pubhide||{})[hk]}">${(S.layout.pubhide||{})[hk]?"\u{1F648}":"\u{1F441}"}</button></span><span class="mv"><button class="ghost" data-t="${esc(hk)}" aria-label="Show or hide section">${off?"▸":"▾"}</button></span>`);
+      if(off)p.classList.add("collapsed");if((S.layout.pubhide||{})[hk])p.classList.add("pubhidden")});
     (S.layout.panels[sec.id]||[]).forEach(k=>{const p=panels.find(x=>x.dataset.k===k);if(p)sec.appendChild(p)});
-    sec.addEventListener("click",e=>{const b=e.target.closest("[data-m]");if(!b)return;
+    if(LOCKTABS.includes(sec.id)&&!sec.querySelector(":scope > .laybar")){
+      sec.insertAdjacentHTML("afterbegin",`<div class="laybar owner-only" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><label style="margin:0;display:inline-flex;flex-direction:row;gap:6px;align-items:center"><input type="checkbox" class="laylock" checked style="width:auto"> Layout Locked</label><button class="btn laypub lay" type="button">Publish This Tab</button>${sec.id==="chain"?'<button class="btn pubdata lay" type="button">Publish Data (Sources and Pools)</button>':""}<small class="laymsg"></small></div>`)}
+    sec.addEventListener("change",e=>{const c=e.target.closest&&e.target.closest(".laylock");if(!c)return;sec.classList.toggle("unlocked",!c.checked)});
+    sec.addEventListener("click",async e=>{
+      const ho=e.target.closest("[data-ho]");
+      if(ho){const k=ho.dataset.ho;S.layout.pubhide=S.layout.pubhide||{};if(S.layout.pubhide[k])delete S.layout.pubhide[k];else S.layout.pubhide[k]=true;const on=!!S.layout.pubhide[k],pn=ho.closest(".panel");ho.textContent=on?"\u{1F648}":"\u{1F441}";ho.setAttribute("aria-pressed",on);if(pn)pn.classList.toggle("pubhidden",on);save();return}
+      const lp=e.target.closest(".laypub,.pubdata");
+      if(lp){const msgEl=sec.querySelector(".laymsg");msgEl.textContent="Publishing…";lp.disabled=true;
+        try{const r=await (lp.classList.contains("pubdata")?window.publishData():window.publishTab(sec.id));msgEl.textContent=r}catch(x){msgEl.textContent="Could not publish: "+((x&&x.message)||x)}
+        lp.disabled=false;return}
+      const b=e.target.closest("[data-m]");if(!b)return;
       const p=b.closest(".panel"),d=Number(b.dataset.m),sib=d<0?p.previousElementSibling:p.nextElementSibling;
       if(!sib||!sib.classList.contains("panel"))return;
       d<0?sec.insertBefore(p,sib):sec.insertBefore(sib,p);
@@ -2615,7 +2669,7 @@ function renderPoolsTab(){
     const info=P.p2p?p2Info(P,D,bmTxt):`<table class="dense" style="width:auto;margin:6px 0 10px"><tbody><tr><td><b>Main Address</b></td><td>${addrLink(P.addr)}</td></tr><tr><td><b>Blocks Mined</b></td><td>${bmTxt}</td></tr><tr><td><b>Total Balance</b></td><td>${mv(M.bal)}</td></tr><tr><td><b>Total Received</b></td><td>${mv(M.recv)}</td></tr><tr><td><b>Total Sent</b></td><td>${mv(M.sent)}</td></tr></tbody></table>`;
     const chk=(w,l)=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0 16px 0 0;font-size:.85rem"><input type="checkbox" data-pthide="${esc(k)}|${w}"${h[w]?" checked":""} style="width:auto;margin:0">${l}</label>`;
     const LL=TX.by[P.addr],sub=`${fmt(list.length,0)} address${list.length===1?"":"es"}${D?(P.p2p?` from ${fmt(D.done.length,0)} blocks found by this pool`:` from ${fmt(D.done.length,0)} payout transactions`):""}${LL&&!LL.err&&LL.count>LL.ids.length?` \u00b7 the explorer lists ${fmt(LL.ids.length,0)} of ${fmt(LL.count,0)} transactions of this address`:""}${view.length!==list.length?` \u00b7 ${fmt(view.length,0)} shown`:""}`;
-    const head=`<div style="display:flex;align-items:center;gap:8px"><button class="ghost" data-ptcol="${esc(k)}" aria-label="Show or hide this pool">${collapsed?"\u25b8":"\u25be"}</button><span class="ud owner-only"><button class="ghost" data-ptmv="${esc(k)}|-1"${pi===0?" disabled":""} aria-label="Move up">\u25b2</button><button class="ghost" data-ptmv="${esc(k)}|1"${pi===pools.length-1?" disabled":""} aria-label="Move down">\u25bc</button></span><h2 style="margin:0;flex:1">${poolNameLink(P.name,P.name)}</h2></div><p style="margin:2px 0 8px"><small style="color:var(--muted)">${sub}</small></p>`;
+    const head=`<div style="display:flex;align-items:center;gap:8px"><button class="ghost" data-ptcol="${esc(k)}" aria-label="Show or hide this pool">${collapsed?"\u25b8":"\u25be"}</button><span class="ud owner-only lay"><button class="ghost" data-ptmv="${esc(k)}|-1"${pi===0?" disabled":""} aria-label="Move up">\u25b2</button><button class="ghost" data-ptmv="${esc(k)}|1"${pi===pools.length-1?" disabled":""} aria-label="Move down">\u25bc</button></span><h2 style="margin:0;flex:1">${poolNameLink(P.name,P.name)}</h2></div><p style="margin:2px 0 8px"><small style="color:var(--muted)">${sub}</small></p>`;
     if(collapsed)return `<div class="panel">${head}</div>`;
     const table=list.length?`<p style="margin:0 0 8px">${chk("zero","Hide Zero Balance")}${chk("one","Hide 1 Payment or Less")}</p>${view.length?`<div class="scroll"><table class="dense"><thead><tr>${th("a","Address","","Sorts by nickname first when an address has one, then by address.",' rowspan="2"')}${th("n","# of Payments<br>from Pool","n","Number of times the pool paid this address: payouts from the pool's main address and block rewards paid to it in a block's coinbase.",' rowspan="2"')}${th("paid","Paid by<br>Pool","n","NORTH the pool paid to this address: payouts from the pool's main address and block rewards paid to it in a block's coinbase. Nothing else is counted.",' rowspan="2"')}${th("bal","Total Balance","n","Current balance of the address on the explorer.",' rowspan="2"')}${th("recv","Total Received","n","Total ever received by the address, from the explorer.",' rowspan="2"')}${th("sent","Total Sent","n","Total ever sent from the address, from the explorer.",' rowspan="2"')}<th class="n" colspan="2" title="Blocks this address found on its own (solo), counted from the block list. NORTH is the blocks times 512.">Independent<br>Mining</th>${th("bvp","Pooled vs<br>Total Received","n","Paid by Pool as a percentage of Total Received. Green: exactly 100%, yellow: over, red: under.",' rowspan="2"')}${th("first","First Payment","","Time of the first payment from the pool to this address, from the payments that have been read.",' rowspan="2"')}${th("last","Last Payment","","Time of the latest payment from the pool to this address, from the payments that have been read.",' rowspan="2"')}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total (${fmt(view.length,0)})${sb.n<view.length?` <small>balances read for ${fmt(sb.n,0)}</small>`:""}</td>${ptN(np||undefined,I0)}${ptN(fPaid,nf)}${ptN(sb.n?sb.v:undefined,nf)}${ptN(sr.n?sr.v:undefined,nf)}${ptN(ss.n?ss.v:undefined,nf)}${ptN(fIb,I0)}${ptN(fIn,nf)}${dcell(fBvp,pvsCls(fBvp),PCT)}${tcell(fl&&fl.first,fl&&fl.ftx)}${tcell(ll&&ll.last,ll&&ll.tx)}</tr></tfoot></table></div>${pagerHtml("pt|"+k,pg,pages,ps,view.length)}`:'<p class="empty">Every address is hidden by the filters above.</p>'}`:`<p class="empty">No addresses yet. Press Find Pool Addresses${P.p2p?"":" above, or read this pool's payouts on the Transactions tab"}.</p>`;
     return `<div class="panel">${head}${P.p2p?`<p style="margin:0 0 8px"><button class="btn" type="button" data-p2find="${esc(P.name)}">Find Pool Addresses</button></p>`:""}${info}${table}</div>`}).join("")+pend;
