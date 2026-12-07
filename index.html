@@ -582,9 +582,7 @@ async function sync(){
   if(!base){
     if(!(local.savedAt>0)){stash();await lsave(remote);writeMark(remote);return"reload"}
     if(JSON.stringify(hashes(local))===JSON.stringify(hashes(remote))){await upload(clone(local));return"ok"}
-    const when=t=>t>0?new Date(t).toLocaleString():"never";
-    const keep=await ask("Your account and this browser both have saved data. Account copy saved: "+when(rs)+". This browser saved: "+when(local.savedAt)+". Press OK to use this browser's data, which replaces the account copy. Press Cancel to use your account's data instead; this browser's data is kept as a backup in this browser.");
-    if(keep){await upload(clone(local));return"ok"}
+    // Both have saved data and this browser has no sync record: the account copy wins, with no question. This browser's copy is kept as a backup in this browser.
     stash();await lsave(remote);writeMark(remote);return"reload"}
   const {out,took}=merge(local,remote,base);
   if(took){out.savedAt=Date.now();stash();await lsave(out);await upload(out);return"reload"}
