@@ -138,8 +138,9 @@ h2>.mv,h3>.mv{display:inline-flex;flex:none}
 .ac .ud[data-dh],.todo:has(br)>.ud[data-dh]{align-self:stretch}
 .dragging{opacity:.45}
 .dragline{position:fixed;height:3px;background:var(--accent);border-radius:2px;pointer-events:none;z-index:3000}
-button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],button[data-pe],button[data-lcc],button[data-lce]{padding:0 6px!important;min-height:0!important;height:auto;font-size:.8rem;line-height:1.35;align-self:center}
+button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],button[data-pe],button[data-lcc],button[data-lce],button[data-t],button[data-calhide],button[data-agc],button[data-opcol],button[data-blx]{padding:0 6px!important;min-height:0!important;height:auto;font-size:.8rem;line-height:1.35;align-self:center}
 .todo:has(br)>button[data-e],.todo:has(br)>button[data-pe]{align-self:stretch;display:inline-flex;align-items:center}
+.mrest{display:none}.exp .mrest{display:inline}
 </style>
 </head>
 <body>
@@ -496,6 +497,7 @@ function norm(){S.settings=S.settings||{price:0,cur:"$",rate:0};S.sources=S.sour
     S.pools=S.pools.filter(p=>!/northp2/i.test(p.name||""));
     S.pendingPools=S.pendingPools.filter(n=>!/northp2/i.test(n));
     if(!S.p2pPools.some(p=>/northp2/i.test(p.name||"")))S.p2pPools.push({name:"NorthP2Pool",tag:"NorthP2Pool"});
+    S.p2pPools.forEach(p=>{if(/northp2/i.test(p.name||"")&&!Array.isArray(p.aliases))p.aliases=["/P2Pool/"]});
     S.seed.northp2b=1}
   if(!S.seed.np2link){
     if(!S.links.some(l=>/ironfist-2000\/northp2pool/i.test(l.url||"")))S.links.push({id:Date.now()*1000+998,title:"NorthP2Pool",url:"https://gitlab.com/ironfist-2000/northp2pool",cat:"Pools"});
@@ -564,7 +566,7 @@ rtInit($("nbody"));
 let editNote=null;
 function renderNotes(){
   if(!S.notes.length){$("nlist").innerHTML='<p class="empty">No notes yet. Save commands, links, settings that worked, or ideas.</p>';return}
-  $("nlist").innerHTML=S.notes.map(n=>{const u=safeUrl(n.url),open=!n.c;return `<div class="note"><div style="display:flex;align-items:center;gap:8px"><button class="x" aria-label="Delete note" data-id="${n.id}">\u2715</button><button class="ghost" data-nc="${n.id}" aria-label="Show or hide this note">${open?"\u25be":"\u25b8"}</button><span class="ud"><button class="ghost" data-nm="${n.id}:-1" aria-label="Move up">\u25b2</button><button class="ghost" data-nm="${n.id}:1" aria-label="Move down">\u25bc</button></span><button class="ghost" data-ne="${n.id}" title="Edit" aria-label="Edit">✏️</button><h3 style="margin:0">${esc(n.title)}</h3></div><div class="row" style="margin:6px 0 0"><small>${esc(n.date)}</small></div>${open?`${n.body?`<div class="rt">${rtHtml(n.body)}</div>`:""}${u?`<p><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a></p>`:""}`:""}</div>`}).join("");
+  $("nlist").innerHTML=S.notes.map(n=>{const u=safeUrl(n.url),open=!n.c;return `<div class="note"><div style="display:flex;align-items:center;gap:8px"><button class="x" aria-label="Delete note" data-id="${n.id}">\u2715</button><button class="ghost" data-nc="${n.id}" aria-label="Show or hide this note">${open?"\u25be":"\u25b8"}</button><span class="ud"><button class="ghost" data-nm="${n.id}:-1" aria-label="Move up">\u25b2</button><button class="ghost" data-nm="${n.id}:1" aria-label="Move down">\u25bc</button></span><button class="ghost" data-ne="${n.id}" title="Edit" aria-label="Edit">✏️</button><h3 style="margin:0">${esc(n.title)}</h3></div>${open?`<div class="row" style="margin:6px 0 0"><small>${esc(n.date)}</small></div>`:""}${open?`${n.body?`<div class="rt">${rtHtml(n.body)}</div>`:""}${u?`<p><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a></p>`:""}`:""}</div>`}).join("");
   $("nlist").querySelectorAll("[data-nc]").forEach(b=>b.onclick=()=>{const n=S.notes.find(x=>String(x.id)===String(b.dataset.nc));if(n){n.c=!n.c;save();renderNotes()}});
   const find=id=>S.notes.find(n=>String(n.id)===String(id));
   $("nlist").querySelectorAll(".x").forEach(b=>b.onclick=async()=>{if(await ask("Delete this note?")){const n=find(b.dataset.id);if(n===editNote)endNoteEdit();S.notes=S.notes.filter(x=>x!==n);save();renderNotes()}});
@@ -603,7 +605,7 @@ function valueOf(j,f){
   return v}
 function fmtVal(v,u){if(v===undefined)return "N/A";const s=typeof v==="number"?(u==="NORTH"?nf(v):/H\/s$/i.test(u)?fmtH2(v):(u==="%"?fmtH2(v):fmt(v,8))):typeof v==="object"?JSON.stringify(v):String(v);return s+(u?" "+u:"")}
 const addrTabs=a=>` <a href="#" data-blk="${esc(a)}" class="tabl" title="Show the blocks this address found" aria-label="Show the blocks this address found">\u{1F9F1}</a> <a href="#" data-txa="${esc(a)}" class="tabl" title="Show the transactions of this address" aria-label="Show the transactions of this address">\u{1F4E1}</a> <a href="${esc(safeUrl((S.scan&&S.scan.base||"https://tnexplore.com").replace(/\/+$/,"")+"/address/"+encodeURIComponent(a)))}" target="_blank" rel="noopener noreferrer" class="tabl" title="Open this address on tnexplore" aria-label="Open this address on tnexplore">\u{1F9ED}</a>`;
-const groupTag=a=>{const g=(S.agroups||[]).find(x=>x.addrs.includes(a));if(!g)return"";return` <small style="color:var(--muted)"${g.note?` class="tipt" tabindex="0" data-tip="${esc(g.note)}"`:""}>(${esc(g.name||"Group")})</small>`};
+const groupTag=a=>{const g=(S.agroups||[]).find(x=>x.addrs.includes(a)),n=[];if(g)n.push(g.name||"Group");(S.wgroups||[]).forEach(w=>{if((w.addrs||[]).includes(a)&&w.name&&!n.includes(w.name))n.push(w.name)});if(!n.length)return"";return` <small style="color:var(--muted)"${g&&g.note?` class="tipt" tabindex="0" data-tip="${esc(g.note)}"`:""}>(${esc(n.join(", "))})</small>`};
 function addrLink(a,o){
   if(a.length<=16)return esc(a);
   return `<a href="#" data-aipop="${esc(a)}" title="${esc(a)}. Click for details" style="color:var(--accent)">${esc(a.slice(0,7)+"..."+a.slice(-6))}</a>`+addrTabs(a)+(o&&o.plain?"":nickTag(a)+(o&&o.nogroup?"":groupTag(a)))}
@@ -909,6 +911,14 @@ function payList(j){
     if(t!==undefined||Number.isFinite(a))out.push({t,a:Number.isFinite(a)?a/D:undefined,x:typeof x==="string"?x:undefined})});
   if(!out.length&&lp!=null&&typeof lp!=="object"){const t=tms(lp);if(t!==undefined)out.push({t})}
   return out}
+/* IronPool blocks that paid an address from the coinbase but are not credited to it in the pool's block history: block count only, no reward */
+let IPX={t:0,m:{}};
+function ipExtra(){
+  if(Date.now()-IPX.t<2000)return IPX.m;
+  const m={},cut=Date.now()/1000-7*86400,seen=S.blocks.seen,A=S.blocks.addrs;
+  Object.entries(IPC.m).forEach(([h,outs])=>{if(!Array.isArray(outs))return;const b=seen[h],cr=b?A[b[0]]:null,i=IPC.i[h],t=i?i[1]:0;
+    new Set(outs.map(x=>x[0])).forEach(a=>{if(a===cr)return;const o=m[a]||(m[a]={w:0,a:0});o.a++;if(t>=cut)o.w++})});
+  IPX={t:Date.now(),m};return m}
 function metricsFrom(a,r,BS,R){
   if(!r)return{a,none:1};
   if(r.err)return{a,err:r.err};
@@ -917,7 +927,7 @@ function metricsFrom(a,r,BS,R){
   const cm=valueOf(r.j,{path:"connected_miners",unit:"",div:0}),hr=g("hr");
   const o={a,cm:typeof cm==="number"?cm:undefined,hr,pending:am("pending"),sh7:g("sh7"),paid7:am("paid7"),shAll:g("shAll"),paidAll:am("paidAll")};
   o.on=typeof cm==="number"?cm>0:typeof hr==="number"?hr>0:undefined;
-  const q=BS[a]||{w:0,a:0};
+  const q0=BS[a]||{w:0,a:0},ex=ipExtra()[a]||{w:0,a:0},q={w:q0.w+ex.w,a:q0.a+ex.a};
   o.b7=q.w;o.bAll=q.a;Object.assign(o,histFor(a,BS));
   o.ps7=ratio(o.paid7,o.sh7);o.psAll=ratio(o.paidAll,o.shAll);
   o.solo7=R>0?q.w*R:undefined;o.soloAll=R>0?q.a*R:undefined;
@@ -1074,7 +1084,7 @@ function setupMove(){
     panels.forEach(p=>{const h=p.querySelector("h2");if(!h)return;p.dataset.k=h.textContent.trim();
       h.style.display="flex";h.style.justifyContent="flex-start";h.style.gap="8px";h.style.alignItems="center";
       const hk="panel:"+sec.id+"|"+p.dataset.k,off=!!S.layout.hide[hk];
-      h.insertAdjacentHTML("afterbegin",`<span class="mv"><button class="ghost" data-t="${esc(hk)}" aria-label="Show or hide section">${off?"▸":"▾"}</button></span><span class="ud"><button class="ghost" data-m="-1" aria-label="Move section up">▲</button><button class="ghost" data-m="1" aria-label="Move section down">▼</button></span>`);
+      h.insertAdjacentHTML("afterbegin",`<span class="ud"><button class="ghost" data-m="-1" aria-label="Move section up">▲</button><button class="ghost" data-m="1" aria-label="Move section down">▼</button></span><span class="mv"><button class="ghost" data-t="${esc(hk)}" aria-label="Show or hide section">${off?"▸":"▾"}</button></span>`);
       if(off)p.classList.add("collapsed")});
     (S.layout.panels[sec.id]||[]).forEach(k=>{const p=panels.find(x=>x.dataset.k===k);if(p)sec.appendChild(p)});
     sec.addEventListener("click",e=>{const b=e.target.closest("[data-m]");if(!b)return;
@@ -1315,7 +1325,7 @@ function blkApply(items){
     if(b.result==="accepted"){
       let i=B.addrs.indexOf(b.address);if(i<0)i=B.addrs.push(b.address)-1;
       if(!o||o[0]!==i||o[2]!==h8){B.seen[b.height]=[i,Math.floor(b.time),h8];ch++}
-    }else if(b.result==="orphaned"&&o&&o[2]===h8){delete B.seen[b.height];ch++}});
+    }else if((b.result==="orphaned"||b.result==="stale")&&o&&o[2]===h8){delete B.seen[b.height];ch++}});
   return ch}
 function blkPend(items){
   const B=S.blocks,A=B.addrs,out={};
@@ -1325,6 +1335,10 @@ async function loadBlocks(){
   const B=S.blocks;if(!B)return;
   const page=n=>getJson(B.hist+"?page="+n),okp=q=>q&&!q.err&&q.j&&Array.isArray(q.j.items);
   const p1=B.hist?await page(1):null;
+  if(!okp(p1)&&B.hist){
+    try{const r=await fetch(B.hist.replace(/\/+$/,"")+".csv");if(r.ok){const L=(await r.text()).split(/\r?\n/),H=(L.shift()||"").split(",").map(x=>x.trim()),ix=k=>H.indexOf(k);
+      const it=L.map(l=>{const c=l.split(",");const t=Date.parse((c[ix("time_utc")]||"").trim().replace(" ","T"));return{time:t/1000,result:(c[ix("status")]||"").trim(),height:Number(c[ix("height")]),block_hash:(c[ix("block_hash")]||"").trim(),address:(c[ix("address")]||"").trim()}}).filter(b=>b.address&&b.height>0&&b.time>0);
+      if(it.length){if(blkApply(it))save();return}}}catch(e){}}
   if(!okp(p1)){if(B.url){const r=await getJson(B.url);if(!r.err&&Array.isArray(r.j)){blkPend(r.j);if(blkApply(r.j))save()}}return}
   let ch=blkApply(p1.j.items);blkPend(p1.j.items);const pages=p1.j.pages||1;
   if(!B.synced){
@@ -1536,7 +1550,7 @@ async function calSync(addr,say){
   await pass("desc");
   if(listed&&total&&listed<total)await pass("asc");
   const sh=new Set(C.soloH[addr]||[]);
-  const p2tags=p2pPools().map(p=>String(p.tag||p.name).toLowerCase()),P2H=new Set((BL.rows||[]).filter(r=>blP2Of(r)).map(r=>r.h));
+  const p2tags=p2pPools().flatMap(p2Names),P2H=new Set((BL.rows||[]).filter(r=>blP2Of(r)).map(r=>r.h));
   const isP2=(tx,id)=>{const cb=(tx.vin||[]).find(v=>v&&typeof v.coinbase==="string");if(!cb)return false;const txt=hexAscii(cb.coinbase).toLowerCase();return p2tags.some(g=>txt.includes(g))||P2H.has(Number(hm[id]))};
   const todo=ids.filter(t=>{const k=t.slice(0,12);if(seen[k]||S.pays.tx[k])return false;if(hm[t]!==undefined&&sh.has(Number(hm[t]))){seen[k]=1;return false}return true});
   let i=0,done=0,errs=0;
@@ -1611,13 +1625,15 @@ function calStats(C,DM){
       if(b>0){cb++;if(!bb||b>bb.b||(b===bb.b&&v>bb.v))bb=x;if(!wb||b<wb.b||(b===wb.b&&v<wb.v))wb=x}
       const w=Math.floor(i/7),mo=Math.floor(i/28);(W[w]||(W[w]={v:0,b:0})).v+=v;W[w].b+=b;(M[mo]||(M[mo]={v:0,b:0})).v+=v;M[mo].b+=b});
     const avg=(G,f)=>{let t=0,c=0;Object.values(G).forEach(g=>{if(g[f]>0){t+=g[f];c++}});return c?t/c:0};
-    return{bn,wn,bb,wb,avgN:cn?tot/cn:0,avgB:cb?totB/cb:0,avgNw:avg(W,"v"),avgBw:avg(W,"b"),avgNm:avg(M,"v"),avgBm:avg(M,"b"),lifeN:Object.values(a).reduce((x,v)=>x+v,0),lifeB:Object.values(n).reduce((x,v)=>x+v,0)}};
+    return{bn,wn,bb,wb,avgN:cn?tot/cn:0,avgB:cb?totB/cb:0,avgNw:avg(W,"v"),avgBw:avg(W,"b"),avgNm:avg(M,"v"),avgBm:avg(M,"b"),aN7:cn?tot/Math.max(1,cn/7):0,aN28:cn?tot/Math.max(1,cn/28):0,shN:tot/keys.length,shNw:tot/(keys.length/7),shNm:tot/(keys.length/28),lifeN:Object.values(a).reduce((x,v)=>x+v,0),lifeB:Object.values(n).reduce((x,v)=>x+v,0)}};
   /* averages per hour ending now: rolling 24 hours, 7 days and 28 days from daily totals (the oldest day counts in proportion), and lifetime from the first day with results */
   const nowT=Date.now(),sod=new Date();sod.setHours(0,0,0,0);const frac=(nowT-sod.getTime())/864e5;
   const roll=(m,W)=>{let R=W-frac*24,t=m[ymd(sod.getTime())]||0;const d=new Date(sod);while(R>0){d.setDate(d.getDate()-1);t+=(m[ymd(d.getTime())]||0)*Math.min(1,R/24);R-=24}return t};
   const life=(m,fk)=>{const hrs=(nowT-new Date(fk+"T00:00:00").getTime())/36e5;return fk&&hrs>0?Object.values(m).reduce((x,v)=>x+v,0)/hrs:0};
+  const mind=(a,days)=>{let t=0,c=0;const d=new Date(sod);for(let i=0;i<days;i++){const v=a[ymd(d.getTime())]||0;if(v>0){t+=v;c++}d.setDate(d.getDate()-1)}return c?t/(24*c):0};
+  const minL=a=>{let t=0,c=0;Object.values(a).forEach(v=>{if(v>0){t+=v;c++}});return c?t/(24*c):0};
   const hrs=(a,n)=>{const ks=[...Object.keys(a).filter(k=>a[k]>0),...Object.keys(n).filter(k=>n[k]>0)].sort(),fk=ks[0];
-    return{h24N:roll(a,24)/24,h24B:roll(n,24)/24,h7N:roll(a,168)/168,h7B:roll(n,168)/168,h28N:roll(a,672)/672,h28B:roll(n,672)/672,hLN:life(a,fk),hLB:life(n,fk)}};
+    return{m7N:mind(a,7),m28N:mind(a,28),mLN:minL(a),h24N:roll(a,24)/24,h24B:roll(n,24)/24,h7N:roll(a,168)/168,h7B:roll(n,168)/168,h28N:roll(a,672)/672,h28B:roll(n,672)/672,hLN:life(a,fk),hLB:life(n,fk)}};
   const rows=C.addrs.map(r=>({r,...one(DM[r.addr].a,DM[r.addr].n),...hrs(DM[r.addr].a,DM[r.addr].n)}));
   const allA={},allN={};keys.forEach(k=>{allA[k]=C.addrs.reduce((x,r)=>x+(DM[r.addr].a[k]||0),0);allN[k]=C.addrs.reduce((x,r)=>x+(DM[r.addr].n[k]||0),0)});
   const tot=one(allA,allN);tot.lifeN=rows.reduce((x,o)=>x+o.lifeN,0);tot.lifeB=rows.reduce((x,o)=>x+o.lifeB,0);
@@ -1661,9 +1677,11 @@ function calCard(C,DM){
     const pk=e=>e?`<td class="n"><div class="sl"><span>B:</span><span>${fmt(e.b,0)}</span></div><div class="sl"><span>N:</span><span>${nf(r8(e.v))}</span></div><div><small>${esc(longd(e.k))}</small></div></td>`:`<td class="n">${dash}</td>`;
     const two=(b,n)=>`<td class="n"><div class="sl"><span>B:</span><span>${fmtH2(Math.round(b*100)/100)}</span></div><div class="sl"><span>N:</span><span>${nf(r8(n))}</span></div></td>`;
     const hr=(b,n)=>`<td class="n"><div class="sl"><span>B:</span><span>${fmt(b,3)}</span></div><div class="sl"><span>N:</span><span>${nf(r8(n))}</span></div></td>`;
+    const nN=n=>`<td class="n">${nf(r8(n))}</td>`;
+    const nM=(m,s)=>`<td class="n"><div class="sl"><span>Mined:</span><span>${nf(r8(m))}</span></div><div class="sl"><span>Shown:</span><span>${nf(r8(s))}</span></div></td>`;
     const SG=[
-      {k:"Average Per Hour",tip:"Averages per hour ending now: the last 24 hours, 7 days and 28 days, estimated from daily totals (the oldest day counts in proportion), and lifetime since the first day with results",cols:["24 Hours","7 Days","28 Days","Lifetime"],f:o=>hr(o.h24B,o.h24N)+hr(o.h7B,o.h7N)+hr(o.h28B,o.h28N)+hr(o.hLB,o.hLN)},
-      {k:"Average",tip:"Averages over the days, 7-day periods or 28-day periods that had results, counted from the From date",cols:["Daily","7 Days","28 Days"],f:o=>two(o.avgB,o.avgN)+two(o.avgBw,o.avgNw)+two(o.avgBm,o.avgNm)},
+      {k:"Average NORTH Per Hour",tip:"NORTH per hour. 24 Hours is the last 24 hours, estimated from daily totals. For 7 Days, 28 Days and Lifetime, the total in that period is divided by 24 hours for every day that had NORTH, so an address that mined for one day is its total divided by 24",cols:["24 Hours","7 Days","28 Days","Lifetime"],f:o=>nN(o.h24N)+nN(o.m7N)+nN(o.m28N)+nN(o.mLN)},
+      {k:"Average NORTH",tip:"NORTH received per day, per 7 days and per 28 days, counting only the days that had NORTH, from the From date. An address active for 50 days has its total divided by 50 for Daily, by about 7 for 7 Days and by about 2 for 28 Days",cols:["Daily","7 Days","28 Days"],f:o=>nN(o.avgN)+nN(o.aN7)+nN(o.aN28)},
       {k:"Best Day",tip:"The day with the most blocks, and the day with the most NORTH",cols:["Blocks","NORTH"],f:o=>pk(o.bb)+pk(o.bn)},
       {k:"Worst Day",tip:"The lowest day that had any blocks, and the lowest day that had any NORTH",cols:["Blocks","NORTH"],f:o=>pk(o.wb)+pk(o.wn)}];
     const hid=g=>isHid("stat:"+g.k);
@@ -1771,7 +1789,8 @@ async function blLatest(){
   if(!Number.isFinite(tip)){const rows=await blFetch(0);tip=rows.length?rows[rows.length-1].h:0}
   BL.top=tip;BL.pc={};BL.latest=await blLoadPage(BL.page)}
 const blTotal=()=>BL.q?BL.found.length:BL.top+1;
-const blTh=(k,l,cls,attr)=>{const so=S.layout.blksort||{k:"",d:0};return `<th class="${cls}"${attr||""} data-blksort="${k}" style="cursor:pointer" title="Click to sort">${l}${so.k===k?((k==="m"?-so.d:so.d)<0?" \u25bc":" \u25b2"):""}</th>`};
+BL.exp=BL.exp||new Set();
+const blTh=(k,l,cls,attr)=>{if(k!=="h")return `<th class="${cls}"${attr||""}>${l}</th>`;const so=S.layout.blksort||{k:"",d:0};return `<th class="${cls}"${attr||""} data-blksort="${k}" style="cursor:pointer" title="Click to sort">${l}${so.k===k?((k==="m"?-so.d:so.d)<0?" \u25bc":" \u25b2"):""}</th>`};
 async function blLoadPageAsc(p){
   const ps=pageSize(),key="a"+ps+":"+p;if(BL.pc[key])return BL.pc[key];
   const lo=(p-1)*ps,hi=Math.min(BL.top,lo+ps-1);if(lo>BL.top)return[];
@@ -1825,8 +1844,15 @@ function blFind(q){
     if(hit){out.push(r);have.add(r.h)}});
   const A=S.blocks.addrs;
   Object.entries(S.blocks.seen).forEach(([h,b])=>{const a=A[b[0]];if(a&&a.toLowerCase().includes(ql)&&!have.has(Number(h)))out.push({h:Number(h),t:b[1]*1000,who:a,type:"ironpool"})});
+  /* blocks whose coinbase paid this address directly (IronPool and NorthP2Pool pay from the chain now) */
+  const byH=new Map(BL.rows.map(r=>[r.h,r]));
+  const add=(h,t)=>{h=Number(h);if(have.has(h))return;const r=byH.get(h);if(r){out.push(r);have.add(h)}};
+  Object.entries(IPC.m).forEach(([h,o])=>{if(Array.isArray(o)&&o.some(x=>String(x[0]).toLowerCase().includes(ql)))add(h)});
+  try{ipSoon()}catch(e){}
   out.sort((x,y)=>y.h-x.h);return out}
 const blDet=a=>{const e=AAD[a];return e&&e.ok&&!e.lite?aaLoad(a,true):aaLoadLite(a)};
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-blx]");if(!b)return;const h=Number(b.dataset.blx);if(BL.exp.has(h))BL.exp.delete(h);else BL.exp.add(h);blRender()});
+document.addEventListener("change",e=>{if(e.target&&e.target.id==="blxall"){S.layout.blxall=e.target.checked;if(!e.target.checked)BL.exp.clear();save();blRender()}});
 function blRender(){
   try{renderTags()}catch(e){}
   const el=$("blkbody");if(!el)return;
@@ -1842,7 +1868,7 @@ function blRender(){
   const newFor=a=>NEWB.reduce((n,x)=>{const w=x.type==="address"?x.who:(poolInfo(x.who)||{}).addr;return n+(w===a?1:0)},0);
   const statCells=r=>{
     const ad=blAddrsOf(r),P2r=blP2Of(r),pre=!!(P2r||ipOutsOf(r)),pn=P2r?P2r.name:ipOutsOf(r)?"IronPool":"",pa=pn?(poolInfo(pn)||{}).addr:undefined;
-    const pks=[...new Set((P2r?[P2r.name,P2r.tag]:[pn]).filter(Boolean).map(x=>String(x).toLowerCase()))];
+    const pks=[...new Set((P2r?[P2r.name,P2r.tag,...(P2r.aliases||[])]:[pn]).filter(Boolean).map(x=>String(x).toLowerCase()))];
     if(pa&&(!AAD[pa]||Date.now()-(AAD[pa].at||0)>300000)&&!BLS.req.has(pa))BLS.need.push(pa);
     const pd=pa?AAD[pa]:null;let nP;
     if(pn){const D=P2r?P2P.data[P2r.name]:null;
@@ -1852,7 +1878,7 @@ function blRender(){
     const tB=pn?(nP===undefined?"\u2026":fmt(nP,0)):"",tT=pn?(pa?(pd&&pd.ok?fmt(pd.tx,0):pd&&pd.err?"\u2013":"\u2026"):dash):"",tL=pn?(nP===undefined||!(RW>0)?dash:esc(nf(r8(nP*RW)))):"";
     if(!ad.length)return `<td class="n">${dash}</td><td class="n">${dash}</td><td class="n">${dash}</td>`;
     ad.forEach(a=>{if((!AAD[a]||Date.now()-(AAD[a].at||0)>300000)&&!BLS.req.has(a))BLS.need.push(a)});
-    const col=(f,top)=>`<td class="n">${pre?(top||dash)+"<br>":""}${ad.map(f).join("<br>")}</td>`,ok=a=>AAD[a]&&AAD[a].ok;
+    const col=(f,top)=>{const L=(pre?[top||dash]:[]).concat(ad.map(f));return`<td class="n">${L[0]}${L.length>1?`<span class="mrest"><br>${L.slice(1).join("<br>")}</span>`:""}</td>`},ok=a=>AAD[a]&&AAD[a].ok;
     return col(a=>{if(SMB)return fmt((aaBlocks(a)||0)+newFor(a),0);const t=blockTotal(a);return typeof t==="number"?fmt(t,0):"\u2026"},tB)+col(a=>ok(a)?fmt(AAD[a].tx,0):AAD[a]&&AAD[a].err?"\u2013":"\u2026",tT)+col(a=>ok(a)?esc(nf(AAD[a].bal)):AAD[a]&&AAD[a].err?"\u2013":"\u2026",tL)};
   const minerCell=r=>{
     if(r.type==="address")return `<small>${addrLink(r.who)}</small>`;
@@ -1861,7 +1887,7 @@ function blRender(){
       if(IPC.m[r.h]===undefined&&!IPC.req.has(r.h)&&!IPC.fail.has(r.h))IPC.need.push(r.h)}
     if(r.type==="ironpool")return `<small>${addrLink(r.who)}</small> <small>via ${viaName("IronPool")}${poolTabs("IronPool")}</small>`;
     const mi=blMiner(r);if(mi)return `<small>${addrLink(mi)}</small> <small>via ${viaName(r.who)}${poolTabs(r.who)}${S.blocks.seen[r.h]?"":" (pending)"}</small>`;
-    const P2=p2pPools().find(p=>[p.name.toLowerCase(),String(p.tag||"").toLowerCase()].includes(String(r.who||"").toLowerCase()));
+    const P2=p2pPools().find(p=>p2Names(p).includes(String(r.who||"").toLowerCase()));
     if(P2){const outs=((P2P.data[P2.name]||{}).b||{})[r.h],key=P2.name+"|"+r.h;
       if(outs)return `<b>${viaName(P2.name)}</b>${poolTabs(P2.name)} <small style="color:var(--muted)">paid ${outs.length} address${outs.length===1?"":"es"}</small><br>`+outs.map(([a,v])=>`<small>${addrLink(a)}</small> <small>${esc(nf(v))}</small>`).join("<br>");
       if(BLP2.fail.has(key))return `<b>${viaName(P2.name)}</b>${poolTabs(P2.name)} <small class="bad">could not read the block reward</small>`;
@@ -1872,7 +1898,7 @@ function blRender(){
   const list=q?rows.slice((pg-1)*ps,pg*ps):rows;
   const head=BL.allMode?`${fmt(rows.length,0)} blocks, sorted by miner`:q?`${fmt(rows.length,0)} block${rows.length===1?"":"s"} found for ${esc(q)}`:BL.asc?`Blocks ${fmt(list[0].h,0)} to ${fmt(list[list.length-1].h,0)} of ${fmt(BL.top+1,0)}, oldest first`:`Blocks ${fmt(Math.max(0,BL.top-(pg-1)*ps-list.length+1),0)} to ${fmt(BL.top-(pg-1)*ps,0)} of ${fmt(BL.top+1,0)}`;
   const pgr=pagerHtml("blocks",pg,pages,ps,blTotal());
-  el.innerHTML=`<p><small>${head}</small></p>${pgr}<div class="scroll"><table class="dense"><thead><tr>${blTh("h","Height","n",' rowspan="2"')}${blTh("t","Time","",' rowspan="2"')}${blTh("m","Miner","",' rowspan="2"')}<th class="n" colspan="3" title="Information about the miner address of each block">Miner Stats</th></tr><tr><th class="n" title="Blocks this address found on its own, counting only blocks where it received the full block reward">Total Blocks</th><th class="n" title="Number of transactions of this address">Transactions</th><th class="n" title="Current balance of this address">Current Balance</th></tr></thead><tbody>${list.map(r=>`<tr><td class="n">${xlink(base+"/block-height/"+r.h,fmt(r.h,0))}</td><td>${typeof r.t==="number"?esc(fmtTsS(r.t)):"–"}</td><td>${minerCell(r)}</td>${statCells(r)}</tr>`).join("")}</tbody></table></div>${pgr}`;
+  el.innerHTML=`<p><small>${head}</small></p>${pgr}<div class="scroll"><table class="dense"><thead><tr>${blTh("h","Height","n",' rowspan="2"')}${blTh("t","Time","",' rowspan="2"')}${blTh("m",'Miner <label onclick="event.stopPropagation()" style="display:inline-flex;flex-direction:row;gap:4px;align-items:center;margin:0 0 0 8px;font-weight:400"><input type="checkbox" id="blxall" style="width:auto"'+(S.layout.blxall?" checked":"")+'> Expand All</label>',"",' rowspan="2"')}<th class="n" colspan="3" title="Information about the miner address of each block">Miner Stats</th></tr><tr><th class="n" title="Blocks this address found on its own, counting only blocks where it received the full block reward">Total Blocks</th><th class="n" title="Number of transactions of this address">Transactions</th><th class="n" title="Current balance of this address">Current Balance</th></tr></thead><tbody>${list.map(r=>{const mc=minerCell(r),i=mc.indexOf("<br>"),multi=i>=0,open=!!S.layout.blxall||BL.exp.has(r.h);return`<tr${open&&multi?' class="exp"':""}><td class="n">${xlink(base+"/block-height/"+r.h,fmt(r.h,0))}</td><td>${typeof r.t==="number"?esc(fmtTsS(r.t)):"–"}</td><td>${multi?`<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px"><div>${mc.slice(0,i)}<span class="mrest">${mc.slice(i)}</span></div><button class="ghost" data-blx="${r.h}" aria-label="Show or hide the addresses">${open?"▾":"▸"}</button></div>`:mc}</td>${statCells(r)}</tr>`}).join("")}</tbody></table></div>${pgr}`;
   if(BLS.need.length){const todo=[...new Set(BLS.need)];todo.forEach(a=>BLS.req.add(a));runPool(todo,4,a=>blDet(a)).then(()=>{todo.forEach(a=>BLS.req.delete(a));try{blRender()}catch(e){}})}
   if(BLP2.need.length){const todo=BLP2.need.slice();todo.forEach(x=>BLP2.req.add(x.key));runPool(todo,4,async x=>{try{await p2FetchOuts(x.P,x.h)}catch(e){BLP2.fail.add(x.key)}}).then(()=>{try{blRender()}catch(e){}})}
   if(IPC.need.length){const todo=[...new Set(IPC.need)];todo.forEach(h=>IPC.req.add(h));runPool(todo,4,async h=>{try{await ipFetch(h)}catch(e){IPC.fail.add(h)}}).then(()=>{try{blRender()}catch(e){}})}}
@@ -1880,7 +1906,7 @@ async function blRun(){
   if(BL.busy)return;
   const pool=$("blkpool").value,q=pool?pool:($("blkq").value||"").trim(),say=t=>{$("blkstat").textContent=t};
   BL.busy=true;BL.q=q;BL.pool=pool;BL.key=pool?"pool:"+pool:q;BL.page=1;BL.asc=false;BL.allMode=false;
-  const so=S.layout.blksort||{k:"",d:0},sk=so.k==="t"?"h":so.k;
+  let so=S.layout.blksort||{k:"",d:0};if(so.k&&so.k!=="h")so=S.layout.blksort={k:"",d:0};const sk=so.k;
   const sortFound=arr=>{if(sk==="h")arr.sort((x,y)=>so.d*(x.h-y.h));else if(sk==="m")arr.sort((x,y)=>-so.d*blMinerKey(x).localeCompare(blMinerKey(y))||y.h-x.h);return arr};
   try{
     if(pool){say("Reading the full block list…");await blAll();try{await loadBlocks()}catch(e){}BL.found=sortFound(blPoolBlocks(pool));BL.shown=20}
@@ -1927,9 +1953,9 @@ async function ipScan(){
         miss=0;const i=IPC.i[r.h],ts=(i&&i[1])||(typeof r.t==="number"?Math.round(r.t/1000):0);
         if(i&&ts)ch+=ipApply({txid:i[0],time:ts,recipients:o.map(([a,v])=>({address:a,amount:v}))})}}
     if(ch){save();try{renderPool();renderRigs();renderCal()}catch(e){}}
-  }catch(e){}finally{IPC.busy=false;IPC.at=Date.now()}}
+  }catch(e){}finally{IPC.busy=false;IPC.at=Date.now();try{renderOP()}catch(e){}}}
 const ipSoon=()=>{if(!IPC.busy&&Date.now()-IPC.at>300000)ipScan()};
-const blP2Of=r=>r.type!=="address"&&p2pPools().find(p=>[p.name.toLowerCase(),String(p.tag||"").toLowerCase()].includes(String(r.who||"").toLowerCase()));
+const blP2Of=r=>r.type!=="address"&&p2pPools().find(p=>p2Names(p).includes(String(r.who||"").toLowerCase()));
 function blAddrsOf(r){
   const io=ipOutsOf(r);if(io)return io.map(x=>x[0]);
   if(r.type==="address"||r.type==="ironpool")return[r.who];
@@ -1989,8 +2015,9 @@ const tgLikely=t=>{const s0=t.replace(/^\/+|\/+$/g,"").trim(),L=(s0.match(/[A-Za
   const words=s0.split(/[^A-Za-z]+/).filter(w=>w.length>=3);if(!words.length)return false;
   return words.every(w=>{const v=(w.match(/[aeiouyAEIOUY]/g)||[]).length;return v>0&&v/w.length>=.15&&!/[^aeiouyAEIOUY]{5,}/.test(w)&&/^[A-Z]?[a-z]+([A-Z][a-z]*)*$|^[A-Z]+$/.test(w)})};
 function tgGroup(d){
-  const sl=S.layout.tgslash!==false,grp=new Map();
-  Object.entries(d.m).forEach(([g0,e0])=>{const g=sl?tgNorm(g0):g0,key=sl?g.toLowerCase():g0,x=grp.get(key);
+  const sl=S.layout.tgslash!==false,grp=new Map(),bare=t=>t.toLowerCase().replace(/^\/+|\/+$/g,"").trim();
+  const pa=(S.p2pPools||[]).map(p=>({n:p.name,k:new Set(p2Names(p).map(bare))})),poolOf=t=>{const l=bare(t),h=pa.find(p=>p.k.has(l));return h?h.n:""};
+  Object.entries(d.m).forEach(([g0,e0])=>{const pn=sl?(poolOf(tgNorm(g0))||poolOf(g0)):"",g=pn||(sl?tgNorm(g0):g0),key=pn?"pool:"+pn.toLowerCase():(sl?g.toLowerCase():g0),x=grp.get(key);
     if(!x){grp.set(key,{g,v:[g0],c:{[g]:e0.n+(g0===g?1e9:0)},e:{n:e0.n,f:e0.f.slice(),l:e0.l.slice(),a:e0.a||""}});return}
     const e=x.e;x.v.push(g0);x.c[g]=(x.c[g]||0)+e0.n+(g0===g?1e9:0);if(x.c[g]>(x.c[x.g]||0))x.g=g;e.n+=e0.n;if(e0.f[0]<e.f[0])e.f=e0.f.slice();
     if(e0.l[0]>=e.l[0]){e.l=e0.l.slice();if(e0.a)e.a=e0.a}else if(!e.a&&e0.a)e.a=e0.a});
@@ -2000,7 +2027,7 @@ function renderTags(force){
   [["tgmin",S.layout.tgmin],["tgmax",S.layout.tgmax]].forEach(([i,v])=>{if(document.activeElement!==$(i))$(i).value=v==null?"":v});
   if(!force&&key===TG.k)return;TG.k=key;
   const pools=[...(S.pools||[]).map(p=>p.name),...(S.p2pPools||[]).flatMap(p=>[p.name,p.tag])].filter(x=>x&&String(x).length>=3),
-    known=g=>{const l=g.toLowerCase();const p=(S.pools||[]).find(x=>x.name&&l.includes(String(x.name).toLowerCase()))||(S.p2pPools||[]).find(x=>[x.name,x.tag].filter(Boolean).some(y=>l.includes(String(y).toLowerCase())));return p?p.name:""};
+    known=g=>{const l=g.toLowerCase();const p=(S.pools||[]).find(x=>x.name&&l.includes(String(x.name).toLowerCase()))||(S.p2pPools||[]).find(x=>[x.name,x.tag,...(x.aliases||[])].filter(Boolean).some(y=>l.includes(String(y).toLowerCase())));return p?p.name:""};
   const so=TG.sort&&TG.sort.k?TG.sort:null,val=(x,k)=>k==="g"?x.g.toLowerCase():k==="pool"?x.k.toLowerCase():k==="n"?x.e.n:k==="fh"?x.e.f[0]:k==="lh"?x.e.l[0]:k==="a"?(x.e.a||""):k==="ft"?(x.e.f[1]||0):(x.e.l[1]||0);
   const mn=S.layout.tgmin,mx=S.layout.tgmax,list=tgGroup(d).map(x=>({...x,k:known(x.g)})).filter(x=>(S.layout.tgrand||tgLikely(x.g))&&(mn==null||x.e.n>=mn)&&(mx==null||x.e.n<=mx)).sort((x,y)=>{if(!so)return y.e.l[0]-x.e.l[0];const a=val(x,so.k),b=val(y,so.k),c=typeof a==="string"?-so.d*a.localeCompare(b):so.d*(a-b);return c||(y.e.l[0]-x.e.l[0])}),base=explorerBase();
   const th=(k,l,cls)=>`<th class="${cls}" data-tgs="${k}" style="cursor:pointer" title="Click to sort.">${l}${so&&so.k===k?(so.d<0?" \u25bc":" \u25b2"):""}</th>`;
@@ -2036,14 +2063,15 @@ function mnFill(){
 const P2KEY="truenorth-p2p-v1",P2P={data:{}};
 try{P2P.data=JSON.parse(localStorage.getItem(P2KEY)||"{}");Object.values(P2P.data).forEach(d=>{if(d)delete d.bt})}catch(e){}
 const p2Save=()=>{try{localStorage.setItem(P2KEY,JSON.stringify(P2P.data))}catch(e){}};
-const p2pPools=()=>(S.p2pPools||[]).map(p=>({name:p.name,addr:"",p2p:true,tag:p.tag||p.name}));
+const p2pPools=()=>(S.p2pPools||[]).map(p=>({name:p.name,addr:"",p2p:true,tag:p.tag||p.name,aliases:p.aliases||[]}));
+function p2Names(p){return[p.name,p.tag,...(p.aliases||[])].filter(Boolean).map(x=>String(x).toLowerCase())}
 const mnSelP2=()=>{const v=$("mnpool").value;return v==="*"?p2pPools():p2pPools().filter(p=>"p2p:"+p.name===v)};
 const hexAscii=h=>(String(h).match(/.{1,2}/g)||[]).map(x=>{const c=parseInt(x,16);return c>=32&&c<127?String.fromCharCode(c):""}).join("");
 async function p2pScan(P,say){
   const base=explorerBase(),D=P2P.data[P.name]||(P2P.data[P.name]={done:[],m:{}});
   say(P.name+": reading the block list\u2026");
   if(!BL.all)await blAll();
-  const names=[P.name.toLowerCase(),String(P.tag||"").toLowerCase()].filter(Boolean);
+  const names=p2Names(P);
   const rows=BL.rows.filter(r=>r.type!=="address"&&names.includes(String(r.who||"").toLowerCase()));
   D.found=rows.length;
   if(!rows.length){say(P.name+": no block in the block list is marked with the reward tag \""+P.tag+"\" yet.");return}
@@ -2252,10 +2280,18 @@ function opSoloMap(){
   OPSM={n:BL.rows.length,m,p};return m}
 const opN=(v,f)=>`<td class="n">${typeof v==="number"?esc(f(v)):"\u2013"}</td>`;
 const opCell=(a,pool)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">${addrCell(a,{sc:"r",key:a,noMove:true})}${(S.poolwatch[pool]||[]).includes(a)?`<button class="x" data-opx="${esc(pool+"|"+a)}" aria-label="Remove address from this list">\u2715</button>`:""}</div>`;
+/* NORTH paid straight from a coinbase by IronPool, per address, from the blocks that have been read */
+function ipAgg(){const o={};Object.entries(IPC.m).forEach(([h,outs])=>{if(!Array.isArray(outs))return;const i=IPC.i[h],t=i?i[1]*1000:undefined,id=i?i[0]:undefined;
+  outs.forEach(([a,v])=>{const r=o[a]||(o[a]=[0,0,undefined,undefined,undefined,undefined]);r[0]++;r[1]=r8(r[1]+v);
+    if(t!==undefined){if(r[2]===undefined||t<r[2]){r[2]=t;r[5]=id}if(r[3]===undefined||t>r[3]){r[3]=t;r[4]=id}}})});return o}
+/* only addresses that received NORTH from the pool: payouts from its main address and, for NorthP2Pool and IronPool, block rewards paid in a coinbase */
 function opList(P){
-  const k=mnPoolName(P.name),m=new Map(),D=P.p2p?P2P.data[P.name]:MN.data[P.addr];
-  (S.poolwatch[k]||[]).forEach(a=>m.set(a,{a,n:0,total:0}));
+  const m=new Map(),D=P.p2p?P2P.data[P.name]:MN.data[P.addr];
   if(D)Object.entries(D.m).forEach(([a,r])=>m.set(a,{a,n:r[0],total:r[1],first:r[2],last:r[3],tx:r[4],ftx:r[5]}));
+  if(/ironpool/i.test(P.name||""))Object.entries(ipAgg()).forEach(([a,r])=>{const o=m.get(a);
+    if(!o){m.set(a,{a,n:r[0],total:r[1],first:r[2],last:r[3],tx:r[4],ftx:r[5]});return}
+    o.n+=r[0];o.total=r8(o.total+r[1]);if(r[2]!==undefined&&(o.first===undefined||r[2]<o.first)){o.first=r[2];o.ftx=r[5]}if(r[3]!==undefined&&(o.last===undefined||r[3]>o.last)){o.last=r[3];o.tx=r[4]}});
+  if(P.addr)m.delete(P.addr);
   return[...m.values()].sort((x,y)=>(y.total-x.total)||x.a.localeCompare(y.a))}
 function opAdd(pool,text,msg){
   const list=[...new Set(String(text||"").split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean))],bad=list.filter(a=>!/^north1[a-z0-9]{20,}$/i.test(a)),ok=list.filter(a=>!bad.includes(a));
@@ -2270,6 +2306,7 @@ function renderOP(){
   const pools=opPools(),pend="";
   if(!pools.length){el.innerHTML=pend||'<div class="panel"><p class="empty">No pool with a main address yet. Add a pool and its main address in the pools list on the Chain tab.</p></div>';try{mnRender()}catch(e){}return}
   if(!NS&&!OPST){OPST=true;try{loadStats()}catch(e){}}
+  try{ipSoon()}catch(e){}
   if(!BL.all&&!OPBLT){OPBLT=true;blAll().catch(()=>{}).then(()=>{try{renderOP()}catch(e){}})}
   const SM=opSoloMap(),GC=gcMap(),ps=pageSize(),want=[],base=explorerBase(),keys=pools.map(P=>mnPoolName(P.name));
   const life=NS?NS[NS_COLS.findIndex(c=>c[2]==="life")]:null;
@@ -2280,7 +2317,7 @@ function renderOP(){
   el.innerHTML=pools.map((P,pi)=>{
     const k=keys[pi],ps=(S.layout.oppage||{})[k]||pageSize(),h=(S.layout.ophide||{})[k]||{},collapsed=!!(S.layout.opcol||{})[k],sl=msList((S.layout.opsort||{})[k]);
     const list=opList(P),D=P.p2p?P2P.data[P.name]:MN.data[P.addr],M=ADB[P.addr]||{},mv=v=>typeof v==="number"?esc(nf(v)):"\u2013";
-    const calc=r=>{const bal=adv(r.a,"bal"),ib=SM?(SM.get(r.a)||0):undefined,indn=typeof ib==="number"?ib*512:undefined,paid=typeof bal==="number"&&typeof indn==="number"?bal-indn:undefined;return{bal,ib,indn,paid,bvp:pcOf(paid,bal)}};
+    const calc=r=>{const bal=adv(r.a,"bal"),rcv=adv(r.a,"recv"),ib=SM?(SM.get(r.a)||0):undefined,indn=typeof ib==="number"?ib*512:undefined,paid=typeof r.total==="number"?r.total:undefined;return{bal,ib,indn,paid,bvp:pcOf(paid,rcv)}};
     const CK={indb:"ib",indn:"indn",paid:"paid",bvp:"bvp"};
     const gv=(r,key)=>key==="bal"||key==="recv"||key==="sent"?adv(r.a,key):key==="n"?r.n:key==="first"?r.first:key==="last"?r.last:calc(r)[CK[key]];
     if(sl.length)list.sort((x,y)=>{
@@ -2297,11 +2334,11 @@ function renderOP(){
     const sb=sum("bal"),sr=sum("recv"),ss=sum("sent"),np=view.reduce((t,r)=>t+r.n,0);
     const cv=view.map(calc),ibr=cv.filter(x=>typeof x.ib==="number"),both=cv.filter(x=>typeof x.bal==="number"&&typeof x.ib==="number");
     const fIb=ibr.length?ibr.reduce((t,x)=>t+x.ib,0):undefined,fIn=typeof fIb==="number"?fIb*512:undefined;
-    const bB=both.reduce((t,x)=>t+x.bal,0),bI=both.reduce((t,x)=>t+x.indn,0),fPaid=both.length?bB-bI:undefined,fBvp=pcOf(fPaid,bB);
+    const kb=view.filter(r=>typeof adv(r.a,"recv")==="number"),bB=kb.reduce((t,r)=>t+adv(r.a,"recv"),0),fPaid=view.length?r8(view.reduce((t,r)=>t+(r.total||0),0)):undefined,fBvp=pcOf(kb.length?r8(kb.reduce((t,r)=>t+(r.total||0),0)):undefined,bB);
     const dcell=(v,cls,f)=>`<td class="n ${cls}">${typeof v==="number"?esc(f(v)):"\u2013"}</td>`;
     const fl=view.filter(r=>typeof r.first==="number").sort((x,y)=>x.first-y.first)[0],ll=view.filter(r=>typeof r.last==="number").sort((x,y)=>y.last-x.last)[0];
     const th=(c,l,cls,tip,attr)=>`<th class="${cls}"${attr||""} data-opsort="${esc(k)}|${c}" style="cursor:pointer" title="${esc(tip)} Click to sort.">${l}${msArrow(sl,c,c==="a")}</th>`;
-    const body=rows.map(r=>{const c=calc(r);return `<tr${tint(GC[r.a])}><td>${opCell(r.a,k)}</td>${opN(c.bal,nf)}${opN(adv(r.a,"recv"),nf)}${opN(adv(r.a,"sent"),nf)}${opN(c.ib,I0)}${opN(c.indn,nf)}${opN(c.paid,nf)}${dcell(c.bvp,pvsCls(c.bvp),PCT)}${opN(r.n||undefined,I0)}${tcell(r.first,r.ftx)}${tcell(r.last,r.tx)}</tr>`}).join("");
+    const body=rows.map(r=>{const c=calc(r);return `<tr${tint(GC[r.a])}><td>${opCell(r.a,k)}</td>${opN(r.n||undefined,I0)}${opN(c.paid,nf)}${opN(c.bal,nf)}${opN(adv(r.a,"recv"),nf)}${opN(adv(r.a,"sent"),nf)}${opN(c.ib,I0)}${opN(c.indn,nf)}${dcell(c.bvp,pvsCls(c.bvp),PCT)}${tcell(r.first,r.ftx)}${tcell(r.last,r.tx)}</tr>`}).join("");
     const nm=String(P.name||"").toLowerCase(),all=life&&life.all?life.all:null,key=all?(Object.keys(all).find(x=>x===nm)||Object.keys(all).find(x=>nm&&(x.includes(nm)||nm.includes(x)))):undefined;
     const bm=key!==undefined?all[key]:undefined,bmTxt=typeof bm==="number"?fmt(bm,0)+(life.total>0?` <small>(${fmtH2(bm/life.total*100)}% of all blocks)</small>`:""):(NS?"\u2013":"Loading\u2026");
     const info=P.p2p?p2Info(P,D,bmTxt):`<table class="dense" style="width:auto;margin:6px 0 10px"><tbody><tr><td><b>Main Address</b></td><td>${addrLink(P.addr)}</td></tr><tr><td><b>Blocks Mined</b></td><td>${bmTxt}</td></tr><tr><td><b>Total Balance</b></td><td>${mv(M.bal)}</td></tr><tr><td><b>Total Received</b></td><td>${mv(M.recv)}</td></tr><tr><td><b>Total Sent</b></td><td>${mv(M.sent)}</td></tr></tbody></table>`;
@@ -2309,8 +2346,8 @@ function renderOP(){
     const LL=TX.by[P.addr],sub=`${fmt(list.length,0)} address${list.length===1?"":"es"}${D?(P.p2p?` from ${fmt(D.done.length,0)} blocks found by this pool`:` from ${fmt(D.done.length,0)} payout transactions`):""}${LL&&!LL.err&&LL.count>LL.ids.length?` \u00b7 the explorer lists ${fmt(LL.ids.length,0)} of ${fmt(LL.count,0)} transactions of this address`:""}${view.length!==list.length?` \u00b7 ${fmt(view.length,0)} shown`:""}`;
     const head=`<div style="display:flex;align-items:center;gap:8px"><button class="ghost" data-opcol="${esc(k)}" aria-label="Show or hide this pool">${collapsed?"\u25b8":"\u25be"}</button><span class="ud"><button class="ghost" data-opmv="${esc(k)}|-1"${pi===0?" disabled":""} aria-label="Move up">\u25b2</button><button class="ghost" data-opmv="${esc(k)}|1"${pi===pools.length-1?" disabled":""} aria-label="Move down">\u25bc</button></span><h2 style="margin:0;flex:1">${poolNameLink(P.name,P.name)}</h2></div><p style="margin:2px 0 8px"><small style="color:var(--muted)">${sub}</small></p>`;
     if(collapsed)return `<div class="panel">${head}</div>`;
-    const table=list.length?`<p style="margin:0 0 8px">${chk("zero","Hide Zero Balance")}${chk("one","Hide 1 Payment or Less")}</p>${view.length?`<div class="scroll"><table class="dense"><thead><tr>${th("a","Address","","Sorts by nickname first when an address has one, then by address.",' rowspan="2"')}${th("bal","Total Balance","n","Current balance of the address on the explorer.",' rowspan="2"')}${th("recv","Total Received","n","Total ever received by the address, from the explorer.",' rowspan="2"')}${th("sent","Total Sent","n","Total ever sent from the address, from the explorer.",' rowspan="2"')}<th class="n" colspan="2" title="Blocks this address found on its own (solo), counted from the block list. NORTH is the blocks times 512.">Independent<br>Mining</th>${th("paid","Paid by<br>Pool","n","Total Balance minus the NORTH from Independent Mining.",' rowspan="2"')}${th("bvp","Pooled vs<br>Total Balance","n","Paid by Pool as a percentage of Total Balance. Green: exactly 100%, yellow: over, red: under.",' rowspan="2"')}${th("n","# of Payments<br>from Pool","n","Number of payouts the pool made to this address, counted from the transactions (or block rewards, for a peer-to-peer pool) that have been read.",' rowspan="2"')}${th("first","First Payment","","Time of the first payout from the pool's main address to this address, from the transactions that have been read.",' rowspan="2"')}${th("last","Last Payment","","Time of the latest payout from the pool's main address to this address, from the transactions that have been read.",' rowspan="2"')}</tr><tr>${th("indb","Blocks","n","Blocks this address found on its own.")}${th("indn","NORTH","n","Independent blocks times 512.")}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total (${fmt(view.length,0)})${sb.n<view.length?` <small>balances read for ${fmt(sb.n,0)}</small>`:""}</td>${opN(sb.n?sb.v:undefined,nf)}${opN(sr.n?sr.v:undefined,nf)}${opN(ss.n?ss.v:undefined,nf)}${opN(fIb,I0)}${opN(fIn,nf)}${opN(fPaid,nf)}${dcell(fBvp,pvsCls(fBvp),PCT)}${opN(np||undefined,I0)}${tcell(fl&&fl.first,fl&&fl.ftx)}${tcell(ll&&ll.last,ll&&ll.tx)}</tr></tfoot></table></div>${pagerHtml("op|"+k,pg,pages,ps,view.length)}`:'<p class="empty">Every address is hidden by the filters above.</p>'}`:`<p class="empty">No addresses yet. Press Find Pool Addresses${P.p2p?"":" above, or read this pool's payouts on the Transactions tab"}.</p>`;
-    return `<div class="panel">${head}${P.p2p?`<p style="margin:0 0 8px"><button class="btn" type="button" data-p2find="${esc(P.name)}">Find Pool Addresses</button></p>`:""}${info}${table}<details class="note"><summary>Add Addresses</summary><form data-opform="${esc(k)}" style="margin-top:8px"><label>Addresses, One per Line or Separated by Commas<textarea name="list" rows="3" placeholder="north1z..."></textarea></label><div style="margin-top:6px"><button class="btn" type="submit">Add Addresses</button> <small></small></div></form></details></div>`}).join("")+pend;
+    const table=list.length?`<p style="margin:0 0 8px">${chk("zero","Hide Zero Balance")}${chk("one","Hide 1 Payment or Less")}</p>${view.length?`<div class="scroll"><table class="dense"><thead><tr>${th("a","Address","","Sorts by nickname first when an address has one, then by address.",' rowspan="2"')}${th("n","# of Payments<br>from Pool","n","Number of times the pool paid this address: payouts from the pool's main address and block rewards paid to it in a block's coinbase.",' rowspan="2"')}${th("paid","Paid by<br>Pool","n","NORTH the pool paid to this address: payouts from the pool's main address and block rewards paid to it in a block's coinbase. Nothing else is counted.",' rowspan="2"')}${th("bal","Total Balance","n","Current balance of the address on the explorer.",' rowspan="2"')}${th("recv","Total Received","n","Total ever received by the address, from the explorer.",' rowspan="2"')}${th("sent","Total Sent","n","Total ever sent from the address, from the explorer.",' rowspan="2"')}<th class="n" colspan="2" title="Blocks this address found on its own (solo), counted from the block list. NORTH is the blocks times 512.">Independent<br>Mining</th>${th("bvp","Pooled vs<br>Total Received","n","Paid by Pool as a percentage of Total Received. Green: exactly 100%, yellow: over, red: under.",' rowspan="2"')}${th("first","First Payment","","Time of the first payment from the pool to this address, from the payments that have been read.",' rowspan="2"')}${th("last","Last Payment","","Time of the latest payment from the pool to this address, from the payments that have been read.",' rowspan="2"')}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total (${fmt(view.length,0)})${sb.n<view.length?` <small>balances read for ${fmt(sb.n,0)}</small>`:""}</td>${opN(np||undefined,I0)}${opN(fPaid,nf)}${opN(sb.n?sb.v:undefined,nf)}${opN(sr.n?sr.v:undefined,nf)}${opN(ss.n?ss.v:undefined,nf)}${opN(fIb,I0)}${opN(fIn,nf)}${dcell(fBvp,pvsCls(fBvp),PCT)}${tcell(fl&&fl.first,fl&&fl.ftx)}${tcell(ll&&ll.last,ll&&ll.tx)}</tr></tfoot></table></div>${pagerHtml("op|"+k,pg,pages,ps,view.length)}`:'<p class="empty">Every address is hidden by the filters above.</p>'}`:`<p class="empty">No addresses yet. Press Find Pool Addresses${P.p2p?"":" above, or read this pool's payouts on the Transactions tab"}.</p>`;
+    return `<div class="panel">${head}${P.p2p?`<p style="margin:0 0 8px"><button class="btn" type="button" data-p2find="${esc(P.name)}">Find Pool Addresses</button></p>`:""}${info}${table}</div>`}).join("")+pend;
   if(want.length){want.forEach(a=>OPB.add(a));loadBalances(false,want).then(()=>want.forEach(a=>OPB.delete(a)))}
   try{mnRender()}catch(e){}}
 function loadOtherPools(){renderOP();return Promise.resolve()}
@@ -2593,7 +2630,7 @@ const poolLastH=pks=>{const L=BL.rows||[];if(PLH.n!==L.length){const m={};L.forE
 function poolTabs(name,o){
   const F=poolFind(name),A=F.addr,site=o&&o.site;
   if(A&&!site)return addrTabs(A);
-  const pks=[...new Set((F.P2?[F.P2.name,F.P2.tag]:[F.name]).filter(Boolean).map(x=>String(x).toLowerCase()))],h=poolLastH(pks);
+  const pks=[...new Set((F.P2?[F.P2.name,F.P2.tag,...(F.P2.aliases||[])]:[F.name]).filter(Boolean).map(x=>String(x).toLowerCase()))],h=poolLastH(pks);
   const bl=A?`<a href="#" data-blk="${esc(A)}" class="tabl" title="Show the blocks this address found" aria-label="Show the blocks this address found">\u{1F9F1}</a>`:`<a href="#" data-ppblk="${esc(F.name)}" class="tabl" title="Show the blocks this pool found" aria-label="Show the blocks this pool found">\u{1F9F1}</a>`;
   const tx=A?`<a href="#" data-txa="${esc(A)}" class="tabl" title="Show the transactions of this address" aria-label="Show the transactions of this address">\u{1F4E1}</a>`:`<a href="#" data-pptx="${esc(F.name)}" class="tabl" title="Show the transactions of the addresses this pool has paid" aria-label="Show the transactions of the addresses this pool has paid">\u{1F4E1}</a>`;
   let end="";
@@ -2604,12 +2641,12 @@ function poolBlocks(nm){blPoolFill();$("blkq").value="";$("blkpool").value=nm;if
 function poolTxs(nm){const F=poolFind(nm),D=F.P2?P2P.data[F.P2.name]:null,l=Object.keys((D&&D.m)||{});if(!l.length)return;TX.over=l;$("txsearch").value="";$("txgroup").value="";$("txaddr").value="";showTab("txs");if(!TX.busy){TX.loaded=false;txApply()}}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-ppblk],[data-pptx]");if(!t)return;e.preventDefault();aiClose();if(t.dataset.ppblk)poolBlocks(t.dataset.ppblk);else poolTxs(t.dataset.pptx)});
 function poolFind(name){
-  const k=String(name||"").toLowerCase(),P2=p2pPools().find(p=>[p.name,p.tag].filter(Boolean).some(x=>String(x).toLowerCase()===k));
+  const k=String(name||"").toLowerCase(),P2=p2pPools().find(p=>[p.name,p.tag,...(p.aliases||[])].filter(Boolean).some(x=>String(x).toLowerCase()===k));
   const sp=P2?null:(S.pools||[]).find(p=>{const n=String(p.name||"").toLowerCase();return n&&(n===k||n.includes(k)||k.includes(n))});
   return{name:P2?P2.name:sp?sp.name:name,P2,addr:sp&&sp.addr||undefined}}
 async function poolPop(name){
   aiClose();const base=explorerBase(),F=poolFind(name),nm=F.name,k=nm.toLowerCase(),site=poolSite(nm);
-  const pks=[...new Set((F.P2?[F.P2.name,F.P2.tag]:[nm]).filter(Boolean).map(x=>String(x).toLowerCase()))];
+  const pks=[...new Set((F.P2?[F.P2.name,F.P2.tag,...(F.P2.aliases||[])]:[nm]).filter(Boolean).map(x=>String(x).toLowerCase()))];
   const wrap=document.createElement("div");wrap.id="aipop";wrap.setAttribute("role","dialog");wrap.setAttribute("aria-modal","true");
   wrap.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:2000;padding:12px";
   const card=document.createElement("div");card.style.cssText="background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:16px;width:min(640px,96vw);max-height:92vh;overflow:auto";
