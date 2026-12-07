@@ -1504,6 +1504,7 @@ async function loadSharedInner(){
   try{
     const r=await fetch("data/manifest.json",{cache:"no-cache"});if(!r.ok)return;
     const m=await r.json();if(m.v!==2||!Array.isArray(m.shards)||!m.shards.length)return;
+    PSITE=m.poolsite||null;
     if(m.tags&&m.tags.file&&!(CHT&&CHT.tip>=m.tags.tip)){try{const x=await fetch("data/"+m.tags.file+"?v="+m.tags.hash);if(x.ok){const j=await x.json();if(j&&j.tags){CHT={tip:j.tip,tags:j.tags};CHB=null}}}catch(e){}}
     if(CH&&CH.tip>=m.tip)return;
     chainSay("Loading the shared chain data…");
@@ -1602,6 +1603,7 @@ function blkPend(items){
   B.pend=out}
 async function loadBlocks(){
   const B=S.blocks;if(!B)return;
+  await seedPoolSite("blocks");
   const page=n=>getJson(B.hist+"?page="+n),okp=q=>q&&!q.err&&q.j&&Array.isArray(q.j.items);
   const p1=B.hist?await page(1):null;
   if(!okp(p1)&&B.hist){
@@ -1648,6 +1650,7 @@ function payApply(items){
   return ch}
 async function loadPayments(){
   const P=S.pays;if(!P||!P.url)return;
+  await seedPoolSite("pays");
   const page=n=>getJson(P.url+"?page="+n),okp=q=>q&&!q.err&&q.j&&Array.isArray(q.j.items);
   const p1=await page(1);if(!okp(p1))return;
   let ch=payApply(p1.j.items);const pages=p1.j.pages||1;
@@ -2665,6 +2668,15 @@ nickBind($("ptpanels"));
 /* ---- All Addresses and the address pop-up ---- */
 const AAD={},AA={page:1,busy:false,stop:false,req:new Set(),sel:new Set(),pageRows:[]};
 let chainWait=true,chainDone,chainReady=new Promise(r=>chainDone=r);
+/* The pool's block and payment history, kept as shared files by the update job so no visitor has to read hundreds of its pages */
+let PSITE=null;
+async function seedPoolSite(kind){
+  try{await chainReady;const e=PSITE&&PSITE[kind];if(!e)return;
+    const O=kind==="blocks"?S.blocks:S.pays;if(!O||O.seed===e.hash)return;
+    const x=await fetch("data/"+e.file+"?v="+e.hash);if(!x.ok)return;const d=await x.json();
+    if(kind==="blocks")blkApply(d.items.map(([h,t,ai,h8])=>({height:h,time:t,address:d.addrs[ai],block_hash:h8,result:"accepted"})));
+    else payApply(d.items.map(([id,t,rec])=>({txid:id,time:t,recipients:rec.map(([ai,v])=>({address:d.addrs[ai],amount:v}))})));
+    O.synced=true;O.seed=e.hash;save()}catch(e){}}
 const idbGet=k=>idb({k}),idbSet=(k,v)=>idb({w:1,k,v}).catch(()=>{});
 const AAKEY="truenorth-addr-details-v1";let aaOk=false;
 const aaTake=x=>{Object.keys(x||{}).forEach(a=>{if(x[a]&&x[a].ok&&!AAD[a])AAD[a]=x[a]})};

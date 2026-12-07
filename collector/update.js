@@ -71,6 +71,7 @@ function mergeBlocks(dir, blocks, tipHash) {
     shards: kept.concat(fresh),
     tags: { file: "tags.json", tip: last, bytes: Buffer.byteLength(tbody), hash: sha12(tbody) }
   };
+  if (m.poolsite) mn.poolsite = m.poolsite; // written by collector/poolsite.js
   fs.writeFileSync(mf, JSON.stringify(mn, null, 1) + "\n");
   return mn;
 }
