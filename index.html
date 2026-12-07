@@ -1350,12 +1350,15 @@ function loadChain(text,o){
 function loadChainObj(d,o,text){
   CH=d;CHX=buildIndex(d);analyzeKnown();chainShown=100;renderChain();renderPools();renderLatest();
   chainMsg="";renderChainStatus();
+  try{chainToAAD()}catch(e){report(e,"chain addresses")}
   if(o.derive){S.scan.pool=($("scanform").elements.pool.value||S.scan.pool).trim();const r=derivePool();save();renderScanOut();poolSay(r);if(S.pool.url&&hasAddrSource())refresh()}
   if(o.shared){const r=analyzePool(CH,S.scan.pool);
     if(S.scan.nodeHeight!==CH.tip||JSON.stringify(r.A)!==JSON.stringify(S.scan.nodeAddrs)){const r2=derivePool();save();renderScanOut();poolSay(r2);if(S.pool.url&&hasAddrSource())refresh()}}
   if(o.persist&&text)idb({w:1,k:"chain",v:text}).catch(e=>chainSay("It could not be kept in this browser ("+((e&&e.message)||e)+"), so import it again next time."))}
 // The shared chain files in the data folder next to this page: one small index plus one file per 5,000 blocks.
 async function loadShared(){
+  try{await loadSharedInner()}finally{chainWait=false;try{aaRender()}catch(e){}}}
+async function loadSharedInner(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
     const r=await fetch("data/manifest.json",{cache:"no-cache"});if(!r.ok)return;
@@ -2493,12 +2496,25 @@ $("oppanels").addEventListener("click",async e=>{
 nickBind($("oppanels"));
 /* ---- All Addresses and the address pop-up ---- */
 const AAD={},AA={page:1,busy:false,stop:false,req:new Set(),sel:new Set(),pageRows:[]};
+let chainWait=true;
 const idbGet=k=>idb({k}),idbSet=(k,v)=>idb({w:1,k,v}).catch(()=>{});
 const AAKEY="truenorth-addr-details-v1";let aaOk=false;
 const aaTake=x=>{Object.keys(x||{}).forEach(a=>{if(x[a]&&x[a].ok&&!AAD[a])AAD[a]=x[a]})};
 try{aaTake(JSON.parse(localStorage.getItem(AAKEY)||"{}"));localStorage.removeItem(AAKEY)}catch(e){}
 idbGet("aad").then(x=>{aaTake(x)}).catch(()=>{}).then(()=>{aaOk=true;try{aaRender()}catch(e){}});
-let aaPT=0;function aaPersist(){if(!aaOk)return;clearTimeout(aaPT);aaPT=setTimeout(()=>{const o={};Object.keys(AAD).forEach(a=>{if(AAD[a]&&AAD[a].ok)o[a]=AAD[a]});idbSet("aad",o)},2000)}
+let aaPT=0;function aaPersist(){if(!aaOk)return;clearTimeout(aaPT);aaPT=setTimeout(()=>{const o={};Object.keys(AAD).forEach(a=>{if(AAD[a]&&AAD[a].ok&&!AAD[a].chain)o[a]=AAD[a]});idbSet("aad",o)},2000)}
+// Address details worked out from the chain copy, so All Addresses needs no explorer requests.
+// A chain entry never goes stale by itself; Refresh (or Load All Details on a watched address) reads the explorer instead.
+function chainToAAD(){
+  const ch=CH,n=ch.addrs.length,recv=new Float64Array(n),sent=new Float64Array(n),tx=new Uint32Array(n),first=new Float64Array(n).fill(Infinity),last=new Float64Array(n),fx=new Array(n),lx=new Array(n);
+  for(const[,time,id,,ins,outs]of ch.txs){
+    const seen=new Set();
+    for(const[i,v]of ins){if(i<0)continue;sent[i]+=v;seen.add(i)}
+    for(const[i,v]of outs){if(i<0)continue;recv[i]+=v;seen.add(i)}
+    seen.forEach(i=>{tx[i]++;if(time<first[i]){first[i]=time;fx[i]=id}if(time>=last[i]){last[i]=time;lx[i]=id}})}
+  for(let i=0;i<n;i++){const a=ch.addrs[i];if(AAD[a]&&AAD[a].ok&&!AAD[a].chain)continue;
+    AAD[a]={ok:true,chain:true,at:Infinity,bal:(recv[i]-sent[i])/1e8,recv:recv[i]/1e8,sent:sent[i]/1e8,tx:tx[i],first:first[i]===Infinity?undefined:first[i]*1000,last:tx[i]?last[i]*1000:undefined,fx:fx[i],lx:lx[i],listed:tx[i],lim:false}}
+  if(aaOk)aaRender()}
 function aaUniverse(){
   const set=new Set();
   const add=a=>{if(typeof a==="string"&&/^north1[a-z0-9]{20,}$/i.test(a))set.add(a)};
@@ -2509,13 +2525,14 @@ function aaUniverse(){
   Object.values(P2P.data).forEach(D=>Object.keys(D.m||{}).forEach(add));
   Object.keys(S.nicks).forEach(add);
   Object.keys(CA.m).forEach(add);
+  if(CH)CH.addrs.forEach(add);
   const sm=opSoloMap();if(sm)sm.forEach((n,a)=>add(a));
   return[...set]}
 async function aaLoadLite(a){
   const e=AAD[a];if(e&&(e.ok||e.err)&&Date.now()-(e.at||0)<300000)return e;
   try{const j=await jget(explorerBase()+"/api/address/"+encodeURIComponent(a)+"?limit=1&sort=desc"),h=(j&&j.txHistory)||{};
     AAD[a]={ok:true,lite:true,at:Date.now(),bal:(Number(h.balanceSat)||0)/1e8,recv:(Number(h.totalReceivedSat)||0)/1e8,sent:(Number(h.totalSentSat)||0)/1e8,tx:Number(h.txCount)||0}}
-  catch(x){AAD[a]={err:(x&&x.message)||String(x),at:Date.now()}}
+  catch(x){if(!(AAD[a]&&AAD[a].ok))AAD[a]={err:(x&&x.message)||String(x),at:Date.now()}}
   return AAD[a]}
 async function aaLoad(a,force){
   if(!force&&AAD[a]&&AAD[a].ok&&!AAD[a].lite&&Date.now()-(AAD[a].at||0)<300000)return AAD[a];
@@ -2529,7 +2546,7 @@ async function aaLoad(a,force){
     const last=await tt(idL),first=idF===idL?last:await tt(idF);
     const listed=Number(hd.listedTxCount)||0;
     AAD[a]={ok:true,at:Date.now(),bal:(Number(hd.balanceSat)||0)/1e8,recv:(Number(hd.totalReceivedSat)||0)/1e8,sent:(Number(hd.totalSentSat)||0)/1e8,tx,first,last,fx:idF,lx:idL,listed,lim:!!(listed&&listed<tx)}
-  }catch(e){AAD[a]={err:(e&&e.message)||String(e),at:Date.now()}}
+  }catch(e){if(!(AAD[a]&&AAD[a].ok))AAD[a]={err:(e&&e.message)||String(e),at:Date.now()}}
   aaPersist();return AAD[a]}
 let SNM={t:0,m:{}};
 const aaSeenN=a=>{if(Date.now()-SNM.t>2000){const m={};Object.values(S.blocks.seen).forEach(b=>{const x=S.blocks.addrs[b[0]];if(x)m[x]=(m[x]||0)+1});SNM={t:Date.now(),m}}return SNM.m[a]||0};
@@ -2586,7 +2603,7 @@ function aaRender(){
   aaSortList(list);
   const ps=pageSize(),pages=Math.max(1,Math.ceil(list.length/ps));AA.page=Math.min(Math.max(1,AA.page),pages);
   const rows=(AA.pageRows=list.slice((AA.page-1)*ps,AA.page*ps)),loaded=list.filter(a=>AAD[a]&&AAD[a].ok).length;
-  const need=rows.filter(a=>(!AAD[a]||AAD[a].lite||Date.now()-(AAD[a].at||0)>300000)&&!AA.req.has(a));
+  const need=chainWait?[]:rows.filter(a=>(!AAD[a]||AAD[a].lite||Date.now()-(AAD[a].at||0)>300000)&&!AA.req.has(a));
   if(need.length){need.forEach(a=>AA.req.add(a));runPool(need,4,a=>aaLoad(a,true)).then(()=>{need.forEach(a=>AA.req.delete(a));try{aaRender()}catch(e){}})}
   const pgr=pagerHtml("aa",AA.page,pages,ps,list.length);
   el.innerHTML=`<p><small style="color:var(--muted)">${fmt(list.length,0)}${list.length!==total?" of "+fmt(total,0):""} address${total===1?"":"es"} \u00b7 details read for ${fmt(loaded,0)}${hz&&unread?" \u00b7 balances still being read for "+fmt(unread,0):""}</small></p>${pgr}<div class="scroll">${aaTbl(rows,(AA.page-1)*ps,{filters:true,sel:true})}</div>${pgr}`}
