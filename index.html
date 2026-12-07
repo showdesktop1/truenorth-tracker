@@ -1366,7 +1366,7 @@ async function chainAnswer(url){
   const ids=[],hs={};
   for(let k=0;k<lim;k++){const x=asc?off+k:n-1-(off+k);if(x<0||x>=n)break;const t=CH.txs[list[x]];ids.push(t[2]);hs[t[2]]=t[0]}
   const r=ai===undefined?0:CHI.recv[ai],sn=ai===undefined?0:CHI.sent[ai];
-  return{txHistory:{txids:ids,blockHeightsByTxid:hs,txCount:n,listedTxCount:n,balanceSat:r-sn,totalReceivedSat:r,totalSentSat:sn,indexedHeight:CH.tip}}}
+  return{txHistory:{txids:ids,blockHeightsByTxid:hs,txCount:n,listedTxCount:n,balanceSat:r-sn,totalReceivedSat:r,totalSentSat:sn,indexedHeight:CH.tip},_chain:1}}
 let CH=null,CHX=null,chainSort={k:"bal",d:-1},chainShown=100;
 let chainMsg="",noteEditing=false;
 function chainSay(t){chainMsg=t;renderChainStatus()}
@@ -2626,7 +2626,7 @@ const AAKEY="truenorth-addr-details-v1";let aaOk=false;
 const aaTake=x=>{Object.keys(x||{}).forEach(a=>{if(x[a]&&x[a].ok&&!AAD[a])AAD[a]=x[a]})};
 try{aaTake(JSON.parse(localStorage.getItem(AAKEY)||"{}"));localStorage.removeItem(AAKEY)}catch(e){}
 idbGet("aad").then(x=>{aaTake(x)}).catch(()=>{}).then(()=>{aaOk=true;try{aaRender()}catch(e){}});
-let aaPT=0;function aaPersist(){if(!aaOk)return;clearTimeout(aaPT);aaPT=setTimeout(()=>{const o={};Object.keys(AAD).forEach(a=>{if(AAD[a]&&AAD[a].ok&&!AAD[a].chain)o[a]=AAD[a]});idbSet("aad",o)},2000)}
+let aaPT=0;function aaPersist(){if(!aaOk)return;clearTimeout(aaPT);aaPT=setTimeout(()=>{const o={};Object.keys(AAD).forEach(a=>{if(AAD[a]&&AAD[a].ok&&!AAD[a].chain&&!AAD[a].viaChain)o[a]=AAD[a]});idbSet("aad",o)},2000)}
 // Address details worked out from the chain copy, so All Addresses needs no explorer requests.
 // A chain entry never goes stale by itself; Refresh (or Load All Details on a watched address) reads the explorer instead.
 function chainToAAD(){
@@ -2664,14 +2664,14 @@ async function aaLoad(a,force){
   if(!force&&AAD[a]&&AAD[a].ok&&!AAD[a].lite&&Date.now()-(AAD[a].at||0)<300000)return AAD[a];
   const base=explorerBase(),enc=encodeURIComponent(a);
   try{
-    const g=async sort=>{const j=await jget(base+"/api/address/"+enc+"?limit=1&sort="+sort);return(j&&j.txHistory)||{}};
+    let viaChain=true;const g=async sort=>{const j=await jget(base+"/api/address/"+enc+"?limit=1&sort="+sort);if(!j||!j._chain)viaChain=false;return(j&&j.txHistory)||{}};
     const hd=await g("desc"),tx=Number(hd.txCount)||0,idL=(hd.txids||[])[0];let idF=idL;
     if(tx>1){const ha=await g("asc");idF=(ha.txids||[])[0]}
     if(tx>1&&idF===idL){try{const hz=await jget(base+"/api/address/"+enc+"?limit=1&offset="+(tx-1)+"&sort=desc"),id2=((hz.txHistory||{}).txids||[])[0];if(id2&&id2!==idL)idF=id2}catch(e){}}
     const tt=async id=>{if(!id)return undefined;const d=TXD[id]||TXM[id];if(d&&typeof d.t==="number")return d.t;try{const c=chainTxOf(id,true);if(c)return tms(c.time)}catch(e){}try{const t=await jget(base+"/api/tx/"+encodeURIComponent(id));return tms(t.time)}catch(e){return undefined}};
     const last=await tt(idL),first=idF===idL?last:await tt(idF);
     const listed=Number(hd.listedTxCount)||0;
-    AAD[a]={ok:true,at:Date.now(),bal:(Number(hd.balanceSat)||0)/1e8,recv:(Number(hd.totalReceivedSat)||0)/1e8,sent:(Number(hd.totalSentSat)||0)/1e8,tx,first,last,fx:idF,lx:idL,listed,lim:!!(listed&&listed<tx)}
+    AAD[a]={ok:true,viaChain,tip:viaChain?CH.tip:undefined,at:Date.now(),bal:(Number(hd.balanceSat)||0)/1e8,recv:(Number(hd.totalReceivedSat)||0)/1e8,sent:(Number(hd.totalSentSat)||0)/1e8,tx,first,last,fx:idF,lx:idL,listed,lim:!!(listed&&listed<tx)}
   }catch(e){if(!(AAD[a]&&AAD[a].ok))AAD[a]={err:(e&&e.message)||String(e),at:Date.now()}}
   aaPersist();return AAD[a]}
 let SNM={t:0,m:{}};
@@ -2842,6 +2842,7 @@ $("agform").onsubmit=e=>{e.preventDefault();const v=$("agname").value.trim();if(
 function aiClose(){const p=$("aipop");if(p)p.remove()}
 function aiRefreshViews(){
   for(const f of[renderAddrs,renderPool,renderRigs,renderCal,renderPoolsTab,aaRender,txRender,blRender,mnRender,renderAG]){try{f()}catch(e){}}}
+const ownAddr=a=>S.addresses.some(w=>w.addr===a)||S.wgroups.some(g=>g.addrs.includes(a))||S.rigs.list.some(r=>r.addr===a);
 async function aiPop(a){
   aiClose();const base=explorerBase();
   const lab=S.addresses.find(w=>w.addr===a&&w.label);
@@ -2864,7 +2865,7 @@ async function aiPop(a){
     const mt=(k,idk)=>{const v=aaGet(a,k);if(v===undefined)return ok?"\u2013":"\u2026";return tl(v,d&&d[k]===v?d[idk]:null)};
     const el=card.querySelector("#aiInfo");if(!el)return;
     el.innerHTML=(d&&d.err?`<p class="bad"><small>Could not read this address (${esc(d.err)}).</small></p>`:"")
-      +`<table class="dense" style="width:100%"><tbody>${row("Balance",ok?esc(nf(d.bal)):"\u2026")}${row("Total Received",ok?esc(nf(d.recv)):"\u2026")}${row("Total Sent",ok?esc(nf(d.sent)):"\u2026")}${row("Transactions",ok?fmt(d.tx,0):"\u2026")}${row("Blocks Mined",bl===undefined?"\u2026":fmt(bl,0))}${row("First Active",mt("first","fx"))}${row("Last Active",mt("last","lx"))}</tbody></table>${ok&&d.lim?`<p style="margin:6px 0 0"><small style="color:var(--muted)">The explorer lists only ${fmt(d.listed,0)} of ${fmt(d.tx,0)} transactions of this address, so its first and last times may be incomplete. The chain scan finds them from the blocks themselves. </small><button class="ghost" type="button" id="aiScan">Scan the Whole Chain</button></p>`:""}${ok&&d.tx>1&&aaGet(a,"first")===aaGet(a,"last")?`<p style="margin:6px 0 0"><small style="color:var(--muted)">The explorer gave the same transaction for first and last. Press Find All Addresses on the All Addresses tab to work out the earliest one from the chain itself.</small></p>`:""}<p style="margin:8px 0 0"><small style="color:var(--muted)">${ok&&d.at?"Read from the explorer at "+esc(new Date(d.at).toLocaleTimeString())+". It is read again each time this window is opened.":"Reading from the explorer\u2026"}</small></p>`};
+      +`<table class="dense" style="width:100%"><tbody>${row("Balance",ok?esc(nf(d.bal)):"\u2026")}${row("Total Received",ok?esc(nf(d.recv)):"\u2026")}${row("Total Sent",ok?esc(nf(d.sent)):"\u2026")}${row("Transactions",ok?fmt(d.tx,0):"\u2026")}${row("Blocks Mined",bl===undefined?"\u2026":fmt(bl,0))}${row("First Active",mt("first","fx"))}${row("Last Active",mt("last","lx"))}</tbody></table>${ok&&d.lim?`<p style="margin:6px 0 0"><small style="color:var(--muted)">The explorer lists only ${fmt(d.listed,0)} of ${fmt(d.tx,0)} transactions of this address, so its first and last times may be incomplete. The chain scan finds them from the blocks themselves. </small><button class="ghost" type="button" id="aiScan">Scan the Whole Chain</button></p>`:""}${ok&&d.tx>1&&aaGet(a,"first")===aaGet(a,"last")?`<p style="margin:6px 0 0"><small style="color:var(--muted)">The explorer gave the same transaction for first and last. Press Find All Addresses on the All Addresses tab to work out the earliest one from the chain itself.</small></p>`:""}<p style="margin:8px 0 0"><small style="color:var(--muted)">${d&&d.chain?"From the saved chain data, up to block "+fmt(CH.tip,0)+".":ok&&d.viaChain?"From the saved chain data, up to block "+fmt(d.tip,0)+".":ok&&d.at?"Read from the explorer at "+esc(new Date(d.at).toLocaleTimeString())+".":"Reading\u2026"}</small></p>`};
   wrap.appendChild(card);document.body.appendChild(wrap);
   wrap.addEventListener("click",e=>{if(e.target===wrap)aiClose()});
   card.querySelector("#aiclose").onclick=aiClose;
@@ -2891,7 +2892,7 @@ async function aiPop(a){
     const m=card.querySelector("#aiMsg");m.textContent="Saved \u2713";m.style.color="var(--good)"};
   info();
   if(!BL.all&&!PTBLT){PTBLT=true;blAll().catch(()=>{}).then(()=>info())}
-  await aaLoad(a,true);info()}
+  if(!(AAD[a]&&AAD[a].ok&&AAD[a].chain&&!ownAddr(a)))await aaLoad(a,true);info()}
 let PLH={n:-1,m:{}};
 const poolLastH=pks=>{const L=BL.rows||[];if(PLH.n!==L.length){const m={};L.forEach(r=>{if(r.type!=="address"){const k=String(r.who||"").toLowerCase();if(!(m[k]>=r.h))m[k]=r.h}});PLH={n:L.length,m}}return Math.max(0,...pks.map(k=>PLH.m[k]||0))};
 function poolTabs(name,o){
