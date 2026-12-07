@@ -3185,7 +3185,7 @@ function poolV(F){
   const blocks=bn===undefined?dots:fmt(bn,0)+(tot?` <small>(${fmtH2(bn/tot*100)}% of all blocks)</small>`:"");
   return{
     tag:poolTagTxt(F,D,n),
-    addr:a?`<span style="word-break:break-all">${esc(a)}</span>${poolTabs(nm)}`:(F.P2?`None. A peer-to-peer pool pays its miners directly in each block reward.${poolTabs(nm,{noweb:true})}`:`<span style="color:var(--muted)">No main address.</span>${poolTabs(nm,{noweb:true})}`),
+    addr:a?`<span style="word-break:break-all">${esc(a)}</span>${poolTabs(nm)}`:`<span style="color:var(--muted)">No main address</span>${poolTabs(nm,{noweb:true})}`,
     paid,uniq,bal:acct(x=>num(x.bal,v=>esc(nf(v)))),recv:acct(x=>num(x.recv,v=>esc(nf(v)))),sent:acct(x=>num(x.sent,v=>esc(nf(v)))),tx:acct(x=>num(x.tx,v=>fmt(v,0))),
     blocks,
     first:first?xlink(base+"/block-height/"+first.h,fmt(first.h,0))+(typeof first.t==="number"?" · "+esc(fmtTsS(first.t)):""):BL.all?"–":dots,
