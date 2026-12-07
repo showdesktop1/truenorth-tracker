@@ -51,7 +51,10 @@ for (const k of [...groups.keys()].sort((a, b) => a - b)) {
   });
 }
 
+let oldTags = null;
+try { oldTags = JSON.parse(fs.readFileSync(path.join(outDir, "manifest.json"), "utf8")).tags || null; } catch (e) { /* none yet */ }
 const manifest = { v: 2, tip: d.tip, tipHash: d.tipHash || null, generated: d.generated || null, shardSize: SHARD, shards };
+if (oldTags) manifest.tags = oldTags;
 fs.writeFileSync(path.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 1) + "\n");
 console.log("tip " + d.tip + ", " + d.txs.length + " transactions, " + shards.length + " files, " +
   (shards.reduce((s, x) => s + x.bytes, 0) / 1e6).toFixed(2) + " MB in total");

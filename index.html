@@ -1220,10 +1220,11 @@ async function jget(url,o){
   if(!(o&&o.live)){try{const c=await chainAnswer(url);if(c!==undefined)return c}catch(e){}}
   const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
 // Answers some explorer requests from the shared chain data, so tabs need no explorer scanning.
-// Address lookups are answered only while the chain copy is within 30 blocks of the latest block; transactions only when
-// they are at least 6 blocks deep. Coinbase transactions and block lookups still go to the explorer, because the chain
-// copy does not keep the reward tag that identifies pool blocks.
-let CHI=null;const CHF={t:0,tip:0,p:null};
+// Address lookups are answered only while the chain copy is within 30 blocks of the latest block; transactions and blocks only
+// when they are at least 6 blocks deep. Block and coinbase answers need the reward tags in data/tags.json.
+let CHI=null,CHT=null,CHB=null;const CHF={t:0,tip:0,p:null};
+const tagHex=t=>[...new TextEncoder().encode(t||"")].map(b=>b.toString(16).padStart(2,"0")).join("");
+const tagKnown=h=>!!CHT&&h>0&&h<=CHT.tip;
 function chainFresh(){
   if(!CH)return Promise.resolve(false);
   if(typeof LB!=="undefined"&&LB&&typeof LB.height==="number"&&typeof lbLast!=="undefined"&&Date.now()-lbLast<300000)return Promise.resolve(LB.height-CH.tip<=30);
@@ -1232,16 +1233,23 @@ function chainFresh(){
   return CHF.p.then(()=>CHF.tip-CH.tip<=30)}
 function chainTx(p){
   const t=CH.txs[p],A=CH.addrs,cb=!!t[3];let si=0,so=0;
-  const vin=cb?[{coinbase:""}]:t[4].map(([i,v])=>{si+=v;return{scriptSig:{address:i<0?undefined:A[i]},value:v/1e8}});
+  const vin=cb?[{coinbase:tagKnown(t[0])?tagHex(CHT.tags[t[0]]):""}]:t[4].map(([i,v])=>{si+=v;return{scriptSig:{address:i<0?undefined:A[i]},value:v/1e8}});
   const vout=t[5].map(([i,v])=>{so+=v;return{value:v/1e8,scriptPubKey:{address:i<0?undefined:A[i]}}});
   return{txid:t[2],time:t[1],blockheight:t[0],confirmations:CH.tip-t[0]+1,fee:{amount:cb?0:(si-so)/1e8},vin,vout,_chain:1}}
 function chainTxOf(id,anyKind){
   if(!CHI)return null;const p=CHI.tidx.get(id);if(p===undefined)return null;
-  const t=CH.txs[p];if(t[0]>CH.tip-6||(t[3]&&!anyKind))return null;return chainTx(p)}
+  const t=CH.txs[p];if(t[0]>CH.tip-6||(t[3]&&!anyKind&&!tagKnown(t[0])))return null;return chainTx(p)}
+function chainBlock(h){
+  if(!CHI||!tagKnown(h)||h>CH.tip-6)return undefined;
+  if(!CHB){CHB=new Map();CH.txs.forEach((t,p)=>{let l=CHB.get(t[0]);if(!l)CHB.set(t[0],l=[]);t[3]?l.unshift(p):l.push(p)})}
+  const l=CHB.get(h);if(!l||!CH.txs[l[0]][3])return undefined;
+  const cb=chainTx(l[0]);
+  return{height:h,time:cb.time,tx:l.map(p=>CH.txs[p][2]),coinbaseTx:cb,_chain:1}}
 async function chainAnswer(url){
   if(!CHI)return undefined;
   const base=explorerBase();if(url.indexOf(base+"/api/")!==0)return undefined;
   const rest=url.slice(base.length+5),q=rest.indexOf("?"),path=q<0?rest:rest.slice(0,q),qs=new URLSearchParams(q<0?"":rest.slice(q+1));
+  const bm=/^block\/(\d+)$/.exec(path);if(bm)return chainBlock(Number(bm[1]));
   const m=/^(address|tx)\/(.+)$/.exec(path);if(!m)return undefined;
   const key=decodeURIComponent(m[2]);
   if(m[1]==="tx")return chainTxOf(key,false)||undefined;
@@ -1398,6 +1406,7 @@ async function loadSharedInner(){
   try{
     const r=await fetch("data/manifest.json",{cache:"no-cache"});if(!r.ok)return;
     const m=await r.json();if(m.v!==2||!Array.isArray(m.shards)||!m.shards.length)return;
+    if(m.tags&&m.tags.file&&!(CHT&&CHT.tip>=m.tags.tip)){try{const x=await fetch("data/"+m.tags.file+"?v="+m.tags.hash);if(x.ok){const j=await x.json();if(j&&j.tags){CHT={tip:j.tip,tags:j.tags};CHB=null}}}catch(e){}}
     if(CH&&CH.tip>=m.tip)return;
     chainSay("Loading the shared chain data…");
     const parts=await Promise.all(m.shards.map(async s=>{const x=await fetch("data/"+s.file+"?v="+s.hash);if(!x.ok)throw new Error(s.file+" could not be loaded");return x.json()}));
@@ -2548,7 +2557,7 @@ function chainToAAD(){
     for(const[i,v]of ins){if(i<0)continue;sent[i]+=v;seen.add(i)}
     for(const[i,v]of outs){if(i<0)continue;recv[i]+=v;seen.add(i)}
     seen.forEach(i=>{tx[i]++;atx[i].push(p);if(time<first[i]){first[i]=time;fx[i]=id}if(time>=last[i]){last[i]=time;lx[i]=id}})}
-  CHI={atx,tidx,aidx,recv,sent};CHF.t=0;
+  CHI={atx,tidx,aidx,recv,sent};CHB=null;CHF.t=0;
   for(let i=0;i<n;i++){const a=ch.addrs[i];if(AAD[a]&&AAD[a].ok&&!AAD[a].chain)continue;
     AAD[a]={ok:true,chain:true,at:Infinity,bal:(recv[i]-sent[i])/1e8,recv:recv[i]/1e8,sent:sent[i]/1e8,tx:tx[i],first:first[i]===Infinity?undefined:first[i]*1000,last:tx[i]?last[i]*1000:undefined,fx:fx[i],lx:lx[i],listed:tx[i],lim:false}}
   if(aaOk)aaRender()}

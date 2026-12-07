@@ -86,5 +86,11 @@
    "hash": "6e9f204c9288",
    "complete": false
   }
- ]
+ ],
+ "tags": {
+  "file": "tags.json",
+  "tip": 40680,
+  "bytes": 496045,
+  "hash": "d85149f9c720"
+ }
 }
