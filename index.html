@@ -2961,7 +2961,7 @@ async function poolPop(name){
   const info=()=>{
     const rows=(BL.rows||[]).filter(r=>r.type!=="address"&&pks.includes(String(r.who||"").toLowerCase())),cut=Date.now()-7*864e5;
     const last=rows.reduce((m,r)=>!m||r.h>m.h?r:m,null),first=rows.reduce((m,r)=>!m||r.h<m.h?r:m,null),D=F.P2?P2P.data[F.P2.name]:null;
-    let n;if(D&&typeof D.found==="number")n=D.found;else if(!F.P2&&k==="ironpool")n=Object.values(blockStats()).reduce((a,x)=>a+x.a,0);else if(BL.all)n=rows.length;
+    let n;if(D&&typeof D.found==="number")n=D.found;else if(BL.all)n=rows.length;
     const RW=blockReward(),d=F.addr?AAD[F.addr]:null,row=(l,v)=>`<tr><td><b>${l}</b></td><td>${v}</td></tr>`,dots="\u2026";
     let h=row("Total Blocks",n===undefined?dots:fmt(n,0))+row("Blocks (7 Days)",BL.all?fmt(rows.filter(r=>r.t>=cut).length,0):dots)
       +row("First Block",first?xlink(base+"/block-height/"+first.h,fmt(first.h,0))+(typeof first.t==="number"?" \u00b7 "+esc(fmtTsS(first.t)):""):BL.all?"\u2013":dots)
