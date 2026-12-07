@@ -3123,13 +3123,13 @@ function poolPaid(addr){if(!CH)return null;if(PPAID.tip!==CH.tip)PPAID={tip:CH.t
   return PPAID.m[addr]}
 let PTAGC={key:"",v:null};
 function poolTagTxt(F,D,n){
-  if(F.P2){const t=F.P2.tag;return esc(t)+(D&&D.tagN?` <small>(found in the reward of ${fmt(D.tagOk||0,0)} of ${fmt(D.tagN,0)} blocks read)</small>`:"")}
+  if(F.P2){const t=F.P2.tag;return esc(t)}
   if(!CHT||!CHT.tags)return"–";
   const cand=[F.name].filter(Boolean).map(x=>String(x).toLowerCase()).filter(x=>x.length>=3),key=CHT.tip+"|"+cand.join(",");
   if(PTAGC.key!==key){const c={};let tot=0;Object.values(CHT.tags).forEach(t=>{const l=String(t).toLowerCase();if(cand.some(x=>l.includes(x))){c[t]=(c[t]||0)+1;tot++}});
     const top=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];PTAGC={key,v:{top,tot}}}
   const v=PTAGC.v;if(!v.top)return"–";
-  return esc(v.top)+(typeof n==="number"&&n>0?` <small>(found in the reward of ${fmt(Math.min(v.tot,n),0)} of ${fmt(n,0)} blocks read)</small>`:"")}
+  return esc(v.top)}
 // Every value of the pool information table. The pool pop-up and the Pools tab both show it, in the same order.
 function poolV(F){
   const base=explorerBase(),nm=F.name,k=nm.toLowerCase();
