@@ -62,7 +62,7 @@ async function run(dir, f) {
   if (as) {
     out.ariapool = {
       stats: as,
-      blocks: ((ab && ab.blocks) || []).slice(0, 100).map(b => [b.height, b.found_at, b.orphaned ? 2 : b.confirmed ? 1 : 0, (b.block_id || "").slice(0, 8), b.finder || "", b.worker || ""]),
+      blocks: (Array.isArray(ab) ? ab : (ab && ab.blocks) || []).slice(0, 100).map(b => [b.height, b.found_at, b.orphaned ? 2 : b.confirmed ? 1 : 0, (b.block_id || "").slice(0, 8), b.finder || "", b.worker || ""]),
       payments: ap ? { count: ap.count, total_paid: ap.total_paid, items: (ap.payments || []).slice(0, 50).map(p => [p.ts, p.amount, p.address, (p.tx || "").slice(0, 12)]) } : (old.ariapool && old.ariapool.payments) || null
     };
   } else console.log("ariapool: could not be read, keeping the old copy");
