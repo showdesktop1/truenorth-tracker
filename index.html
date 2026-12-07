@@ -2129,6 +2129,7 @@ function blRender(){
       if(BLP2.fail.has(key))return `<b>${viaName(P2.name)}</b>${poolTabs(P2.name)} <small class="bad">could not read the block reward</small>`;
       if(!BLP2.req.has(key))BLP2.need.push({P:P2,h:r.h,key});
       return `<b>${viaName(P2.name)}</b>${poolTabs(P2.name)} <small style="color:var(--muted)">reading the block reward\u2026</small>`}
+    const PF=poolFind(r.who);if(PF.addr)return `<b>${viaName(PF.name)}</b>${poolTabs(PF.name)}`;
     const pi=poolInfo(r.who);return pi&&pi.addr?`<small>${addrLink(pi.addr)}</small>`:esc(r.who)};
   const ps=pageSize(),pages=blPages(),pg=Math.min(BL.page,pages);
   const list=q?rows.slice((pg-1)*ps,pg*ps):rows;
