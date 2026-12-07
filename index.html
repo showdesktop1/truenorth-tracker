@@ -2897,14 +2897,14 @@ const poolLastH=pks=>{const L=BL.rows||[];if(PLH.n!==L.length){const m={};L.forE
 function poolTabs(name,o){
   const F=poolFind(name),A=F.addr,site=o&&o.site;
   const web=()=>{const u=safeUrl(poolSite(F.name)||"");return u?` <a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="tabl" title="Open the pool's website" aria-label="Open the pool's website">\u{1F517}</a>`:""};
-  if(A&&!site)return addrTabs(A)+web();
+  if(A&&!site)return addrTabs(A)+(o&&o.noweb?"":web());
   const pks=[...new Set((F.P2?[F.P2.name,F.P2.tag,...(F.P2.aliases||[])]:[F.name]).filter(Boolean).map(x=>String(x).toLowerCase()))],h=poolLastH(pks);
   const bl=A?`<a href="#" data-blk="${esc(A)}" class="tabl" title="Show the blocks this address found" aria-label="Show the blocks this address found">\u{1F9F1}</a>`:`<a href="#" data-ppblk="${esc(F.name)}" class="tabl" title="Show the blocks this pool found" aria-label="Show the blocks this pool found">\u{1F9F1}</a>`;
   const tx=A?`<a href="#" data-txa="${esc(A)}" class="tabl" title="Show the transactions of this address" aria-label="Show the transactions of this address">\u{1F4E1}</a>`:`<a href="#" data-pptx="${esc(F.name)}" class="tabl" title="Show the transactions of the addresses this pool has paid" aria-label="Show the transactions of the addresses this pool has paid">\u{1F4E1}</a>`;
   let end="";
   if(site){const u=safeUrl(poolSite(F.name)||"");end=u?` <a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="tabl" title="Open the pool's website" aria-label="Open the pool's website">\u{1F517}</a>`:""}
   else if(h)end=` <a href="${esc(safeUrl(explorerBase()+"/block-height/"+h))}" target="_blank" rel="noopener noreferrer" class="tabl" title="Open the pool's latest block on tnexplore" aria-label="Open the pool's latest block on tnexplore">\u{1F9ED}</a>`;
-  return ` ${bl} ${tx}${end}${site?"":web()}`}
+  return ` ${bl} ${tx}${end}${site||(o&&o.noweb)?"":web()}`}
 function poolBlocks(nm){blPoolFill();$("blkq").value="";$("blkpool").value=nm;if(BL.busy)BL.again=true;showTab("blocks")}
 function poolTxs(nm){const F=poolFind(nm),D=F.P2?P2P.data[F.P2.name]:null,l=Object.keys((D&&D.m)||{});if(!l.length)return;TX.over=l;$("txsearch").value="";$("txgroup").value="";$("txaddr").value="";showTab("txs");if(!TX.busy){TX.loaded=false;txApply()}}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-ppblk],[data-pptx]");if(!t)return;e.preventDefault();aiClose();if(t.dataset.ppblk)poolBlocks(t.dataset.ppblk);else poolTxs(t.dataset.pptx)});
@@ -2922,7 +2922,7 @@ async function poolPop(name){
     ${site?`<p style="margin:8px 0">${xlink(site,"Pool Website")}</p>`:""}
     ${pinf.desc?`<p style="margin:6px 0;white-space:pre-wrap">${esc(pinf.desc)}</p>`:""}
     ${IS_OWNER?`<div class="owner-only" style="margin:8px 0;padding:8px;border:1px dashed var(--line);border-radius:8px"><label class="wide">Website Link<input id="ppWeb" placeholder="https://" value="${esc(pinf.web||"")}"></label><label class="wide">Short Description<textarea id="ppDesc" rows="2" maxlength="300">${esc(pinf.desc||"")}</textarea></label><button class="btn" type="button" id="ppSaveInfo">Save Pool Info</button> <small id="ppInfoMsg"></small></div>`:""}
-    <p style="word-break:break-all;margin:8px 0">${F.addr?`<small>${esc(F.addr)}</small> ${addrTabs(F.addr)}`:`<small style="color:var(--muted)">No main address.</small>${poolTabs(nm)}`}</p>
+    <p style="word-break:break-all;margin:8px 0">${F.addr?`<small>${esc(F.addr)}</small> ${addrTabs(F.addr)}`:`<small style="color:var(--muted)">No main address.</small>${poolTabs(nm,{noweb:true})}`}</p>
     <div id="ppInfo" style="margin-top:10px"></div>
     <label class="wide" style="margin-top:10px">My Notes<textarea id="ppNote" rows="3" placeholder="Only you see these notes">${esc((S.poolnotes||{})[PK]||"")}</textarea></label>`;
   wrap.appendChild(card);document.body.appendChild(wrap);
