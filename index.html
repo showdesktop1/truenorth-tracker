@@ -152,7 +152,7 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
 <div id="topbar"><header>
   <h1>TrueNorth Mining Tracker</h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
-  <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" class="owner-only" aria-pressed="false">Unlock Everything: Off</button><button type="button" id="pubAllBtn" class="owner-only" hidden>Publish Everything</button><small id="pubAllMsg" class="owner-only"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
+  <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
 <pre id="errbox" hidden style="margin:0;padding:10px 20px;background:#fde8e6;color:#8a1f17;white-space:pre-wrap;font-size:.85rem"></pre>
 <nav role="tablist" id="tabs"></nav></div>
@@ -455,9 +455,9 @@ var VIEW_KEYS=["sort","aasort","ptsort","txsort","blksort","usort","rsort","aahz
 var cloudHook=null,SITE=null,IS_OWNER=false,LINKSITE=null,POPSITE=null,SITE2=null,linksHook=null;try{SITE2=JSON.parse(localStorage.getItem("truenorth-site2-v1")||"null")}catch(e){}try{POPSITE=JSON.parse(localStorage.getItem("truenorth-pop-v1")||"null")}catch(e){}try{LINKSITE=JSON.parse(localStorage.getItem("truenorth-links-v1")||"null")}catch(e){}
 try{SITE=JSON.parse(localStorage.getItem("truenorth-site-v1"))}catch(e){}
 try{IS_OWNER=localStorage.getItem("truenorth-owner-v1")==="1"}catch(e){}
-// New user view (owner only): this tab shows the site with no saved data and saves nothing, until it is switched off or the tab is closed.
+// New user view (owner only): this tab shows the site as a new visitor sees it, with no saved data, and saves nothing, until it is switched off or the tab is closed.
 var WASOWNER=IS_OWNER,NEWUSER=false;try{NEWUSER=IS_OWNER&&sessionStorage.getItem("truenorth-newuser-v1")==="1"}catch(e){}
-if(NEWUSER)IS_OWNER=false;
+// In this view the owner edits the default: the controls are on, saving is off, and Publish Everything sends what is set up here.
 if(IS_OWNER)document.documentElement.classList.add("owner");
 (function(){
 const OWNER="showdesktop@gmail.com",SITEK="truenorth-site-v1",OWNK="truenorth-owner-v1";
@@ -525,9 +525,9 @@ async function loadSite(){
     const pp=data.find(r=>r.key==="popups");
     if(pp&&pp.value){const s=JSON.stringify(pp.value);if(s!==localStorage.getItem("truenorth-pop-v1")){localStorage.setItem("truenorth-pop-v1",s);changed=true}}
     const s2={tabs:{}};data.forEach(r=>{if(!r.value)return;if(r.key.indexOf("tab:")===0)s2.tabs[r.key.slice(4)]=r.value;else if(r.key==="data")s2.data=r.value;else if(r.key==="taborder"&&Array.isArray(r.value.order))s2.taborder=r.value.order});
-    const j2=JSON.stringify(s2);if(!IS_OWNER&&j2!==(localStorage.getItem("truenorth-site2-v1")||"{}")&&(Object.keys(s2.tabs).length||s2.data||s2.taborder)){localStorage.setItem("truenorth-site2-v1",j2);changed=true}
-    if(IS_OWNER&&!l)pushLinks(true);
-    if(changed&&!IS_OWNER&&!sessionStorage.getItem("tn-site-reload")){sessionStorage.setItem("tn-site-reload","1");location.reload()}
+    const j2=JSON.stringify(s2);if((!IS_OWNER||NEWUSER)&&j2!==(localStorage.getItem("truenorth-site2-v1")||"{}")&&(Object.keys(s2.tabs).length||s2.data||s2.taborder)){localStorage.setItem("truenorth-site2-v1",j2);changed=true}
+    if(IS_OWNER&&!NEWUSER&&!l)pushLinks(true);
+    if(changed&&(!IS_OWNER||NEWUSER)&&!sessionStorage.getItem("tn-site-reload")){sessionStorage.setItem("tn-site-reload","1");location.reload()}
   }catch(e){}}
 // The Links tab is published on its own, automatically, whenever the owner changes it.
 let linksT=0;
@@ -732,8 +732,8 @@ function siteEff(){
 function applySite(){
   const SITE=siteEff();
   renamePoolsKeys(S.layout);if(SITE&&SITE.layout)renamePoolsKeys(SITE.layout);
-  if(!IS_OWNER&&LINKSITE&&LINKSITE.v===1&&Array.isArray(LINKSITE.links)){S.links=clone(LINKSITE.links);S.layout.lcats=clone(LINKSITE.lcats||[])}
-  if(IS_OWNER){ // pool descriptions that this copy lacks come back from what was published, or from the copy this browser kept before a sync. Nothing here is overwritten.
+  if((!IS_OWNER||NEWUSER)&&LINKSITE&&LINKSITE.v===1&&Array.isArray(LINKSITE.links)){S.links=clone(LINKSITE.links);S.layout.lcats=clone(LINKSITE.lcats||[])}
+  if(IS_OWNER&&!NEWUSER){ // pool descriptions that this copy lacks come back from what was published, or from the copy this browser kept before a sync. Nothing here is overwritten.
     let bk=null;try{bk=JSON.parse(localStorage.getItem("truenorth-before-sync-v1")||"null")}catch(e){}
     let ch=false;S.poolinfo=S.poolinfo||{};
     [SITE&&SITE.poolinfo,bk&&bk.poolinfo].forEach(src=>{if(!src||typeof src!=="object")return;Object.keys(src).forEach(k=>{const o=src[k];if(!o||typeof o!=="object")return;const l=S.poolinfo[k];
@@ -810,8 +810,7 @@ function buildTabs(){
   const nav=$("tabs"),sel=(nav.querySelector("[aria-selected=true]")||{dataset:{}}).dataset.k;nav.innerHTML="";
   tabOrder().forEach(k=>{const l=TABS.find(t=>t[0]===k)[1],b=document.createElement("button");b.textContent=l;b.dataset.k=k;if(k==="backup")b.className="owner-only";b.setAttribute("role","tab");b.setAttribute("aria-selected",k===sel?"true":"false");b.onclick=()=>showTab(k);nav.appendChild(b);
     if(tabArr&&IS_OWNER)["-1","1"].forEach(d=>{const m=document.createElement("button");m.className="ghost owner-only";m.type="button";m.dataset.tmv=k+":"+d;m.textContent=d==="-1"?"\u2039":"\u203a";m.title=d==="-1"?"Move this tab left":"Move this tab right";m.setAttribute("aria-label",m.title);m.style.padding="2px 6px";nav.appendChild(m)})});
-  const a=document.createElement("button");a.type="button";a.id="tabarr";a.className="owner-only";a.textContent=tabArr?"Done":"\u21c4 Arrange";a.title="Rearrange the tabs";a.onclick=()=>{tabArr=!tabArr;buildTabs()};nav.appendChild(a);
-  if(tabArr&&IS_OWNER){const q=document.createElement("button");q.type="button";q.className="owner-only";q.textContent="Publish Tab Order";q.onclick=async()=>{q.disabled=true;q.textContent="Publishing…";let r;try{r=await window.publishTabOrder()}catch(x){r="Could not publish: "+((x&&x.message)||x)}q.textContent=r==="Published \u2713"?"Published \u2713":(r||"Publish Tab Order");setTimeout(()=>{q.disabled=false;if(q.isConnected)q.textContent="Publish Tab Order"},2500)};nav.appendChild(q)}}
+}
 $("tabs").addEventListener("click",e=>{const m=e.target.closest("[data-tmv]");if(!m||!IS_OWNER)return;const[k,d]=m.dataset.tmv.split(":"),o=tabOrder(),i=o.indexOf(k),j=i+Number(d);if(i<0||j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.layout.taborder=o;save();buildTabs()});
 buildTabs();
 
@@ -1432,10 +1431,7 @@ function setupMove(){
   Object.entries(S.layout.panelTab||{}).forEach(([hk,to])=>{const p=all.find(x=>x.dataset.hk===hk),dest=secs.find(x=>x.id===to);if(p&&dest&&dest!==p.parentElement){dest.appendChild(p);const sl=p.querySelector("select[data-pt]");if(sl)sl.innerHTML=moveOpts(dest)}});
   secs.forEach(sec=>{
     (S.layout.panels[sec.id]||[]).forEach(k=>{const p=secPanels(sec).find(x=>x.dataset.hk===k||(x.dataset.home===sec.id&&x.dataset.k===k));if(p)sec.appendChild(p)});
-    if(LOCKTABS.includes(sec.id)&&!sec.querySelector(":scope > .laybar")){
-      sec.insertAdjacentHTML("afterbegin",`<div class="laybar owner-only" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><label style="margin:0;display:inline-flex;flex-direction:row;gap:6px;align-items:center"><input type="checkbox" class="laylock" checked style="width:auto"> Layout Locked</label><button class="btn laypub lay" type="button">Publish This Tab</button>${sec.id==="chain"?'<button class="btn pubdata lay" type="button">Publish Data (Sources and Pools)</button>':""}<small class="laymsg"></small></div>`)}
     sec.addEventListener("change",e=>{
-      const c=e.target.closest&&e.target.closest(".laylock");if(c){sec.classList.toggle("unlocked",!c.checked);return}
       const sl=e.target.closest&&e.target.closest("select[data-pt]");if(!sl||!IS_OWNER||!sl.value)return;
       const to=sl.value,dest=secs.find(x=>x.id===to),p=sl.closest(".panel");if(!dest||!p)return;
       const from=p.parentElement;dest.appendChild(p);
@@ -3646,13 +3642,13 @@ function start(){if(started)return;started=true;
   step("tab",()=>{const h=location.hash==="#cal"?"#earnings":location.hash==="#otherpools"?"#pools":location.hash;showTab(TABS.some(([k])=>"#"+k===h&&(k!=="backup"||IS_OWNER))?h.slice(1):"live")});
   step("theme",applyTheme);step("layout",setupMove);step("lock",ownerLock);step("render",renderAll);step("cols",coStart)}
 try{const d=loadBest();if(d)S=d}catch(e){report(e,"saved data")}
-(function(){const ub=$("unlockbtn"),pb=$("pubAllBtn"),pm=$("pubAllMsg");if(ub&&pb){let on=false;
+(function(){const ub=$("unlockbtn"),pb=$("pubAllBtn"),pm=$("pubAllMsg");if(ub&&pb&&NEWUSER){let on=false;ub.hidden=false;
   const apply=()=>{ub.textContent="Unlock Everything: "+(on?"On":"Off");ub.setAttribute("aria-pressed",String(on));pb.hidden=!on;if(!on)pm.textContent="";
-    document.querySelectorAll("main > section").forEach(sec=>{sec.classList.toggle("unlocked",on);const c=sec.querySelector(":scope > .laybar .laylock");if(c)c.checked=!on});
+    document.querySelectorAll("main > section").forEach(sec=>{sec.classList.toggle("unlocked",on);});
     tabArr=on;buildTabs()};
   ub.onclick=()=>{on=!on;apply()};
   pb.onclick=async()=>{
-    if(!confirm("Publish everything as the default for everyone?\n\nIncluded: every tab's layout, the tab order, data sources, pools and pool info, the pool table layouts, and the Links tab.\nYour own saved data (addresses, nicknames, notes, machines) is not included. Visitors see it the next time they open the site."))return;
+    if(!confirm("Publish everything as it is set up in this view as the default for everyone?\n\nIncluded: every tab's layout, the tab order, data sources, pools and pool info, the pool table layouts, and the Links tab.\nYour own saved data (addresses, nicknames, notes, machines) is not included. Visitors see it the next time they open the site."))return;
     pb.disabled=true;pm.textContent="Publishing…";const res=[];
     try{
       const run=async(n,f)=>{let r;try{r=await f()}catch(x){r="Could not publish: "+((x&&x.message)||x)}if(r&&r!=="Published \u2713")res.push(n+": "+r)};
