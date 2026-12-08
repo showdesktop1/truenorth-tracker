@@ -414,7 +414,7 @@ function tabConfig(id){
 function dataConfig(){return{v:1,sources:clone(S.sources||[]),pools:clone(S.pools||[]),p2pPools:clone(S.p2pPools||[]),poolinfo:clone(S.poolinfo||{}),scan:{base:S.scan.base,pool:S.scan.pool}}}
 function siteProblems(cfg){
   const txt=JSON.stringify(cfg),mine=new Set();
-  (S.addresses||[]).forEach(a=>a.addr&&mine.add(a.addr));(S.rigs.list||[]).forEach(r=>r.addr&&mine.add(r.addr));
+  (S.addresses||[]).forEach(a=>a.addr&&mine.add(a.addr));
   (S.wgroups||[]).forEach(g=>(g.addrs||[]).forEach(a=>mine.add(a)));
   Object.values(S.poolwatch||{}).forEach(l=>(l||[]).forEach(a=>mine.add(a)));
   const pool=new Map((cfg.pools||[]).filter(p=>p.addr).map(p=>[p.addr,p.name||"a pool"])),bad=[];cfg._pub=[];
@@ -646,6 +646,9 @@ function norm(){S.settings=S.settings||{price:0,cur:"$",rate:0};S.sources=S.sour
   if(!S.seed.pw1){
     S.rigs.list=S.rigs.list.filter(r=>{if(r.pool==="AriaPool"||r.pool==="Polarka"){if(!S.poolwatch[r.pool].includes(r.addr))S.poolwatch[r.pool].push(r.addr);return false}return true});
     S.seed.pw1=1}
+  // The My Machines list is gone: any address left in it becomes a saved address.
+  S.rigs.list.forEach(r=>{if(r.addr&&!S.addresses.some(a=>a.addr===r.addr)&&!S.wgroups.some(g=>g.addrs.includes(r.addr)))S.addresses.push({label:S.nicks[r.addr]||"",addr:r.addr})});
+  S.rigs.list=[];
   migrate();applySite()}
 // Visitors other than the owner get the owner's published layout and setup; their own lists stay their own.
 // The Other Pools tab is now called Pools: carry over its saved section order, collapsed state, sorting and paging
@@ -845,7 +848,6 @@ function renderAddrs(){
   const k=addrSort.k;
   const singles=S.addresses.map((a,i)=>({a,i,d:Object.assign({},ADB[a.addr]||{},{blocks:blockTotal(a.addr)})}));
   const have=new Set(S.addresses.map(a=>a.addr)),machines=[];
-  S.rigs.list.forEach(r=>{if(!r.addr||have.has(r.addr))return;have.add(r.addr);machines.push({m:true,r,note:S.wgroups.filter(g=>g.addrs.includes(r.addr)).map(g=>g.name).join(", "),a:{addr:r.addr},d:Object.assign({},ADB[r.addr]||{},{blocks:blockTotal(r.addr)})})});
   const groups=watchGroups().map(g=>({g,d:totOf(g.addrs)}));
   const keyed=[],cnt={};
   singles.forEach(r=>{const n=cnt[r.a.addr]=(cnt[r.a.addr]||0)+1;r.key="a:"+r.a.addr+(n>1?"#"+n:"");keyed.push(r)});
@@ -943,8 +945,8 @@ $("statsbody").addEventListener("click",e=>{
   const POOLS=["IronPool","AriaPool","Polarka","NorthP2Pool"],ord=(S.layout.statorder||[]).filter(x=>POOLS.includes(x));POOLS.forEach(p=>{if(!ord.includes(p))ord.push(p)});
   const i=ord.indexOf(k),j=i+d;if(i<0||j<0||j>=ord.length)return;[ord[i],ord[j]]=[ord[j],ord[i]];S.layout.statorder=ord;save();renderStats()});
 async function loadBalances(onlyMissing,only){
-  const base=explorerBase(),list=(only||[...S.addresses.map(a=>a.addr),...S.wgroups.flatMap(g=>g.addrs),...S.rigs.list.map(r=>r.addr),...Object.values(S.poolwatch).flat(),...poolList.addrs]).filter((a,j,r)=>a&&r.indexOf(a)===j&&!(onlyMissing&&ADB[a]&&!ADB[a].err));let n=0;
-  const own=new Set([...S.addresses.map(a=>a.addr),...S.wgroups.flatMap(g=>g.addrs),...S.rigs.list.map(r=>r.addr)]); // your own addresses stay live; pool miners come from the chain data
+  const base=explorerBase(),list=(only||[...S.addresses.map(a=>a.addr),...S.wgroups.flatMap(g=>g.addrs),...Object.values(S.poolwatch).flat(),...poolList.addrs]).filter((a,j,r)=>a&&r.indexOf(a)===j&&!(onlyMissing&&ADB[a]&&!ADB[a].err));let n=0;
+  const own=new Set([...S.addresses.map(a=>a.addr),...S.wgroups.flatMap(g=>g.addrs)]); // your own addresses stay live; pool miners come from the chain data
   const run=async()=>{while(n<list.length){const a=list[n++];
     try{const j=await jget(base+"/api/address/"+encodeURIComponent(a)+"?limit=1&sort=desc",{live:own.has(a)}),h=(j&&j.txHistory)||{};
       const id=Array.isArray(h.txids)&&h.txids.length&&typeof h.txids[0]==="string"?h.txids[0]:undefined;let lt;
@@ -1215,7 +1217,6 @@ const isIronAddr=a=>{const r=rigRec(a);return r?r.pool==="IronPool":isPoolAddr(a
 const poolChoices=()=>{const l=["IronPool","AriaPool","Polarka","NorthP2Pool"];(S.pools||[]).forEach(p=>{const n=(p.name||"").trim();if(n&&!l.some(x=>x.toLowerCase()===n.toLowerCase()))l.push(n)});return l.concat("Independent")};
 function allMachines(){
   const out=[],seen=new Set();
-  S.rigs.list.forEach(r=>{if(r.addr&&!seen.has(r.addr)){seen.add(r.addr);out.push({id:r.id,addr:r.addr,pool:r.pool||"IronPool"})}});
   S.wgroups.forEach(g=>g.addrs.forEach(a=>{if(!seen.has(a)){seen.add(a);out.push({id:"a:"+a,addr:a,pool:isIronAddr(a)?"IronPool":"Independent",auto:true})}}));
   return out}
 const poolGroups=()=>S.wgroups.filter(g=>g.addrs.some(isIronAddr)),watchGroups=()=>S.wgroups;
@@ -1802,7 +1803,7 @@ const shortA=a=>a.length>16?a.slice(0,7)+"..."+a.slice(-6):a;
 const r8=x=>Math.round(x*1e8)/1e8;
 const csvTime=v=>{v=(v||"").trim();if(!v)return undefined;if(/^\d+(\.\d+)?$/.test(v))return tms(Number(v));let n=v.replace(" ","T");if(!/[zZ]$|[+-]\d\d:?\d\d$/.test(n))n+="Z";const t=Date.parse(n);return isNaN(t)?undefined:t};
 const calTracked=()=>{const t=new Set();S.cals.forEach(c=>c.addrs.forEach(r=>t.add(r.addr)));return t};
-const chainTracked=()=>{const t=calTracked();S.addresses.forEach(a=>{if(a.addr)t.add(a.addr)});S.wgroups.forEach(g=>g.addrs.forEach(a=>t.add(a)));S.rigs.list.forEach(r=>{if(r.addr)t.add(r.addr)});return t};
+const chainTracked=()=>{const t=calTracked();S.addresses.forEach(a=>{if(a.addr)t.add(a.addr)});S.wgroups.forEach(g=>g.addrs.forEach(a=>t.add(a)));return t};
 function calForget(list){
   const keep=chainTracked();
   list.forEach(a=>{if(keep.has(a))return;delete S.cal.txs[a];delete S.cal.oth[a];delete S.cal.solo[a];delete S.cal.soloN[a];delete S.cal.soloH[a]});
@@ -2831,7 +2832,7 @@ function chainToAAD(){
 function aaUniverse(){
   const set=new Set();
   const add=a=>{if(typeof a==="string"&&/^north1[a-z0-9]{20,}$/i.test(a))set.add(a)};
-  S.addresses.forEach(x=>add(x.addr));S.wgroups.forEach(g=>g.addrs.forEach(add));S.rigs.list.forEach(r=>add(r.addr));
+  S.addresses.forEach(x=>add(x.addr));S.wgroups.forEach(g=>g.addrs.forEach(add));
   Object.values(S.poolwatch||{}).forEach(l=>l.forEach(add));
   mnPools().forEach(p=>add(p.addr));
   Object.values(MN.data).forEach(D=>Object.keys(D.m||{}).forEach(add));
@@ -3022,7 +3023,7 @@ $("agform").onsubmit=e=>{e.preventDefault();const v=$("agname").value.trim();if(
 function aiClose(){const p=$("aipop");if(p)p.remove()}
 function aiRefreshViews(){
   for(const f of[renderAddrs,renderPool,renderRigs,renderCal,renderPoolsTab,aaRender,txRender,blRender,mnRender,renderAG]){try{f()}catch(e){}}}
-const ownAddr=a=>S.addresses.some(w=>w.addr===a)||S.wgroups.some(g=>g.addrs.includes(a))||S.rigs.list.some(r=>r.addr===a);
+const ownAddr=a=>S.addresses.some(w=>w.addr===a)||S.wgroups.some(g=>g.addrs.includes(a));
 async function aiPop(a){
   aiClose();const base=explorerBase();
   const lab=S.addresses.find(w=>w.addr===a&&w.label);
@@ -3263,7 +3264,7 @@ try{localStorage.removeItem("truenorth-chain-txs-v1");localStorage.removeItem("t
 async function runPool(items,n,fn){let i=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const it=items[i++];await fn(it)}}))}
 const txSay=t=>{const el=$("txstat");if(el)el.textContent=t};
 const txIndexAddrs=()=>[...new Set([...txAllAddrs(),...mnPools().map(p=>p.addr)])];
-function txAllAddrs(){return[...new Set([...S.addresses.map(a=>a.addr),...S.wgroups.flatMap(g=>g.addrs),...S.rigs.list.map(r=>r.addr)].filter(Boolean))]}
+function txAllAddrs(){return[...new Set([...S.addresses.map(a=>a.addr),...S.wgroups.flatMap(g=>g.addrs)].filter(Boolean))]}
 function txScope(){
   const g=$("txgroup").value,a=$("txaddr").value,all=txAllAddrs();
   if(a)return[a];
@@ -3457,7 +3458,7 @@ $("txbody").addEventListener("click",async e=>{
 let RIGDB={},rigLoaded=false;
 const rigId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 async function loadRigs(){
-  const P=S.pool,addrs=[...new Set([...S.rigs.list.filter(r=>r.pool==="IronPool").map(r=>r.addr),...S.wgroups.flatMap(g=>g.addrs).filter(a=>!rigRec(a))])];
+  const P=S.pool,addrs=[...new Set(S.wgroups.flatMap(g=>g.addrs))];
   if(!P.url||!addrs.length){rigLoaded=true;return}
   let i=0;const run=async()=>{while(i<addrs.length){const a=addrs[i++];RIGDB[a]=await getJson(P.url.split("{address}").join(encodeURIComponent(a)))}};
   await Promise.all(Array.from({length:Math.min(6,addrs.length)},run));rigLoaded=true}
