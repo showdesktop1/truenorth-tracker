@@ -3106,7 +3106,7 @@ async function aiPop(a){
   wrap.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:2000;padding:12px";
   const card=document.createElement("div");card.style.cssText="background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:16px;width:min(740px,96vw);max-height:92vh;overflow:auto";
   card.innerHTML=`<div style="display:flex;align-items:flex-start;gap:10px"><b style="font-size:1.05rem;flex:1" id="aiTitle">${ST.nick?esc(ST.nick):"Address"}</b><button class="ghost" type="button" id="aiclose" aria-label="Close">\u2715</button></div>
-    <p style="word-break:break-all;margin:8px 0"><small>${esc(a)}</small> ${addrTabs(a)}</p>
+    <p style="word-break:break-all;margin:8px 0;font-size:.88rem">${esc(a)} ${addrTabs(a)}</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><label style="flex:1;min-width:200px;margin:0">Nickname<input id="aiNick" maxlength="40" autocomplete="off" value="${esc(ST.nick)}"></label><label style="flex:2;min-width:240px;margin:0">Hover Note<input id="aiNote" maxlength="300" autocomplete="off" placeholder="Shown when you hover over the nickname" value="${esc(ST.note)}"></label></div>
     <div id="aiInfo" style="margin-top:10px"></div>
     <label style="margin-top:10px;display:block">Extra Notes<div class="rted" id="aiX" contenteditable="true" style="min-height:130px"></div></label>
