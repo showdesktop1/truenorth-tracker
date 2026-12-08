@@ -1,0 +1,83 @@
+name: Update data and publish site
+
+# Reads the newest blocks, adds them to the data that is already live on the site, and publishes the whole site again.
+# The data is published as a Pages artifact, so nothing is committed back to the repository for each update.
+# It runs when the code changes, every 15 minutes as a backup, and whenever something calls it from outside
+# (see the README: a timer service can call it every minute or two).
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start from the data that is live on the site
+        run: node collector/fetchlive.js data "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/"
+      - name: Fingerprint before
+        id: before
+        run: echo "h=$(node collector/dirhash.js data)" >> "$GITHUB_OUTPUT"
+      - name: Read new blocks
+        run: node collector/update.js --data data --max 400 --minutes 3
+      - name: Check whether the pool websites are due
+        id: due
+        run: echo "pools=$(node collector/pools-due.js data 600)" >> "$GITHUB_OUTPUT"
+      - name: Read the pool's block and payment history
+        if: steps.due.outputs.pools == 'yes'
+        continue-on-error: true
+        run: node collector/poolsite.js --data data
+      - name: Read the Polarka and AriaPool websites
+        if: steps.due.outputs.pools == 'yes'
+        continue-on-error: true
+        run: node collector/poolstats.js --data data
+      - name: Record the pool read
+        if: steps.due.outputs.pools == 'yes'
+        run: node collector/pools-due.js data 600 mark
+      - name: Fingerprint after
+        id: after
+        run: echo "h=$(node collector/dirhash.js data)" >> "$GITHUB_OUTPUT"
+      - name: Decide whether to publish
+        id: go
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] || [ "${{ steps.before.outputs.h }}" != "${{ steps.after.outputs.h }}" ] || [ "${{ steps.due.outputs.pools }}" = "yes" ]; then
+            echo "publish=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=no" >> "$GITHUB_OUTPUT"; echo "Nothing new to publish."
+          fi
+      - name: Build the site folder
+        if: steps.go.outputs.publish == 'yes'
+        run: |
+          mkdir _site
+          cp index.html supabase.js _site/
+          cp -r data _site/data
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+        if: steps.go.outputs.publish == 'yes'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.go.outputs.publish == 'yes'
+        with:
+          path: _site
+      - name: Publish
+        id: deploy
+        if: steps.go.outputs.publish == 'yes'
+        uses: actions/deploy-pages@v4
