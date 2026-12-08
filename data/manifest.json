@@ -1,8 +1,8 @@
 {
  "v": 2,
- "tip": 40876,
- "tipHash": "c226a1fe74b6a5a160b50303fd5f2014ca71354dbe456275b1ee1375f5d2e8bf",
- "generated": 1796687466,
+ "tip": 40954,
+ "tipHash": "a7dde62c3a3c9e35ac13206b455869f436ae171a5854f687d8a02e67bc693ad1",
+ "generated": 1796688433,
  "shardSize": 5000,
  "shards": [
   {
@@ -81,17 +81,17 @@
    "file": "chain-0008.json",
    "from": 40000,
    "to": 44999,
-   "txs": 990,
-   "bytes": 158114,
-   "hash": "bc9e31761632",
+   "txs": 1079,
+   "bytes": 172082,
+   "hash": "c536c3dc71c9",
    "complete": false
   }
  ],
  "tags": {
   "file": "tags.json",
-  "tip": 40876,
-  "bytes": 499632,
-  "hash": "8a75f4ae0e8c"
+  "tip": 40954,
+  "bytes": 500974,
+  "hash": "cb61eaf6adaf"
  },
  "poolsite": {
   "blocks": {
