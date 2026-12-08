@@ -77,7 +77,24 @@ jobs:
         if: steps.go.outputs.publish == 'yes'
         with:
           path: _site
+      # GitHub sometimes does not list the just-uploaded page artifact for a few seconds, so the publish step is tried up to three times.
       - name: Publish
         id: deploy
         if: steps.go.outputs.publish == 'yes'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Wait, then publish again
+        id: deploy2
+        if: steps.go.outputs.publish == 'yes' && steps.deploy.outcome == 'failure'
+        run: sleep 20
+      - name: Publish (second try)
+        id: deploy3
+        if: steps.go.outputs.publish == 'yes' && steps.deploy.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Wait again
+        if: steps.go.outputs.publish == 'yes' && steps.deploy.outcome == 'failure' && steps.deploy3.outcome == 'failure'
+        run: sleep 40
+      - name: Publish (third try)
+        if: steps.go.outputs.publish == 'yes' && steps.deploy.outcome == 'failure' && steps.deploy3.outcome == 'failure'
         uses: actions/deploy-pages@v4
