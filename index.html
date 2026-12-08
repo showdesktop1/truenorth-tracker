@@ -1440,7 +1440,7 @@ const moveOpts=sec=>'<option value="">Move to tab…</option>'+TABS.filter(t=>t[
 function setupMove(){
   const secs=[...document.querySelectorAll("main > section")];
   secs.forEach(sec=>{
-    secPanels(sec).forEach(p=>{const h=p.querySelector("h2");if(!h)return;p.dataset.k=h.textContent.trim();p.dataset.home=sec.id;
+    [...new Set([...secPanels(sec),...[$("minerspanel")].filter(x=>x&&sec.contains(x))])].forEach(p=>{const h=p.querySelector("h2");if(!h||h.querySelector(":scope > .ud"))return;p.dataset.k=h.textContent.trim();p.dataset.home=sec.id;
       h.style.display="flex";h.style.justifyContent="flex-start";h.style.gap="8px";h.style.alignItems="center";
       const hk="panel:"+sec.id+"|"+p.dataset.k,off=!!S.layout.hide[hk];p.dataset.hk=hk;
       h.insertAdjacentHTML("afterbegin",`<span class="ud owner-only lay"><button class="ghost" data-m="-1" aria-label="Move section up">▲</button><button class="ghost" data-m="1" aria-label="Move section down">▼</button></span><span class="lay owner-only"><button class="ghost" data-ho="${esc(hk)}" title="Hide this section from other people" aria-label="Hide this section from other people" aria-pressed="${!!(S.layout.pubhide||{})[hk]}">${(S.layout.pubhide||{})[hk]?"\u{1F648}":"\u{1F441}"}</button></span><span class="lay owner-only"><select data-pt="${esc(hk)}" aria-label="Move this section to another tab" style="width:auto;max-width:150px;padding:2px 4px;font-size:.8rem">${moveOpts(sec)}</select></span><span class="mv"><button class="ghost" data-t="${esc(hk)}" aria-label="Show or hide section">${off?"▸":"▾"}</button></span>`);
