@@ -68,6 +68,17 @@ async function run(dir, f) {
     };
   } else console.log("ariapool: could not be read, keeping the old copy");
 
+  // Every AriaPool block seen so far, kept apart from the small copy above: [height, time, status (0 pending, 1 confirmed, 2 orphaned), finder].
+  // The site names the finder in short form, and the newest blocks are all it lists, so this file grows from here on.
+  if (as) {
+    const more = await get(ARIA + "blocks?limit=1000", f);
+    const rows = Array.isArray(more) && more.length > (Array.isArray(ab) ? ab.length : 0) ? more : (Array.isArray(ab) ? ab : (ab && ab.blocks) || []);
+    const bf = path.join(dir, "aria-blocks.json"), prev = load(bf) || { v: 1, items: [] }, map = new Map(prev.items.map(b => [b[0], b]));
+    rows.forEach(b => { if (typeof b.height === "number") map.set(b.height, [b.height, b.found_at, b.orphaned ? 2 : b.confirmed ? 1 : 0, b.finder || ""]); });
+    const body = JSON.stringify({ v: 1, items: [...map.values()].sort((x, y) => y[0] - x[0]) });
+    if (!prev.items.length || JSON.stringify({ v: 1, items: prev.items }) !== body) fs.writeFileSync(bf, body);
+  }
+
   const [is, ip, ia] = await Promise.all([get(IRON + "stats", f), get(IRON + "payments", f), get(IRON + "paid-addresses", f)]);
   if (is) out.ironpool = { stats: is, total_paid: ip && typeof ip.total_paid === "number" ? ip.total_paid : (old.ironpool && old.ironpool.total_paid), paid_addresses: Array.isArray(ia) ? ia.length : (old.ironpool && old.ironpool.paid_addresses) };
   else console.log("ironpool: could not be read, keeping the old copy");

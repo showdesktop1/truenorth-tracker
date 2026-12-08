@@ -24,7 +24,7 @@ const get = async name => {
   try {
     for (const n of names) { const t = await get(n); JSON.parse(t); got.set(n, t); }
   } catch (e) { console.log("Could not read all live files (" + e.message + "); using the saved copy."); return; }
-  for (const n of ["poolstats.json", "runs.json"]) { try { const t = await get(n); JSON.parse(t); got.set(n, t); } catch (e) { /* optional */ } }
+  for (const n of ["poolstats.json", "runs.json", "aria-blocks.json"]) { try { const t = await get(n); JSON.parse(t); got.set(n, t); } catch (e) { /* optional */ } }
   fs.mkdirSync(dir, { recursive: true });
   for (const [n, t] of got) fs.writeFileSync(path.join(dir, n), t);
   fs.writeFileSync(path.join(dir, "manifest.json"), text);
