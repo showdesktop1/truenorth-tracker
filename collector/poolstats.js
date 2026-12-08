@@ -8,6 +8,7 @@ const path = require("path");
 
 const POLARKA = "https://pool.polarka.org/v1/";
 const ARIA = "https://pool.ariabrain.com/north-api/";
+const IRON = "https://ironpoolmining.com/";
 const POLARKA_MAIN = "north1z69c9luhsqcglz5w7lhv8szt6wr47z4crczdzmkc0k0qdw4k5hpjq4efs28";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -52,7 +53,7 @@ const top = o => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).map(x => x[
 
 async function run(dir, f) {
   const now = Math.floor(Date.now() / 1000), file = path.join(dir, "poolstats.json"), old = load(file) || {};
-  const out = { v: 1, generated: now, polarka: old.polarka || null, ariapool: old.ariapool || null, miners: old.miners || { polarka: {}, ariapool: {} } };
+  const out = { v: 1, generated: now, polarka: old.polarka || null, ariapool: old.ariapool || null, ironpool: old.ironpool || null, miners: old.miners || { polarka: {}, ariapool: {} } };
 
   const [ps, pp, pb] = await Promise.all([get(POLARKA + "stats", f), get(POLARKA + "pool", f), get(POLARKA + "blocks", f)]);
   if (ps && pp) out.polarka = { stats: ps, pool: pp, blocks: ((pb && pb.blocks) || []).slice(0, 50).map(b => [b.height, b.time, b.accepted ? 1 : 0, (b.hash || "").slice(0, 8)]) };
@@ -66,6 +67,10 @@ async function run(dir, f) {
       payments: ap ? { count: ap.count, total_paid: ap.total_paid, items: (ap.payments || []).slice(0, 50).map(p => [p.ts, p.amount, p.address, (p.tx || "").slice(0, 12)]) } : (old.ariapool && old.ariapool.payments) || null
     };
   } else console.log("ariapool: could not be read, keeping the old copy");
+
+  const [is, ip, ia] = await Promise.all([get(IRON + "stats", f), get(IRON + "payments", f), get(IRON + "paid-addresses", f)]);
+  if (is) out.ironpool = { stats: is, total_paid: ip && typeof ip.total_paid === "number" ? ip.total_paid : (old.ironpool && old.ironpool.total_paid), paid_addresses: Array.isArray(ia) ? ia.length : (old.ironpool && old.ironpool.paid_addresses) };
+  else console.log("ironpool: could not be read, keeping the old copy");
 
   // the miners each pool has paid in the last 3 days (their own pages would need an address typed in)
   const rec = recent(dir, 3);
