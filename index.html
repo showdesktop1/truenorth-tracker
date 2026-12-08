@@ -723,14 +723,20 @@ function siteEff(){
     if(Array.isArray(c.panels))L.panels[id]=c.panels;
     Object.assign(L.hide,c.hide||{});Object.assign(L.pubhide,c.pubhide||{});Object.assign(L.view,c.view||{});Object.assign(L.hcols,c.hcols||{});L.colorder=Object.assign(L.colorder||{},c.colorder||{});
     ["blocks","statorder","ptorder"].forEach(k=>{if(c[k]!==undefined)L[k]=c[k]})});
-  const d=SITE2&&SITE2.data;if(d)["sources","pools","p2pPools","poolinfo","scan"].forEach(k=>{if(d[k]!==undefined)E[k]=d[k]});
+  const d=SITE2&&SITE2.data;if(d)["sources","pools","p2pPools","poolinfo","scan"].forEach(k=>{if(d[k]!==undefined)E[k]=k==="poolinfo"?Object.assign({},E.poolinfo||{},d[k]):d[k]});
   if(SITE2&&Array.isArray(SITE2.taborder))L.taborder=SITE2.taborder;
   return E}
 function applySite(){
   const SITE=siteEff();
   renamePoolsKeys(S.layout);if(SITE&&SITE.layout)renamePoolsKeys(SITE.layout);
   if(!IS_OWNER&&LINKSITE&&LINKSITE.v===1&&Array.isArray(LINKSITE.links)){S.links=clone(LINKSITE.links);S.layout.lcats=clone(LINKSITE.lcats||[])}
-  if(IS_OWNER||!SITE||SITE.v!==1)return;
+  if(IS_OWNER){ // pool descriptions that this copy lacks come back from what was published, or from the copy this browser kept before a sync. Nothing here is overwritten.
+    let bk=null;try{bk=JSON.parse(localStorage.getItem("truenorth-before-sync-v1")||"null")}catch(e){}
+    let ch=false;S.poolinfo=S.poolinfo||{};
+    [SITE&&SITE.poolinfo,bk&&bk.poolinfo].forEach(src=>{if(!src||typeof src!=="object")return;Object.keys(src).forEach(k=>{const o=src[k];if(!o||typeof o!=="object")return;const l=S.poolinfo[k];
+      if(!l){S.poolinfo[k]=clone(o);ch=true}else{if(!l.desc&&o.desc&&!l.cleared){l.desc=o.desc;ch=true}if(!l.web&&o.web&&!l.cleared){l.web=o.web;ch=true}}})});
+    if(ch)setTimeout(()=>{try{save()}catch(e){}},3000);return}
+  if(!SITE||SITE.v!==1)return;
   const L=SITE.layout||{};
   S.layout.hide=Object.assign(clone(L.hide||{}),S.layout.hide||{}); // collapsing is each person's own; the published state is where they start
   S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);S.layout.ptorder=clone(L.ptorder||[]);S.layout.taborder=clone(L.taborder||[]);S.layout.pubhide=clone(L.pubhide||{});S.layout.colorder=clone(L.colorder||{});S.layout.panelTab=clone(L.panelTab||{});
@@ -2815,7 +2821,7 @@ function renderPoolsTab(){
       const tip=r.mem.map(m=>shortA(m.a)+(S.nicks[m.a]?"  "+S.nicks[m.a]:"")).join("\n");
       return `<tr${tint(gColor(r.g))} title="${esc(tip)}"><td><b>${esc(r.g.name||"Group")}</b> <small>combined, ${fmt(r.mem.length,0)} addresses</small></td>${ic}${ptN(v.n,I0)}${ptN(v.paid,nf)}${ptN(v.bal,nf)}${ptN(v.recv,nf)}${ptN(v.sent,nf)}${ptN(v.indb,I0)}${ptN(v.indn,nf)}${dcell(v.bvp,pvsCls(v.bvp),PCT)}${PSK?ptN(v.spaid,nf)+ptN(v.sowed,nf):""}${tcell(v.first,r.ftx)}${tcell(v.last,r.ltx)}</tr>`};
     const body=rows.map(r=>r.grp?grpHtml(r):(()=>{const c=calc(r);return `<tr${tint(GC[r.a])}><td>${ptCell(r.a,k)}</td>${IRON?ipCols(r.a):""}${ptN(r.n||undefined,I0)}${ptN(c.paid,nf)}${ptN(c.bal,nf)}${ptN(adv(r.a,"recv"),nf)}${ptN(adv(r.a,"sent"),nf)}${ptN(c.ib,I0)}${ptN(c.indn,nf)}${dcell(c.bvp,pvsCls(c.bvp),PCT)}${PSK?ptN(psAmt(PSK,r.a).paid,nf)+ptN(psAmt(PSK,r.a).owed,nf):""}${tcell(r.first,r.ftx)}${tcell(r.last,r.tx)}</tr>`})()).join("");
-    const PV=poolV(Object.assign({},poolFind(P.name),{addr:P.addr||undefined})),PD=((S.poolinfo||{})[String(P.name||"").toLowerCase().trim()]||{}).desc,info=`${PD?`<p style="margin:6px 0;white-space:pre-wrap">${esc(PD)}</p>`:""}<p style="margin:6px 0;font-size:.88rem">${PV.addr}</p><table class="dense" style="width:auto;max-width:100%;margin:6px 0 10px"><tbody>${popRows("pool",PV,false)}</tbody></table>${siteTable(Object.assign({},poolFind(P.name),{addr:P.addr||undefined}),false,false)}`;
+    const PV=poolV(Object.assign({},poolFind(P.name),{addr:P.addr||undefined})),PD=((S.poolinfo||{})[String(P.name||"").toLowerCase().trim()]||{}).desc,info=`${PD?`<p style="margin:6px 0;white-space:pre-wrap">${esc(PD)}</p>`:""}<p style="margin:6px 0;font-size:.88rem">${PV.addr}</p>${sideBySide(`<table class="dense" style="width:auto;max-width:100%"><tbody>${popRows("pool",PV,false)}</tbody></table>`,siteTable(Object.assign({},poolFind(P.name),{addr:P.addr||undefined}),false))}`;
     const chk=(w,l)=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0 16px 0 0;font-size:.85rem"><input type="checkbox" data-pthide="${esc(k)}|${w}"${h[w]?" checked":""} style="width:auto;margin:0">${l}</label>`;
     const LL=TX.by[P.addr],sub=`${fmt(list.length,0)} address${list.length===1?"":"es"}${D?(P.p2p?` from ${fmt(D.done.length,0)} blocks found by this pool`:` from ${fmt(D.done.length,0)} payout transactions`):""}${LL&&!LL.err&&LL.count>LL.ids.length?` \u00b7 the explorer lists ${fmt(LL.ids.length,0)} of ${fmt(LL.count,0)} transactions of this address`:""}${view.length!==list.length?` \u00b7 ${fmt(view.length,0)} shown`:""}`;
     const head=`<div style="display:flex;align-items:center;gap:8px"><button class="ghost" data-ptcol="${esc(k)}" aria-label="Show or hide this pool">${collapsed?"\u25b8":"\u25be"}</button><span class="ud owner-only lay"><button class="ghost" data-ptmv="${esc(k)}|-1"${pi===0?" disabled":""} aria-label="Move up">\u25b2</button><button class="ghost" data-ptmv="${esc(k)}|1"${pi===pools.length-1?" disabled":""} aria-label="Move down">\u25bc</button></span><h2 style="margin:0;flex:1">${poolNameLink(P.name,P.name)}</h2></div>${collapsed?"":`<p style="margin:2px 0 8px"><small style="color:var(--muted)">${sub}</small></p>`}`;
@@ -3184,10 +3190,12 @@ let PSTAT=null;
 async function loadPoolStats(){
   try{const x=await fetch("data/poolstats.json?t="+Math.floor(Date.now()/60000));if(!x.ok)return;const d=await x.json();if(PSTAT&&PSTAT.generated===d.generated)return;PSTAT=d;
     try{renderPoolsTab()}catch(e){}}catch(e){}}
-const psSiteKind=P=>P&&!P.p2p?(/polarka/i.test(String(P.name||""))?"polarka":/ariapool/i.test(String(P.name||""))?"ariapool":/ironpool/i.test(String(P.name||""))?"ironpool":null):null;
+const psSiteKind=P=>P&&P.P2?"p2p":P&&!P.p2p?(/polarka/i.test(String(P.name||""))?"polarka":/ariapool/i.test(String(P.name||""))?"ariapool":/ironpool/i.test(String(P.name||""))?"ironpool":null):null;
 function siteTable(F,editing,wide){
-  const V=psPoolRows(F),has=Object.values(V).some(x=>x!==undefined);if(!psSiteKind(F)||(!has&&!editing))return"";
-  return `<p style="margin:10px 0 4px"><b>From the Pool's Website</b> <small style="color:var(--muted)">Read from the pool's own website, not from the chain.</small></p><table class="dense" style="width:${wide?"100%":"auto;max-width:100%"};margin:0 0 10px"><tbody>${has||editing?popRows("site",V,editing):""}</tbody></table>`}
+  const V=psPoolRows(F),has=Object.values(V).some(x=>x!==undefined),k=psSiteKind(F);if(!k||(!has&&!editing))return"";
+  const cap=k==="p2p"?"Recent Activity":"From the Pool's Website",note=k==="p2p"?"Counted from the last 720 blocks of the chain. This pool has no website.":"Read from the pool's own website, not from the chain.";
+  return `<div style="flex:1 1 340px;min-width:0"><p style="margin:0 0 4px"><b>${cap}</b><br><small style="color:var(--muted)">${note}</small></p><table class="dense" style="width:100%;margin:0 0 10px"><tbody>${popRows("site",V,editing)}</tbody></table></div>`}
+const sideBySide=(a,b)=>`<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;margin:6px 0 10px"><div>${a}</div>${b}</div>`;
 const psKind=P=>P&&!P.p2p?(/polarka/i.test(String(P.name||""))?"polarka":/ariapool/i.test(String(P.name||""))?"ariapool":null):null;
 const psMiner=(kind,a)=>PSTAT&&PSTAT.miners&&PSTAT.miners[kind]?PSTAT.miners[kind][a]:undefined;
 function psAmt(kind,a){const m=psMiner(kind,a);if(!m)return{};
@@ -3196,6 +3204,12 @@ function psAmt(kind,a){const m=psMiner(kind,a);if(!m)return{};
 function psAria(a){const m=psMiner("ariapool",a);if(!m)return null;const w=typeof m.active_workers==="number"?m.active_workers:undefined;
   return{cm:w,hr:typeof m.hashrate==="number"?m.hashrate:undefined,on:w===undefined?undefined:w>0}}
 function psPoolRows(F){
+  if(F&&F.P2){ // NorthP2Pool has no website: its own activity over the last 720 blocks, from the chain
+    const tip=CH&&CH.tip,W=720;if(typeof tip!=="number"||!BL.all)return{};
+    const nm=String(F.name).toLowerCase(),rows=(BL.rows||[]).filter(r=>r.type!=="address"&&String(r.who||"").toLowerCase()===nm&&r.h>tip-W);
+    const D=P2P.data[F.P2.name]||{},have=rows.filter(r=>D.b&&D.b[r.h]),set=new Set();have.forEach(r=>D.b[r.h].forEach(x=>{if(x&&x[0])set.add(x[0])}));
+    return{psBlocks:`${fmt(rows.length,0)} <small>of the last ${fmt(W,0)} blocks (${fmtH2(rows.length/W*100)}%)</small>`,
+      psMiners:rows.length?`${fmt(set.size,0)} <small>${have.length<rows.length?`addresses paid in ${fmt(have.length,0)} of its ${fmt(rows.length,0)} blocks read so far`:"addresses paid in those blocks"}</small>`:undefined}}
   const kind=psSiteKind(F);if(!kind||!PSTAT||!PSTAT[kind])return{};
   const D=PSTAT[kind],base=explorerBase(),when=t=>typeof t==="number"?" · "+esc(fmtTsS(t*1000)):"",blk=(h,t)=>typeof h==="number"?xlink(base+"/block-height/"+h,fmt(h,0))+when(t):undefined;
   const amt=v=>{const x=parseFloat(v);return isFinite(x)?esc(nf(x)):undefined},pct=v=>typeof v==="number"?fmtH2(v)+"%":"–";
@@ -3261,7 +3275,7 @@ async function poolPop(name){
   const pks=[...new Set((F.P2?[F.P2.name,F.P2.tag,...(F.P2.aliases||[])]:[nm]).filter(Boolean).map(x=>String(x).toLowerCase()))];
   const wrap=document.createElement("div");wrap.id="aipop";wrap.setAttribute("role","dialog");wrap.setAttribute("aria-modal","true");
   wrap.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:2000;padding:12px";
-  const card=document.createElement("div");card.style.cssText="background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:16px;width:min(640px,96vw);max-height:92vh;overflow:auto";
+  const card=document.createElement("div");card.style.cssText="background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:16px;width:min(1100px,96vw);max-height:92vh;overflow:auto";
   card.innerHTML=`<div style="display:flex;align-items:flex-start;gap:10px"><button class="ghost" type="button" id="ppclose" aria-label="Close">\u2715</button><b style="font-size:1.05rem">${esc(nm)}</b></div>
     ${site?`<p style="margin:8px 0">${xlink(site,"Pool Website")}</p>`:""}
     ${pinf.desc?`<p style="margin:6px 0;white-space:pre-wrap">${esc(pinf.desc)}</p>`:""}
@@ -3274,9 +3288,9 @@ async function poolPop(name){
   card.querySelector("#ppNote").oninput=e=>{S.poolnotes=S.poolnotes||{};const v=e.target.value;if(v.trim())S.poolnotes[PK]=v;else delete S.poolnotes[PK];save()};
   const sv=card.querySelector("#ppSaveInfo");if(sv)sv.onclick=()=>{const w=card.querySelector("#ppWeb").value.trim(),d=card.querySelector("#ppDesc").value.trim(),m=card.querySelector("#ppInfoMsg");
     if(w&&!safeUrl(w)){m.textContent="The link must start with http:// or https://";return}
-    S.poolinfo=S.poolinfo||{};if(w||d)S.poolinfo[PK]={web:w,desc:d};else delete S.poolinfo[PK];save();renderPoolsTab();m.textContent="Publishing\u2026";Promise.resolve(window.publishData&&window.publishData(true)).catch(()=>{}).then(()=>poolPop(nm))};
+    S.poolinfo=S.poolinfo||{};S.poolinfo[PK]=(w||d)?{web:w,desc:d}:{web:"",desc:"",cleared:1};save();renderPoolsTab();m.textContent="Publishing\u2026";Promise.resolve(window.publishData&&window.publishData(true)).catch(e=>String(e&&e.message||e)).then(async r=>{await poolPop(nm);if(r&&r!=="Published \u2713")ask("Saved here, but not published for everyone: "+r,false)})};
   const st={editing:false};
-  const info=()=>{const V=poolV(F),el=card.querySelector("#ppInfo");if(el)el.innerHTML=`<p style="margin:8px 0;font-size:.88rem">${V.addr}</p><table class="dense" style="width:100%"><tbody>${popRows("pool",V,st.editing)}</tbody></table>${siteTable(F,st.editing,true)}${popBar(st.editing)}`};
+  const info=()=>{const V=poolV(F),el=card.querySelector("#ppInfo");if(el)el.innerHTML=`<p style="margin:8px 0;font-size:.88rem">${V.addr}</p>${sideBySide(`<table class="dense" style="width:auto"><tbody>${popRows("pool",V,st.editing)}</tbody></table>`,siteTable(F,st.editing))}${popBar(st.editing)}`};
   popWire(card,"pool",st,()=>{info();try{renderPoolsTab()}catch(e){}});
   info();
   if(!BL.all)blAll().catch(()=>{}).then(()=>info());
