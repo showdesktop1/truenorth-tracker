@@ -3285,7 +3285,7 @@ async function poolPop(name){
   const pks=[...new Set((F.P2?[F.P2.name,F.P2.tag,...(F.P2.aliases||[])]:[nm]).filter(Boolean).map(x=>String(x).toLowerCase()))];
   const wrap=document.createElement("div");wrap.id="aipop";wrap.setAttribute("role","dialog");wrap.setAttribute("aria-modal","true");
   wrap.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:2000;padding:12px";
-  const card=document.createElement("div");card.style.cssText="background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:16px;width:min(648px,96vw);max-height:92vh;overflow:auto";
+  const card=document.createElement("div");card.style.cssText="background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:16px;width:min(740px,96vw);max-height:92vh;overflow:auto";
   card.innerHTML=`<div style="display:flex;align-items:flex-start;gap:10px"><button class="ghost" type="button" id="ppclose" aria-label="Close">\u2715</button><b style="font-size:1.05rem">${esc(nm)}</b></div>
     ${site?`<p style="margin:8px 0">${xlink(site,"Pool Website")}</p>`:""}
     ${pinf.desc?`<p style="margin:6px 0;white-space:pre-wrap">${esc(pinf.desc)}</p>`:""}
