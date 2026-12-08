@@ -277,7 +277,7 @@ button[data-blx]{align-self:flex-start}
     <div class="row" style="margin:0"><button class="btn" id="calbtn" type="button">Refresh</button></div>
     <div id="calstat" class="calstat"></div>
     <details class="note"><summary>About This Section</summary>
-      <p><small>Each box shows the NORTH an address received that day, from three online sources and no chain file. Solo block rewards come from the explorer's list of every block since the first. IronPool payouts come from IronPool's payment history. Anything else, such as another pool's payouts or transfers, is read from the explorer's transaction list for the address, which only lists a limited number of transactions.<br>The thin column beside each address labels the two lines in every box: B: is how many blocks the address found that day, counting solo blocks from the explorer's block list and blocks found through IronPool from its block history, and N: is the NORTH received.<br>Transactions where the address also spends coins are skipped, so change sent back to it is not counted as earnings. Days use your local time and weeks run Sunday to Saturday. The first week is the one NORTH launched in, Oct 11 2026.<br>The graph under the list shows the running total of NORTH over the dates you pick, one line per address and one for all of them. Hover over it for the numbers on a day. It starts from whatever the address had earned before the From date, and ▾ hides it.<br>Use ▲ and ▼ to move through the weeks. The + and − buttons under ▲ add or remove a week at the top, and the ones above ▼ do the same at the bottom.<br>The list above each calendar shows each address's lifetime total, its average per day, per 7 days and per 28 days, and its best and worst day, once by blocks and once by NORTH. Lifetime Total covers everything since launch. The averages and the best and worst days use the dates you pick, and each average only counts the days, 7-day periods or 28-day periods that had results. The 7-day and 28-day periods are counted forward from the From date, so the last one may be shorter. Average, Best Day and Worst Day can each be hidden with the ◂ arrow on their heading and shown again with ▸, like the groups in the IronPool breakdown. Every figure shows both blocks (B:) and NORTH (N:). The worst day is the lowest day that had any blocks or earnings, since an idle day would always be the lowest.<br>Use + at the bottom to add another calendar, ✕ beside a calendar's name to remove it, and ▾ to hide it.</small></p>
+      <p><small>Each box shows the NORTH an address received that day, worked out from the chain data: every transaction that paid it, block rewards included. Money an address sends back to itself as change is not counted. An address the chain has never seen is flagged below the list.</small></p>
     </details>
     <div id="calroot"></div>
     <div style="margin-top:12px;display:flex;align-items:center;gap:8px"><button class="btn" id="caladd" type="button" title="Add another calendar" aria-label="Add another calendar">+</button><small style="color:var(--muted)">Add another calendar</small></div>
@@ -798,7 +798,7 @@ function isDark(){const t=S.layout&&S.layout.theme;return t==="dark"||(t!=="ligh
 function applyTheme(){const d=isDark();document.documentElement.setAttribute("data-theme",d?"dark":"light");const b=$("themebtn");if(b){b.textContent="Dark Mode: "+(d?"On":"Off");b.setAttribute("aria-pressed",String(d))}}
 $("themebtn").onclick=()=>{S.layout.theme=isDark()?"light":"dark";applyTheme();save()};
 try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(!S.layout.theme)applyTheme()})}catch(e){}
-function renderAll(){buildTabs();[applyTheme,renderPoolsTab,fillPool,fillLive,renderLive,renderLinks,renderNotes,renderChain,renderPools,renderLatest,renderStats,renderChainNote,renderRigs,renderCal,renderAG].forEach(f=>{try{f()}catch(e){report(e,f.name)}})}
+function renderAll(){buildTabs();[applyTheme,renderPoolsTab,fillPool,fillLive,renderLive,renderLinks,renderNotes,renderChain,renderPools,renderLatest,renderStats,renderChainNote,renderCal,renderAG].forEach(f=>{try{f()}catch(e){report(e,f.name)}})}
 
 const today=()=>new Date().toISOString().slice(0,10);
 function endNoteEdit(){editNote=null;$("nbtn").textContent="Save Note";$("ncancel").hidden=true;$("nform").reset();rtSet($("nbody"),"")}
@@ -835,11 +835,12 @@ function arr(k,x,extra="",a="▲",b="▼"){return `<button class="ghost" data-mv
 let addrSort={k:"",d:-1};const ADB={},TXT={};
 function addrFull(a){return addrLink(a)}
 function blockTotal(a){
-  if(!(S.cal.soloFor||[]).includes(a))return undefined;
-  let t=0;const n=S.cal.soloN[a];if(n)Object.values(n).forEach(v=>{t+=v});
-  const ai=S.blocks.addrs.indexOf(a);
-  if(ai>=0)Object.values(S.blocks.seen).forEach(b=>{if(b[0]===ai)t++});
+  if(!CHI)return undefined;
+  let t=0;Object.values(calDaysFor(a).n).forEach(v=>{t+=v});
   const v=aaBlocks(a);return v===undefined?t:Math.max(v,t)}
+function offChainNote(list){
+  const none=[...new Set(list)].filter(a=>a&&ADB[a]&&ADB[a].none);
+  return none.length?`<p style="color:var(--danger)"><small>${none.length===1?"This address is":"These addresses are"} not on the chain yet, so ${none.length===1?"it shows":"they show"} no activity: ${none.map(a=>esc(S.nicks[a]||shortA(a))).join(", ")}. ${none.length===1?"It appears":"They appear"} here once a transaction or block reward pays ${none.length===1?"it":"them"}. Check the address for typing mistakes.</small></p>`:""}
 let watchKeysNow=[];
 function renderAddrs(){
   const el=$("alist"),ae=document.activeElement;
@@ -872,13 +873,12 @@ function renderAddrs(){
   const allA=[...singles.map(x=>x.a.addr),...machines.map(x=>x.a.addr),...S.wgroups.flatMap(g=>g.addrs)];
   const frow=(label,t)=>`<tr><td>${label} (${t.n})</td>${cell(t.blocks,v=>fmt(v,0))}${cell(t.tx,v=>fmt(v,0))}${lastCell(t)}${cell(t.recv,nf)}${cell(t.bal,nf)}</tr>`;
   const foot=(pk.length>1?pk.map(p=>frow(esc(p)+" Total",totOf(byPool[p]))).join(""):"")+frow("Combined Total",totOf(allA));
-  const errs=Object.values(ADB).filter(x=>x.err);
   el.innerHTML=`<div class="scroll"><table class="dense"><thead><tr><th>Address</th>${th}</tr></thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>`
-    +(errs.length?`<p style="color:var(--danger)"><small>Could not load some balances (${esc(errs[0].err)}).${/fetch/i.test(errs[0].err)?' "Failed to fetch" usually means the explorer does not allow other pages to read its data (CORS).':""}</small></p>`:"")
+    +offChainNote(rows.flatMap(r=>r.g?r.g.addrs:[r.a.addr]))
     +(k?'<p><small>Sorted by a column. Click the same heading again to go back to manual order.</small></p>':"");
   el.querySelectorAll(".x[data-i]").forEach(b=>b.onclick=()=>{const i=Number(b.dataset.i);if(S.addresses[i]===editAddr)endAddrEdit();S.addresses.splice(i,1);save();renderLive()})}
 function totOf(list){{const u=[...new Set(list)],ds=u.map(a=>Object.assign({},ADB[a]||{},{blocks:blockTotal(a)})),sm=f=>ds.some(x=>typeof x[f]==="number")?ds.reduce((t,x)=>t+(typeof x[f]==="number"?x[f]:0),0):undefined;let lt,lx;ds.forEach(x=>{if(typeof x.lastT==="number"&&(lt===undefined||x.lastT>lt)){lt=x.lastT;lx=x.lastX}});return{n:u.length,blocks:sm("blocks"),tx:sm("tx"),recv:sm("recv"),bal:sm("bal"),lastT:lt,lastX:lx}}}
-function lastCell(d){{if(typeof d.lastT!=="number"&&!d.lastX)return'<td class="n">–</td>';const txt=typeof d.lastT==="number"?fmtTsS(d.lastT):"Unconfirmed";return `<td class="n">${d.lastX?xlink(explorerBase()+"/tx/"+encodeURIComponent(d.lastX),txt):esc(txt)}</td>`}}
+function lastCell(d){{if(d.none)return'<td class="n"><small>Not on the chain</small></td>';if(typeof d.lastT!=="number"&&!d.lastX)return'<td class="n">–</td>';const txt=typeof d.lastT==="number"?fmtTsS(d.lastT):"Unconfirmed";return `<td class="n">${d.lastX?xlink(explorerBase()+"/tx/"+encodeURIComponent(d.lastX),txt):esc(txt)}</td>`}}
 /* ---- Address groups for Addresses to Watch ---- */
 let wgEdit=null;
 function renderWGroups(){
@@ -896,14 +896,14 @@ $("wgform").onsubmit=e=>{
   if(wgEdit){const g=S.wgroups.find(x=>x.id===wgEdit);if(g){g.name=name;g.addrs=list}}
   else{gid=rigId();S.wgroups.push({id:gid,name,addrs:list})}
   if(gid){S.gcolors[gid]=col;if(gn)S.nnotes["g:"+gid]=gn;else delete S.nnotes["g:"+gid]}
-  wgReset();save();renderPool();renderRigs();renderCal();renderAddrs();renderPoolsTab();loadBalances();calChain(()=>{}).catch(()=>{}).then(()=>renderAddrs())};
+  wgReset();save();renderPool();renderCal();renderAddrs();renderPoolsTab();loadBalances()};
 $("wglist").addEventListener("click",async e=>{
   const t=e.target.closest("button");if(!t)return;const D=t.dataset;
-  if(D.wgm){const[id,d]=D.wgm.split("|"),L=S.wgroups,i=L.findIndex(g=>g.id===id),j=i+Number(d);if(i<0||j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];save();renderAddrs();renderRigs();return}
+  if(D.wgm){const[id,d]=D.wgm.split("|"),L=S.wgroups,i=L.findIndex(g=>g.id===id),j=i+Number(d);if(i<0||j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];save();renderAddrs();return}
   if(D.wge){const g=S.wgroups.find(x=>x.id===D.wge);if(!g)return;wgEdit=g.id;const E=$("wgform").elements;E.gname.value=g.name;E.gaddrs.value=g.addrs.join(", ");E.gcolor.value=gColor(g);E.gnote.value=(S.nnotes&&S.nnotes["g:"+g.id])||"";$("wgbtn").textContent="Save Group";$("wgcancel").hidden=false;E.gname.focus();return}
   if(D.wgdel){const g=S.wgroups.find(x=>x.id===D.wgdel);
     if(g&&await ask(`Delete the group "${g.name}"? Its addresses stay wherever else they are listed.`)){S.wgroups=S.wgroups.filter(x=>x!==g);if(wgEdit===g.id)wgReset();save();renderAddrs()}}});
-$("wglist").addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dataset.gcol)return;S.gcolors[el.dataset.gcol]=el.value;save();renderPool();renderRigs();renderCal();renderAddrs();renderPoolsTab()});
+$("wglist").addEventListener("change",e=>{const el=e.target;if(!el.dataset||!el.dataset.gcol)return;S.gcolors[el.dataset.gcol]=el.value;save();renderPool();renderCal();renderAddrs();renderPoolsTab()});
 $("alist").addEventListener("click",async e=>{
   const t=e.target.closest("button");if(!t)return;const D=t.dataset;
   if(D.wmv){const i0=D.wmv.lastIndexOf("|"),key=D.wmv.slice(0,i0),d=Number(D.wmv.slice(i0+1)),L=watchKeysNow.slice(),i=L.indexOf(key),j=i+d;
@@ -944,18 +944,17 @@ $("statsbody").addEventListener("click",e=>{
   const v=m.dataset.statmv,i0=v.lastIndexOf("|"),k=v.slice(0,i0),d=Number(v.slice(i0+1));
   const POOLS=["IronPool","AriaPool","Polarka","NorthP2Pool"],ord=(S.layout.statorder||[]).filter(x=>POOLS.includes(x));POOLS.forEach(p=>{if(!ord.includes(p))ord.push(p)});
   const i=ord.indexOf(k),j=i+d;if(i<0||j<0||j>=ord.length)return;[ord[i],ord[j]]=[ord[j],ord[i]];S.layout.statorder=ord;save();renderStats()});
+/* Balances and counts for watched addresses, worked out from the chain data. An address the chain has never seen shows as none. */
+function chainAddrRow(a){
+  if(!CHI||!CH)return undefined;const ai=CHI.aidx.get(a);
+  if(ai===undefined)return{tx:0,recv:0,sent:0,bal:0,none:true,at:Date.now()};
+  const l=CHI.atx[ai],t=l.length?CH.txs[l[l.length-1]]:null;
+  return{tx:l.length,recv:CHI.recv[ai]/1e8,sent:CHI.sent[ai]/1e8,bal:(CHI.recv[ai]-CHI.sent[ai])/1e8,lastT:t?t[1]*1000:undefined,lastX:t?t[2]:undefined,at:Date.now()}}
 async function loadBalances(onlyMissing,only){
-  const base=explorerBase(),list=(only||[...S.addresses.map(a=>a.addr),...S.wgroups.flatMap(g=>g.addrs),...Object.values(S.poolwatch).flat(),...poolList.addrs]).filter((a,j,r)=>a&&r.indexOf(a)===j&&!(onlyMissing&&ADB[a]&&!ADB[a].err));let n=0;
-  const own=new Set([...S.addresses.map(a=>a.addr),...S.wgroups.flatMap(g=>g.addrs)]); // your own addresses stay live; pool miners come from the chain data
-  const run=async()=>{while(n<list.length){const a=list[n++];
-    try{const j=await jget(base+"/api/address/"+encodeURIComponent(a)+"?limit=1&sort=desc",{live:own.has(a)}),h=(j&&j.txHistory)||{};
-      const id=Array.isArray(h.txids)&&h.txids.length&&typeof h.txids[0]==="string"?h.txids[0]:undefined;let lt;
-      if(id&&!only){lt=TXT[id];if(lt===undefined){try{const c=chainTxOf(id,true);if(c){lt=tms(c.time);TXT[id]=lt}}catch(e){}}
-      if(lt===undefined){try{const tx=await jget(base+"/api/tx/"+encodeURIComponent(id)),t=tms(tx&&tx.time);if(t!==undefined){TXT[id]=t;lt=t}}catch(e){}}}
-      ADB[a]={tx:Number(h.txCount)||0,recv:(Number(h.totalReceivedSat)||0)/1e8,sent:(Number(h.totalSentSat)||0)/1e8,bal:(Number(h.balanceSat)||0)/1e8,lastT:lt,lastX:id,at:Date.now()}}
-    catch(e){ADB[a]={err:(e&&e.message)||String(e),at:Date.now()}}}};
-  await Promise.all(Array.from({length:Math.min(4,list.length)},run));
-  renderAddrs();try{renderRigs();renderPool();renderPoolsTab()}catch(e){}}
+  await chainReady;
+  const list=(only||[...S.addresses.map(a=>a.addr),...S.wgroups.flatMap(g=>g.addrs),...Object.values(S.poolwatch).flat(),...poolList.addrs]).filter((a,j,r)=>a&&r.indexOf(a)===j&&!(onlyMissing&&ADB[a]));
+  list.forEach(a=>{const r=chainAddrRow(a);if(r)ADB[a]=r});
+  renderAddrs();try{renderPool();renderPoolsTab()}catch(e){}}
 function renderLive(){
   renderAddrs();
   renderPool();
@@ -964,26 +963,18 @@ let refreshing=false,liveLast=0;const skippedScan=new Set();
 function fillLive(){$("autolive").checked=!!S.live.auto;$("liveint").value=String(S.live.mins)}
 async function refresh(auto){
   if(refreshing)return;fillGap();try{np2Soon();ipSoon();tgSoon()}catch(e){}
-  if(!S.sources.length&&!(S.pool.url&&hasAddrSource())){renderLive();loadLatest();loadBalances();loadStats();loadPoolsTab();Promise.all([loadRigs(),loadBlocks(),loadPayments()]).then(()=>renderRigs());return}
+  if(!(S.pool.url&&hasAddrSource())){renderLive();loadLatest();loadBalances();loadStats();loadPoolsTab();Promise.all([loadBlocks(),loadPayments()]);return}
   refreshing=true;liveLast=Date.now();const lb=loadLatest(),ab=loadBalances(),st=loadStats();
   $("lstatus").textContent=auto?"Updating…":"Loading…";
   try{
-    await Promise.all(S.sources.map(async s=>{
-      const targets=s.url.includes("{address}")?S.addresses:[{label:"",addr:""}];
-      results[s.id]=await Promise.all(targets.map(async t=>{
-        const url=s.url.split("{address}").join(encodeURIComponent(t.addr));
-        const g=await getJson(url);return g.err?{t,err:g.err}:{t,j:g.j}
-      }));
-    }));
-    await Promise.all([loadBlocks(),loadPayments(),calChain(()=>{}).catch(()=>{})]);try{renderLatest()}catch(e){}
+    await Promise.all([loadBlocks(),loadPayments()]);try{renderLatest()}catch(e){}
     if(S.pool.url&&hasAddrSource()&&poolDetailsOn())await loadPool(auto);
-    await loadRigs();
     await loadBalances(true);
     await loadPoolsTab();
     await lb;await ab;await st;
   }finally{refreshing=false}
   $("lstatus").textContent="Updated "+new Date().toLocaleTimeString()+(S.live.auto?" (updates every "+S.live.mins+" min)":"");
-  renderLive();renderRigs();
+  renderLive();
 }
 $("lrefresh").onclick=()=>refresh();
 $("autolive").onchange=()=>{S.live.auto=$("autolive").checked;S.layout.livecfg={auto:S.live.auto,mins:S.live.mins};save();if(S.live.auto)refresh(true)};
@@ -1106,7 +1097,7 @@ UCOLS.push(
   {k:"lpT",h:"Last Payment",g:"Historical",kind:"pay",ak:"lpA",xk:"lpX",t:TIPS.lp,u:1});
 const isHid=g=>!!(S.layout.hcols&&S.layout.hcols[g]);
 const visCount=()=>UCOLS.filter(c=>!isHid(c.g)).length+GROUPS.filter(isHid).length;
-function toggleCols(g){S.layout.hcols[g]=!S.layout.hcols[g];save();renderPool();renderRigs();renderCal();renderAddrs();renderPoolsTab()}
+function toggleCols(g){S.layout.hcols[g]=!S.layout.hcols[g];save();renderPool();renderCal();renderAddrs();renderPoolsTab()}
 function payList(j){
   const D=S.pool.div||1,arr=Array.isArray(j.payments)?j.payments.slice():[],lp=j.last_payment,out=[];
   if(lp&&typeof lp==="object")arr.push(lp);
@@ -1211,9 +1202,8 @@ function addrCell(a,o){
   const nm=G?nm0:`<a href="#" data-aipop="${esc(a)}" style="color:inherit;text-decoration:none" title="Click to edit the nickname and notes">${nm0}</a>`;
   const l2=G?`<small class="tipt" tabindex="0" data-tip="${esc(G.addrs.map(x=>shortA(x)+(nickOf(x)?"  "+nickOf(x):"")).join("\n"))}">${G.addrs.length} address${G.addrs.length===1?"":"es"}</small>`:`<small>${addrLink(a,{plain:1})}${o.note?" \u00b7 "+esc(o.note):""}${groupTag(a)}</small>`;
   return `<div class="ac">${o.noMove?"":`<span class="ud"><button class="ghost"${o.lock?' disabled title="Click the sorted heading until the arrow disappears to move rows"':""} data-${o.mva}="${esc(o.mvk)}-1" aria-label="Move earlier">\u25b2</button><button class="ghost"${o.lock?" disabled":""} data-${o.mva}="${esc(o.mvk)}1" aria-label="Move later">\u25bc</button></span>`}<span class="at">${nm}<br>${l2}</span></div>`}
-const rigRec=a=>S.rigs.list.find(r=>r.addr===a);
 const isPoolAddr=a=>poolList.addrs.includes(a)||!!(RIGDB[a]&&!RIGDB[a].err);
-const isIronAddr=a=>{const r=rigRec(a);return r?r.pool==="IronPool":isPoolAddr(a)};
+const isIronAddr=isPoolAddr;
 const poolChoices=()=>{const l=["IronPool","AriaPool","Polarka","NorthP2Pool"];(S.pools||[]).forEach(p=>{const n=(p.name||"").trim();if(n&&!l.some(x=>x.toLowerCase()===n.toLowerCase()))l.push(n)});return l.concat("Independent")};
 function allMachines(){
   const out=[],seen=new Set();
@@ -1741,12 +1731,12 @@ function nickSave(box){
     const mg=S.wgroups.find(x=>x.id===NE.key);
     if(mg){if(v)mg.name=v;setNote("g:"+mg.id)}}
   else{const a=nickAddr();if(a){if(v){S.nicks[a]=v;S.addresses.forEach(x=>{if(x.addr===a)x.label=v})}else delete S.nicks[a];setNote(a)}}
-  NE=null;unfocus();save();renderPool();renderRigs();renderCal();renderAddrs();renderPoolsTab()}
+  NE=null;unfocus();save();renderPool();renderCal();renderAddrs();renderPoolsTab()}
 function nickBind(box){
   box.addEventListener("click",e=>{
     const t=e.target.closest("button");if(!t)return;const D=t.dataset;
-    if(D.ne){const i=D.ne.indexOf("|");NE={sc:D.ne.slice(0,i),key:D.ne.slice(i+1)};renderPool();renderRigs();renderCal();renderAddrs();renderPoolsTab();const x=box.querySelector("[data-nin]");if(x){x.focus();x.select()}return}
-    if(D.ncancel){NE=null;unfocus();renderPool();renderRigs();renderCal();renderAddrs();renderPoolsTab();return}
+    if(D.ne){const i=D.ne.indexOf("|");NE={sc:D.ne.slice(0,i),key:D.ne.slice(i+1)};renderPool();renderCal();renderAddrs();renderPoolsTab();const x=box.querySelector("[data-nin]");if(x){x.focus();x.select()}return}
+    if(D.ncancel){NE=null;unfocus();renderPool();renderCal();renderAddrs();renderPoolsTab();return}
     if(D.nsave)nickSave(box)});
   box.addEventListener("input",e=>{
     const i=e.target.closest&&e.target.closest("[data-nin],[data-nnote]");if(!i||!NE)return;
@@ -1754,7 +1744,7 @@ function nickBind(box){
   box.addEventListener("keydown",e=>{
     const i=e.target.closest&&e.target.closest("[data-nin],[data-nnote]");if(!i)return;
     if(e.key==="Enter"){e.preventDefault();nickSave(box)}
-    else if(e.key==="Escape"){NE=null;unfocus();renderPool();renderRigs();renderCal();renderAddrs();renderPoolsTab()}})}
+    else if(e.key==="Escape"){NE=null;unfocus();renderPool();renderCal();renderAddrs();renderPoolsTab()}})}
 if($("pbody"))nickBind($("pbody"));if($("rigbody"))nickBind($("rigbody"));
 ($("pbody")||document.createElement("i")).addEventListener("click",e=>{
   const t=e.target.closest("button,th");if(!t)return;const D=t.dataset,cur=()=>S.layout.sort||{k:"",d:0};
@@ -1804,10 +1794,6 @@ const r8=x=>Math.round(x*1e8)/1e8;
 const csvTime=v=>{v=(v||"").trim();if(!v)return undefined;if(/^\d+(\.\d+)?$/.test(v))return tms(Number(v));let n=v.replace(" ","T");if(!/[zZ]$|[+-]\d\d:?\d\d$/.test(n))n+="Z";const t=Date.parse(n);return isNaN(t)?undefined:t};
 const calTracked=()=>{const t=new Set();S.cals.forEach(c=>c.addrs.forEach(r=>t.add(r.addr)));return t};
 const chainTracked=()=>{const t=calTracked();S.addresses.forEach(a=>{if(a.addr)t.add(a.addr)});S.wgroups.forEach(g=>g.addrs.forEach(a=>t.add(a)));return t};
-function calForget(list){
-  const keep=chainTracked();
-  list.forEach(a=>{if(keep.has(a))return;delete S.cal.txs[a];delete S.cal.oth[a];delete S.cal.solo[a];delete S.cal.soloN[a];delete S.cal.soloH[a]});
-  S.cal.soloFor=(S.cal.soloFor||[]).filter(a=>keep.has(a))}
 /* The explorer's CSV of every block. It answers HTTP 400 for a bad range, such as asking for blocks past the newest one */
 /* The same CSV, built from the shared chain data and reward tags for every block at least 6 deep. Pool blocks are the ones whose
    reward tag names the pool (IronPool also when its payout address is paid and there is no tag); every other block is credited to
@@ -1851,109 +1837,30 @@ async function csvBlocksNet(from,to){
     for(let a=from;a<=tip;a+=5000){const q=await get(a,Math.min(tip,a+4999));if(!q.ok)throw new Error("HTTP "+q.status);out+="\n"+await q.text()}
     return out}
   throw new Error("HTTP "+r.status)}
-/* Solo block rewards: the explorer's list of every block, who found it and what it paid */
-async function calChain(say){
-  const C=S.cal,track=chainTracked();if(!track.size)return;
-  const covered=new Set(C.soloFor||[]),full=C.soloTip<0||C.v!==2||[...track].some(a=>!covered.has(a));
-  if(full){C.solo={};C.soloN={};C.soloH={};C.soloTip=-1}
-  const from=full?0:C.soloTip+1;
-  say("reading the block list…");
-  const lines=(await csvBlocks(from)).split(/\r?\n/);let tip=C.soloTip;
-  const cache=new Map(),assoc=pn=>{
-    if(cache.has(pn))return cache.get(pn);
-    const out=[];
-    track.forEach(a=>{
-      const names=(S.pools||[]).filter(q=>q.addr===a).map(q=>q.name||"");
-      if(names.some(n=>n.toLowerCase().includes(pn)))out.push(a)});
-    cache.set(pn,out);return out};
-  for(const ln of lines){
-    const f=ln.split(",");if(f.length<7)continue;
-    const h=Number(f[0]);if(!Number.isFinite(h))continue;
-    if(h>tip)tip=h;
-    let who;
-    if(f[3]==="address")who=track.has(f[2])?[f[2]]:[];
-    else{const pn=(f[2]||"").trim().toLowerCase();who=pn?assoc(pn):[]}
-    if(!who.length)continue;
-    const t=csvTime(f[1]);if(t===undefined)continue;
-    const k=ymd(t),amt=(Number(f[5])||0)+(Number(f[6])||0);
-    who.forEach(a=>{
-      const d=C.solo[a]||(C.solo[a]={});d[k]=r8((d[k]||0)+amt);
-      const dn=C.soloN[a]||(C.soloN[a]={});dn[k]=(dn[k]||0)+1;
-      (C.soloH[a]||(C.soloH[a]=[])).push(h)})}
-  C.soloTip=tip;C.soloFor=[...track];C.v=2;save()}
-/* Anything else received (for example another pool's payouts or transfers): read from the explorer's transaction list */
-function calAbsorb(tx,addr,p2){
-  const vin=tx.vin||[];
-  if(vin.some(v=>v&&v.scriptSig&&v.scriptSig.address===addr))return 0;
-  if(vin.some(v=>v&&v.coinbase!==undefined)&&!p2)return 0;
-  let sum=0;(tx.vout||[]).forEach(o=>{if(o&&o.scriptPubKey&&o.scriptPubKey.address===addr&&typeof o.value==="number")sum+=o.value});
-  return sum}
-async function calSync(addr,say){
-  const base=explorerBase(),C=S.cal,seen=C.txs[addr]||(C.txs[addr]={}),oth=C.oth[addr]||(C.oth[addr]={});
-  const ids=[],got=new Set(),hm={};let total=0,listed=0;
-  const pass=async dir=>{
-    for(let off=0;;off+=1000){
-      const a=await jget(`${base}/api/address/${encodeURIComponent(addr)}?limit=1000&offset=${off}&sort=${dir}`),h=a.txHistory||{};
-      total=h.txCount||total;listed=h.listedTxCount||listed;
-      if(h.blockHeightsByTxid)Object.assign(hm,h.blockHeightsByTxid);
-      const page=(h.txids||[]).filter(t=>!got.has(t));
-      if(!page.length)break;
-      page.forEach(t=>{got.add(t);ids.push(t)});
-      if(got.size>=(listed||total))break}};
-  await pass("desc");
-  if(listed&&total&&listed<total)await pass("asc");
-  const sh=new Set(C.soloH[addr]||[]);
-  const p2tags=p2pPools().flatMap(p2Names),P2H=new Set((BL.rows||[]).filter(r=>blP2Of(r)).map(r=>r.h));
-  const isP2=(tx,id)=>{const cb=(tx.vin||[]).find(v=>v&&typeof v.coinbase==="string");if(!cb)return false;const txt=hexAscii(cb.coinbase).toLowerCase();return p2tags.some(g=>txt.includes(g))||P2H.has(Number(hm[id]))};
-  const todo=ids.filter(t=>{const k=t.slice(0,12);if(seen[k]||S.pays.tx[k])return false;if(hm[t]!==undefined&&sh.has(Number(hm[t]))){seen[k]=1;return false}return true});
-  let i=0,done=0,errs=0;
-  const worker=async()=>{while(i<todo.length){
-    const id=todo[i++];
-    try{
-      const tx=await jget(`${base}/api/tx/${id}`),t=tms(tx.time);
-      if(t!==undefined){const sum=calAbsorb(tx,addr,isP2(tx,id));if(sum>0)oth[id.slice(0,12)]=[ymd(t),r8(sum)];seen[id.slice(0,12)]=1}
-    }catch(e){errs++}
-    done++;if(todo.length>20&&done%10===0)say(`reading transaction ${done} of ${todo.length}`);
-    if(done%25===0){save();renderCal()}}};
-  await Promise.all(Array.from({length:Math.min(4,todo.length)},worker));
-  return{total,got:got.size,errs}}
+/* What an address received each day, worked out from the chain data: every transaction that paid it and did not spend from it
+   (change sent back to itself is not earnings), including block rewards. A block counts for an address when it was paid the most in that block. */
+const CALC=new Map();
 function calDaysFor(addr){
-  const a={},n={},add=(k,v)=>{a[k]=r8((a[k]||0)+v)};
-  Object.entries(S.cal.solo[addr]||{}).forEach(([k,v])=>add(k,v));
-  Object.entries(S.pays.days[addr]||{}).forEach(([k,v])=>add(k,v));
-  Object.entries(S.cal.oth[addr]||{}).forEach(([p,x])=>{if(!S.pays.tx[p])add(x[0],x[1])});
-  Object.entries(S.cal.soloN[addr]||{}).forEach(([k,v])=>{n[k]=(n[k]||0)+v});
-  const ai=S.blocks.addrs.indexOf(addr);
-  if(ai>=0)Object.values(S.blocks.seen).forEach(b=>{if(b[0]===ai){const k=ymd(b[1]*1000);n[k]=(n[k]||0)+1}});
-  return{a,n}}
+  const key=CH?CH.tip+"|"+CH.txs.length:"";
+  const c=CALC.get(addr);if(c&&c.k===key)return c.v;
+  const a={},n={};
+  if(CHI){const ai=CHI.aidx.get(addr);if(ai!==undefined)for(const p of CHI.atx[ai]){
+    const t=CH.txs[p];if(t[4].some(x=>x[0]===ai))continue;
+    let sum=0;for(const[i,v]of t[5])if(i===ai)sum+=v;if(!sum)continue;
+    const k=ymd(t[1]*1000);a[k]=r8((a[k]||0)+sum/1e8);
+    if(t[3]){let best=-1,bv=-1;for(const[i,v]of t[5])if(v>bv){bv=v;best=i}if(best===ai)n[k]=(n[k]||0)+1}}}
+  const v={a,n};CALC.set(addr,{k:key,v});return v}
 async function calLoad(){
   if(calBusy)return;
-  const tr=chainTracked(),list=[...calTracked()];
-  if(!tr.size){$("calstat").textContent="";return}
-  calBusy=true;$("calbtn").disabled=true;const bal=loadBalances();
-  const say=t=>{$("calstat").textContent=t},lines=[];
-  const why=e=>{const m=(e&&e.message)||String(e);return m+(/fetch/i.test(m)?'. "Failed to fetch" usually means the site does not allow other pages to read its data (CORS)':"")};
+  calBusy=true;$("calbtn").disabled=true;
   try{
-    try{await calChain(say)}catch(e){lines.push(`Could not read the block list (${esc(why(e))}), so solo block rewards and block counts are missing.`)}
-    renderCal();renderAddrs();
-    say("reading the pool block history…");
-    try{await loadBlocks()}catch(e){}
-    say("reading the pool payment history…");
-    try{await loadPayments()}catch(e){lines.push(`Could not read the pool payment history (${esc(why(e))}).`)}
-    renderCal();renderAddrs();
-    try{if(!BL.all)await blAll()}catch(e){}
-    for(let n=0;n<list.length;n++){
-      const a=list[n],pre=list.length>1?`Address ${n+1} of ${list.length}: `:"";
-      say(pre+"checking other transfers…");
-      try{
-        const r=await calSync(a,t=>say(pre+t));
-        if(r.total&&r.got<r.total)lines.push(`The explorer only lists ${fmt(r.got,0)} of ${fmt(r.total,0)} transactions for ${addrLink(a)}. Block rewards and IronPool payments are complete, but older transfers from other sources may be missing.`);
-        if(r.errs)lines.push(`${r.errs} transactions for ${addrLink(a)} could not be read and will be tried again next time.`)
-      }catch(e){lines.push(`Could not read the transactions for ${addrLink(a)} (${esc(why(e))}).`)}
-      renderCal()}
-    calLast=Date.now();
-    if(lines.length)$("calstat").innerHTML=lines.join("<br>");else say("Up to date, "+new Date().toLocaleTimeString()+".")
-  }finally{await bal;calBusy=false;$("calbtn").disabled=false;save();renderCal();renderAddrs()}}
+    $("calstat").textContent="reading the chain data…";
+    await chainReady;try{await fillGap()}catch(e){}
+    await loadBalances(false,[...chainTracked()]);
+    renderCal();renderAddrs();calLast=Date.now();
+    const tr=[...calTracked()],none=tr.filter(a=>ADB[a]&&ADB[a].none);
+    $("calstat").innerHTML=(CH?"Chain data through block "+fmt(CH.tip,0)+", "+new Date().toLocaleTimeString()+".":"The chain data is not loaded.")+offChainNote(none)
+  }finally{calBusy=false;$("calbtn").disabled=false}}
 function calMaxBack(){
   const n=new Date();n.setHours(0,0,0,0);const w0=new Date(n);w0.setDate(w0.getDate()-w0.getDay());
   return Math.max(0,Math.round((w0-LAUNCH)/(7*864e5)))}
@@ -2098,12 +2005,12 @@ $("calroot").addEventListener("click",async e=>{
   if(D.calmv){const[id,d]=D.calmv.split("|"),i=S.cals.findIndex(c=>c.id===id),j=i+Number(d);if(i<0||j<0||j>=S.cals.length)return;[S.cals[i],S.cals[j]]=[S.cals[j],S.cals[i]];save();renderCal();return}
   if(D.calhide){const C=calById(D.calhide);if(C){C.hidden=!C.hidden;save();renderCal()}return}
   if(D.calrm){const C=calById(D.calrm);if(!C)return;
-    if(await ask(`Remove the calendar "${C.name}"?`)){const gone=C.addrs.map(r=>r.addr);S.cals=S.cals.filter(x=>x!==C);calForget(gone);save();renderCal()}return}
+    if(await ask(`Remove the calendar "${C.name}"?`)){S.cals=S.cals.filter(x=>x!==C);save();renderCal()}return}
   if(D.cmv){const [cid,rid,d]=D.cmv.split("|"),C=calById(cid);if(!C)return;
     const i=C.addrs.findIndex(r=>r.id===rid),j=i+Number(d);if(i<0||j<0||j>=C.addrs.length)return;
     [C.addrs[i],C.addrs[j]]=[C.addrs[j],C.addrs[i]];save();renderCal();return}
   if(D.calx){const C=calById(D.cid);if(!C)return;const r=C.addrs.find(x=>x.id===D.calx);if(!r)return;
-    if(await ask(`Stop tracking "${S.nicks[r.addr]||shortA(r.addr)}" in "${C.name}"?`)){C.addrs=C.addrs.filter(x=>x!==r);calForget([r.addr]);save();renderCal();renderAddrs()}}});
+    if(await ask(`Stop tracking "${S.nicks[r.addr]||shortA(r.addr)}" in "${C.name}"?`)){C.addrs=C.addrs.filter(x=>x!==r);save();renderCal();renderAddrs()}}});
 $("calroot").addEventListener("change",e=>{
   const el=e.target;
   if(el.dataset.calname){const C=calById(el.dataset.calname);if(!C)return;const v=el.value.trim();if(!v){el.value=C.name;return}C.name=v;save();renderCal();return}
@@ -2117,7 +2024,7 @@ $("calroot").addEventListener("submit",e=>{
   C.addrs.push({id:rigId(),addr});
   if(name)S.nicks[addr]=name;
   E.name.value="";E.addr.value="";
-  save();renderCal();renderPool();renderRigs();renderAddrs();calLoad()});
+  save();renderCal();renderPool();renderAddrs();calLoad()});
 $("caladd").onclick=()=>{S.cals.push({id:rigId(),name:"Calendar "+(S.cals.length+1),hidden:false,addrs:[],end:0,count:4,ss:"",se:""});save();renderCal()};
 $("calbtn").onclick=()=>calLoad();
 /* ---- Block List: blocks from the explorer with an address search ---- */
@@ -2307,7 +2214,7 @@ async function ipScan(){
         if(o===0){if(++miss>=5){stop=true;break}continue}
         miss=0;const i=IPC.i[r.h],ts=(i&&i[1])||(typeof r.t==="number"?Math.round(r.t/1000):0);
         if(i&&ts)ch+=ipApply({txid:i[0],time:ts,recipients:o.map(([a,v])=>({address:a,amount:v}))})}}
-    if(ch){save();try{renderPool();renderRigs();renderCal()}catch(e){}}
+    if(ch){save();try{renderPool();renderCal()}catch(e){}}
   }catch(e){}finally{IPC.busy=false;IPC.at=Date.now();try{renderPoolsTab()}catch(e){}}}
 const ipSoon=()=>{if(!IPC.busy&&Date.now()-IPC.at>300000)ipScan()};
 const blP2Of=r=>r.type!=="address"&&p2pPools().find(p=>p2Names(p).includes(String(r.who||"").toLowerCase()));
@@ -2493,10 +2400,10 @@ async function np2Run(){
     if(miss.length){say("Reading balances\u2026");await runPool(miss,4,a=>blDet(a))}
     say(/no block|cannot/i.test(mt)?mt:"")}
   catch(e){say("Could not read NorthP2Pool blocks ("+((e&&e.message)||e)+").")}
-  finally{NP2.busy=false;try{renderNP2();renderRigs()}catch(e){}}}
+  finally{NP2.busy=false;try{renderNP2()}catch(e){}}}
 const np2Soon=()=>{if(Date.now()-NP2.at>120000)np2Run()};
 if($("np2go"))$("np2go").onclick=np2Run;
-($("np2body")||document.createElement("i")).addEventListener("click",e=>{const g=e.target.closest("[data-np2g]");if(g){S.layout.hcols[g.dataset.np2g]=!S.layout.hcols[g.dataset.np2g];save();renderNP2();renderRigs();return}const t=e.target.closest("[data-np2s]");if(!t)return;NP2.sort=nextSort(NP2.sort,t.dataset.np2s);renderNP2();renderRigs()});
+($("np2body")||document.createElement("i")).addEventListener("click",e=>{const g=e.target.closest("[data-np2g]");if(g){S.layout.hcols[g.dataset.np2g]=!S.layout.hcols[g.dataset.np2g];save();renderNP2();return}const t=e.target.closest("[data-np2s]");if(!t)return;NP2.sort=nextSort(NP2.sort,t.dataset.np2s);renderNP2();});
 function p2Info(P,D,bmTxt){
   const found=D&&D.found!==undefined?fmt(D.found,0):"\u2013";
   return `<table class="dense" style="width:auto;margin:6px 0 10px"><tbody><tr><td><b>Main Address</b></td><td>None. A peer-to-peer pool pays its miners directly in each block reward.</td></tr><tr><td><b>Reward Tag</b></td><td>${esc(P.tag)}${D&&D.tagN?` <small>(found in the reward of ${fmt(D.tagOk||0,0)} of ${fmt(D.tagN,0)} blocks read)</small>`:""}</td></tr><tr><td><b>Blocks Mined</b></td><td>${bmTxt}</td></tr><tr><td><b>Blocks Found in List</b></td><td>${found}</td></tr></tbody></table>`}
@@ -2826,6 +2733,7 @@ function chainToAAD(){
     for(const[i,v]of outs){if(i<0)continue;recv[i]+=v;seen.add(i)}
     seen.forEach(i=>{tx[i]++;atx[i].push(p);if(time<first[i]){first[i]=time;fx[i]=id}if(time>=last[i]){last[i]=time;lx[i]=id}})}
   CHI={atx,tidx,aidx,recv,sent};CHB=null;CHF.t=0;
+  try{[...Object.keys(ADB),...S.addresses.map(a=>a.addr),...S.wgroups.flatMap(g=>g.addrs),...S.cals.flatMap(c=>c.addrs.map(r=>r.addr))].forEach(a=>{const r=a&&chainAddrRow(a);if(r)ADB[a]=r});renderAddrs();renderCal()}catch(e){}
   for(let i=0;i<n;i++){const a=ch.addrs[i],o=AAD[a];if(o&&o.ok&&!o.chain&&!o.viaChain&&Date.now()-(o.at||0)<90000)continue; // only an explorer read from the last minute or so beats the chain
     AAD[a]={ok:true,chain:true,at:Infinity,bal:(recv[i]-sent[i])/1e8,recv:recv[i]/1e8,sent:sent[i]/1e8,tx:tx[i],first:first[i]===Infinity?undefined:first[i]*1000,last:tx[i]?last[i]*1000:undefined,fx:fx[i],lx:lx[i],listed:tx[i],lim:false}}
   if(aaOk)aaRender()}
@@ -3022,7 +2930,7 @@ $("agform").onsubmit=e=>{e.preventDefault();const v=$("agname").value.trim();if(
 /* pop-up with the same details */
 function aiClose(){const p=$("aipop");if(p)p.remove()}
 function aiRefreshViews(){
-  for(const f of[renderAddrs,renderPool,renderRigs,renderCal,renderPoolsTab,aaRender,txRender,blRender,mnRender,renderAG]){try{f()}catch(e){}}}
+  for(const f of[renderAddrs,renderPool,renderCal,renderPoolsTab,aaRender,txRender,blRender,mnRender,renderAG]){try{f()}catch(e){}}}
 const ownAddr=a=>S.addresses.some(w=>w.addr===a)||S.wgroups.some(g=>g.addrs.includes(a));
 async function aiPop(a){
   aiClose();const base=explorerBase();
@@ -3455,103 +3363,14 @@ $("txbody").addEventListener("click",async e=>{
   if(st){S.layout.txsort=nextSort(S.layout.txsort,st.dataset.txsort);TX.page=1;save();txRender();return}
 });
 /* ---- My Rigs: machines sorted into address groups ---- */
-let RIGDB={},rigLoaded=false;
+let RIGDB={};
 const rigId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-async function loadRigs(){
-  const P=S.pool,addrs=[...new Set(S.wgroups.flatMap(g=>g.addrs))];
-  if(!P.url||!addrs.length){rigLoaded=true;return}
-  let i=0;const run=async()=>{while(i<addrs.length){const a=addrs[i++];RIGDB[a]=await getJson(P.url.split("{address}").join(encodeURIComponent(a)))}};
-  await Promise.all(Array.from({length:Math.min(6,addrs.length)},run));rigLoaded=true}
 function hrTxt(v){if(typeof v!=="number")return"–";const u=S.pool.hrUnit;return!u||u==="H/s"?fmtHr(v):fmtH2(v)+" "+u}
 function rigStatus(d){
   const b=(c,ch,t)=>`<span class="sbox ${c}" title="${esc(t)}" aria-label="${esc(t)}">${ch}</span>`;
   if(!d)return b("na","…","Not loaded yet");
   if(d.err)return b("bad","!","Error: "+d.err);
   return d.on===true?b("ok",typeof d.cm==="number"?String(d.cm):"✓",typeof d.cm==="number"?"Online, "+d.cm+(d.cm===1?" connection":" connections"):"Online"):d.on===false?b("bad","✗","Offline"):b("na","–","Unknown")}
-const poolRank=p=>p==="IronPool"?0:p==="Independent"?9:1;
-function fillRigSelects(){
-  const f=$("rigform");if(!f)return;
-  const gs=f.elements.group,ks=f.elements.kind,gv=gs.value,kv=ks.value;
-  gs.innerHTML='<option value="">No Group</option>'+S.wgroups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join("");
-  ks.innerHTML=poolChoices().map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join("");
-  if([...gs.options].some(o=>o.value===gv))gs.value=gv;
-  if([...ks.options].some(o=>o.value===kv))ks.value=kv}
-function renderRigs(){
-  const el=$("rigbody"),ae=document.activeElement;
-  fillRigSelects();
-  if(!el||(ae&&el.contains(ae)&&ae.tagName==="INPUT"))return;
-  const R=blockReward(),BS=blockStats(),sort=S.layout.rsort||{k:"",d:0},GC=gcMap();
-  const AM=allMachines(),MB={};AM.forEach(m=>MB[m.addr]=m);
-  const grouped=new Set(S.wgroups.flatMap(g=>g.addrs)),loose=AM.filter(m=>!grouped.has(m.addr));
-  const cards=S.wgroups.map(g=>({id:g.id,name:g.name,color:gColor(g),addrs:[...new Set(g.addrs)]}));
-  if(loose.length)cards.push({id:"_none",name:"Ungrouped",color:null,addrs:loose.map(m=>m.addr)});
-  if(!cards.length){el.innerHTML='<p class="empty">No machines yet. Make a group on the Earnings tab, then add a machine above.</p>';return}
-  const cellN=(v,f)=>`<td class="n">${typeof v==="number"?esc(f(v)):"\u2013"}</td>`;
-  const sel=m=>`<select class="rpool" data-rpool="${esc(m.addr)}" aria-label="Pool or Independent" title="Change the pool this machine mines in" style="width:auto;padding:2px 4px;font-size:.8rem">${poolChoices().map(p=>`<option value="${esc(p)}"${p===m.pool?" selected":""}>${esc(p)}</option>`).join("")}</select>`;
-  const first=(m,c)=>`<td><div style="display:flex;align-items:center;gap:8px"><button class="x" data-rx="${esc(c.id+":"+m.addr)}" aria-label="Remove machine">\u2715</button>${addrCell(m.addr,{sc:"r",key:m.addr,mva:"rmv",mvk:c.id+":"+m.addr+":"})}${sel(m)}</div></td>`;
-  el.innerHTML=cards.map(c=>{
-    const ms=c.addrs.map(a=>MB[a]).filter(Boolean),hid=!!S.layout.hide["rig:"+c.id];
-    const pools=[...new Set(ms.map(m=>m.pool))].sort((a,b)=>poolRank(a)-poolRank(b)||a.localeCompare(b));
-    let online="";
-    const secs=pools.map(p=>{
-      const list=ms.filter(m=>m.pool===p),tag=p==="Independent"?"":" <small>Pooled</small>";
-      const title=`<p style="margin:10px 0 6px"><b>${p==="Independent"?"Independent":viaName(p)}</b>${tag} <small>${list.length} machine${list.length===1?"":"s"}</small></p>`;
-      if(p==="IronPool"){
-        const rowsM=list.map(m=>({m,mm:metricsFrom(m.addr,RIGDB[m.addr],BS,R)}));
-        const T=metricsTotal(rowsM.map(x=>x.mm).filter(x=>!x.err&&!x.none),R);T.n=list.length;online=`${T.on} of ${T.n} online`;
-        const rows=sortList(rowsM,sort,x=>x.mm).map(x=>`<tr${tint(GC[x.m.addr])}>${first(x.m,c)}${metricCells(x.mm)}</tr>`).join("");
-        return title+`<div class="scroll"><table class="dense">${colHead("rsort",sort,"")}<tbody>${rows}</tbody><tfoot><tr><td>${esc(p)} Total (${T.n})</td>${totCells(T)}</tr></tfoot></table></div>`}
-      if(/northp2/i.test(p)){
-        try{const MM=Object.fromEntries(list.map(m=>[m.addr,m]));
-          return title+np2Table(list.map(m=>m.addr),r=>`<tr${tint(GC[r.a])}>${first(MM[r.a],c)}`,`${esc(p)} Total (${list.length})`,false)}
-        catch(e){return title+'<p class="empty">Loading\u2026</p>'}}
-      const rows=list.map(m=>{const d=Object.assign({},ADB[m.addr]||{},{blocks:blockTotal(m.addr)});
-        return `<tr${tint(GC[m.addr])}>${first(m,c)}${blkCell(m.addr,d.blocks)}${cellN(d.tx,v=>fmt(v,0))}${lastCell(d)}${cellN(d.recv,nf)}${cellN(d.bal,nf)}</tr>`}).join("");
-      const t=totOf(list.map(m=>m.addr));
-      return title+`<div class="scroll"><table class="dense"><thead><tr><th>Address</th><th class="n">Blocks</th><th class="n">Transactions</th><th class="n">Last Transaction</th><th class="n">Total Received</th><th class="n">Balance</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>${esc(p)} Total (${t.n})</td>${cellN(t.blocks,v=>fmt(v,0))}${cellN(t.tx,v=>fmt(v,0))}${lastCell(t)}${cellN(t.recv,nf)}${cellN(t.bal,nf)}</tr></tfoot></table></div>`}).join("");
-    const sum=[`${ms.length} machine${ms.length===1?"":"s"}`,...pools.map(p=>`${p} ${ms.filter(m=>m.pool===p).length}`),online].filter(Boolean).join(" \u00b7 ");
-    const hs=c.color?` style="background:${hexA(c.color,.2)};border-radius:6px;padding:4px 8px"`:"";
-    return `<div class="card"${c.color?` style="border-left:4px solid ${c.color}"`:""}><div class="ghead"${hs}><span><button class="ghost" data-gt="${esc(c.id)}" aria-label="Show or hide">${hid?"\u25b8":"\u25be"}</button> <b>${esc(c.name)}</b> <small>${sum}</small></span></div>`
-      +(hid?"":(ms.length?secs:'<p class="empty">No machines in this group yet. Add addresses to it on the Earnings tab.</p>'))+"</div>"}).join("")}
-function rigRefresh(pool){
-  save();renderRigs();renderPool();renderAddrs();renderPoolsTab();
-  if(/northp2/i.test(pool||""))np2Run();
-  if(pool==="IronPool")loadRigs().then(()=>{renderRigs();renderPool()});
-  else{loadBalances();calChain(()=>{}).catch(()=>{}).then(()=>{renderRigs();renderAddrs()})}}
-if($("rigform"))$("rigform").onsubmit=e=>{
-  e.preventDefault();const E=e.target.elements,name=E.name.value.trim(),addr=E.addr.value.trim(),gid=E.group.value,pool=E.kind.value||"IronPool";
-  if(addr.length<10||/[\s\/\\]/.test(addr)){$("rigmsg").textContent="That does not look like a wallet address. Paste only the address, with no spaces or slashes.";return}
-  $("rigmsg").textContent="";
-  const rec=rigRec(addr);if(rec)rec.pool=pool;else S.rigs.list.push({id:rigId(),addr,pool});
-  const g=gid?S.wgroups.find(x=>x.id===gid):null;if(g&&!g.addrs.includes(addr))g.addrs.push(addr);
-  if(name)S.nicks[addr]=name;
-  E.name.value="";E.addr.value="";E.name.focus();
-  rigRefresh(pool)};
-($("rigbody")||document.createElement("i")).addEventListener("change",e=>{
-  const a=e.target.dataset&&e.target.dataset.rpool;if(!a)return;
-  const pool=e.target.value,rec=rigRec(a);if(rec)rec.pool=pool;else S.rigs.list.push({id:rigId(),addr:a,pool});
-  rigRefresh(pool)});
-($("rigbody")||document.createElement("i")).addEventListener("click",async e=>{
-  const t=e.target.closest("button,th");if(!t)return;const D=t.dataset;
-  if(D.gtoggle){toggleCols(D.gtoggle);return}
-  if(D.np2g){S.layout.hcols[D.np2g]=!S.layout.hcols[D.np2g];save();renderNP2();renderRigs();return}
-  if(D.np2s){NP2.sort=nextSort(NP2.sort,D.np2s);renderNP2();renderRigs();return}
-  if(D.rsort){S.layout.rsort=nextSort(S.layout.rsort||{k:"",d:0},D.rsort);save();renderRigs();return}
-  if(D.gt){S.layout.hide["rig:"+D.gt]=!S.layout.hide["rig:"+D.gt];save();renderRigs();return}
-  const[gid,addr,d]=(D.rmv||D.rx||"").split(":");if(!addr)return;
-  const g=S.wgroups.find(x=>x.id===gid),pool=a=>{const m=allMachines().find(x=>x.addr===a);return m?m.pool:""};
-  if(D.rmv){
-    const dir=Number(d),p0=pool(addr);
-    if(g){const arr=g.addrs,i=arr.indexOf(addr);let j=i+dir;while(j>=0&&j<arr.length&&pool(arr[j])!==p0)j+=dir;if(i<0||j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]]}
-    else{const arr=S.rigs.list,i=arr.findIndex(r=>r.addr===addr);let j=i+dir;while(j>=0&&j<arr.length&&arr[j].pool!==p0)j+=dir;if(i<0||j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]]}
-    save();renderRigs();return}
-  const nm=S.nicks[addr]||addr;
-  if(g){
-    if(await ask(`Remove the machine "${nm}" from the group "${g.name}"? You can add it back from the Earnings tab.`)){
-      g.addrs=g.addrs.filter(a=>a!==addr);
-      if(!S.wgroups.some(x=>x.addrs.includes(addr)))S.rigs.list=S.rigs.list.filter(r=>r.addr!==addr);
-      save();renderRigs();renderPool();renderAddrs();renderCal()}}
-  else if(await ask(`Delete the machine "${nm}"?`)){S.rigs.list=S.rigs.list.filter(r=>r.addr!==addr);save();renderRigs();renderPool();renderAddrs()}});
 document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("[data-goearn]");if(!a)return;e.preventDefault();showTab("earnings")});
 let started=false,loaded=true;
 function start(){if(started)return;started=true;
