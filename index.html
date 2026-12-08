@@ -459,7 +459,7 @@ button[data-blx]{align-self:flex-start}
 <script src="supabase.js"></script>
 <script id="account-code">
 // Table sorting, filters and page sizes the owner publishes as the starting view; visitors can still change their own
-var VIEW_KEYS=["sort","aasort","ptsort","txsort","blksort","usort","rsort","aahz","aaf","pthide","ptcol","pagesize","ptpage","tgmin","tgmax","tgslash","tgrand","blxall"];
+var VIEW_KEYS=["sort","aasort","ptsort","txsort","blksort","usort","rsort","aahz","aaf","pthide","ptcol","pagesize","ptpage","tgmin","tgmax","tgslash","tgrand","blxall","livecfg"];
 var cloudHook=null,SITE=null,IS_OWNER=false,LINKSITE=null,POPSITE=null,SITE2=null,linksHook=null;try{SITE2=JSON.parse(localStorage.getItem("truenorth-site2-v1")||"null")}catch(e){}try{POPSITE=JSON.parse(localStorage.getItem("truenorth-pop-v1")||"null")}catch(e){}try{LINKSITE=JSON.parse(localStorage.getItem("truenorth-links-v1")||"null")}catch(e){}
 try{SITE=JSON.parse(localStorage.getItem("truenorth-site-v1"))}catch(e){}
 try{IS_OWNER=localStorage.getItem("truenorth-owner-v1")==="1"}catch(e){}
@@ -472,7 +472,7 @@ if(NEWUSER)document.documentElement.classList.add("newuser");
 const OWNER="showdesktop@gmail.com",SITEK="truenorth-site-v1",OWNK="truenorth-owner-v1";
 function setOwner(on){if(NEWUSER)return;IS_OWNER=!!on;{const nb=document.getElementById("newuserbtn");if(nb)nb.hidden=!on}document.documentElement.classList.toggle("owner",IS_OWNER);try{localStorage.setItem(OWNK,IS_OWNER?"1":"0")}catch(e){}}
 // Each tab is published on its own (key "tab:<id>"). Data sources and pools go out together as "data".
-const TABVIEW={links:[],notes:[],live:["sort","usort","rsort"],earnings:[],blocks:["blksort","blxall","pagesize"],txs:["txsort","pagesize"],pools:["ptsort","pthide","ptcol","ptpage","pagesize"],addresses:["aasort","aahz","aaf","pagesize"],chain:["tgmin","tgmax","tgslash","tgrand"]};
+const TABVIEW={links:[],notes:[],live:["sort","usort","rsort","livecfg"],earnings:[],blocks:["blksort","blxall","pagesize"],txs:["txsort","pagesize"],pools:["ptsort","pthide","ptcol","ptpage","pagesize"],addresses:["aasort","aahz","aaf","pagesize"],chain:["tgmin","tgmax","tgslash","tgrand"]};
 function tabConfig(id){
   const L=S.layout,pre="panel:"+id+"|",hide={},pubhide={},view={};
   const here=new Set([...document.querySelectorAll("#"+id+" > .panel")].map(x=>x.dataset.hk).filter(Boolean));
@@ -764,6 +764,7 @@ function applySite(){
   else if(S.layoutBase)S.layout=clone(S.layoutBase);
   else S.layoutBase=clone(S.layout);
 
+  if(S.layout.livecfg&&typeof S.layout.livecfg==="object")S.live=Object.assign({auto:true,mins:5},S.live||{},S.layout.livecfg); // the published refresh setting is where everyone starts
   if(IS_OWNER&&!NEWUSER)return; // the owner's own data sources, pools and pool info stay as they are
   if(Array.isArray(SITE.sources))S.sources=clone(SITE.sources);
   if(Array.isArray(SITE.pools))S.pools=clone(SITE.pools);
@@ -1070,8 +1071,8 @@ async function refresh(auto){
   renderLive();renderRigs();
 }
 $("lrefresh").onclick=()=>refresh();
-$("autolive").onchange=()=>{S.live.auto=$("autolive").checked;save();if(S.live.auto)refresh(true)};
-$("liveint").onchange=()=>{S.live.mins=Number($("liveint").value)||5;save()};
+$("autolive").onchange=()=>{S.live.auto=$("autolive").checked;S.layout.livecfg={auto:S.live.auto,mins:S.live.mins};save();if(S.live.auto)refresh(true)};
+$("liveint").onchange=()=>{S.live.mins=Number($("liveint").value)||5;S.layout.livecfg={auto:S.live.auto,mins:S.live.mins};save()};
 setInterval(()=>{if(S.live.auto&&$("live").classList.contains("on")&&!refreshing&&Date.now()-liveLast>=S.live.mins*60000)refresh(true)},15000);
 function endAddrEdit(){editAddr=null;$("abtn").textContent="Add Address";$("acancel").hidden=true;$("aform").reset()}
 $("acancel").onclick=endAddrEdit;
