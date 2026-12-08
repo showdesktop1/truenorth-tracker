@@ -83,6 +83,7 @@ main > section:not(.unlocked) .lay{display:none!important}
 html:not(.owner) .pubhidden{display:none!important}
 html.owner .pubhidden{opacity:.55;outline:2px dashed var(--line)}
 html.newuser main > section:not(.unlocked) .pubhidden{display:none!important}
+html.newuser:not(.nuopen) .owner-only{display:none!important}
 .ud .ghost,.ac .ud .ghost{flex:1 1 0;padding:0 8px;font-size:.7rem;line-height:1;min-height:18px;min-width:30px;margin:0}
 .ac .at{line-height:1.35;min-width:0}
 .dense th,.dense td{white-space:nowrap;padding:5px 7px}
@@ -3664,7 +3665,7 @@ try{const d=loadBest();if(d)S=Object.assign(clone(DEFAULT),d)}catch(e){report(e,
 (function(){const ub=$("unlockbtn"),pb=$("pubAllBtn"),pm=$("pubAllMsg");if(ub&&pb&&NEWUSER){let on=false;ub.hidden=false;
   const apply=()=>{ub.textContent="Unlock Everything: "+(on?"On":"Off");ub.setAttribute("aria-pressed",String(on));pb.hidden=!on;if(!on)pm.textContent="";
     document.querySelectorAll("main > section").forEach(sec=>{sec.classList.toggle("unlocked",on);});
-    tabArr=on;buildTabs()};
+    document.documentElement.classList.toggle("nuopen",on);tabArr=on;buildTabs()};
   ub.onclick=()=>{on=!on;apply()};
   pb.onclick=async()=>{
     if(!confirm("Publish everything as it is set up in this view as the default for everyone?\n\nIncluded: every tab's layout, the tab order, data sources, pools and pool info, the pool table layouts, and the Links tab.\nYour own saved data (addresses, nicknames, notes, machines) is not included. Visitors see it the next time they open the site."))return;
