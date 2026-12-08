@@ -82,6 +82,7 @@ html:not(.owner) .owner-only{display:none!important}
 main > section:not(.unlocked) .lay{display:none!important}
 html:not(.owner) .pubhidden{display:none!important}
 html.owner .pubhidden{opacity:.55;outline:2px dashed var(--line)}
+html.newuser main > section:not(.unlocked) .pubhidden{display:none!important}
 .ud .ghost,.ac .ud .ghost{flex:1 1 0;padding:0 8px;font-size:.7rem;line-height:1;min-height:18px;min-width:30px;margin:0}
 .ac .at{line-height:1.35;min-width:0}
 .dense th,.dense td{white-space:nowrap;padding:5px 7px}
@@ -459,6 +460,7 @@ try{IS_OWNER=localStorage.getItem("truenorth-owner-v1")==="1"}catch(e){}
 var WASOWNER=IS_OWNER,NEWUSER=false;try{NEWUSER=IS_OWNER&&sessionStorage.getItem("truenorth-newuser-v1")==="1"}catch(e){}
 // In this view the owner edits the default: the controls are on, saving is off, and Publish Everything sends what is set up here.
 if(IS_OWNER)document.documentElement.classList.add("owner");
+if(NEWUSER)document.documentElement.classList.add("newuser");
 (function(){
 const OWNER="showdesktop@gmail.com",SITEK="truenorth-site-v1",OWNK="truenorth-owner-v1";
 function setOwner(on){if(NEWUSER)return;IS_OWNER=!!on;{const nb=document.getElementById("newuserbtn");if(nb)nb.hidden=!on}document.documentElement.classList.toggle("owner",IS_OWNER);try{localStorage.setItem(OWNK,IS_OWNER?"1":"0")}catch(e){}}
@@ -742,7 +744,7 @@ function applySite(){
   if(!SITE||SITE.v!==1)return;
   const L=SITE.layout||{};
   // The published layout is only the starting point for a new profile. A profile that already has saved data keeps its own layout, so later changes to the default never reach it.
-  const fresh=NEWUSER||(!S.layout.adopted&&!S.savedAt);
+  const fresh=NEWUSER||(!S.layoutBase&&!S.savedAt);
   if(fresh){
   S.layout.hide=Object.assign(clone(L.hide||{}),S.layout.hide||{}); // collapsing is each person's own; the published state is where they start
   S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);S.layout.ptorder=clone(L.ptorder||[]);S.layout.taborder=clone(L.taborder||[]);S.layout.pubhide=clone(L.pubhide||{});S.layout.colorder=clone(L.colorder||{});S.layout.panelTab=clone(L.panelTab||{});
@@ -751,8 +753,9 @@ function applySite(){
     if(pristine(k,g))S.layout[k]=clone(d);
     else if(d&&g&&typeof d==="object"&&typeof g==="object"&&!Array.isArray(d)&&!Array.isArray(g)&&!("k" in d))S.layout[k]=Object.assign(clone(d),g)});
   S.layout.hcols=Object.assign({},S.layout.hcols,clone(L.hcols||{}));
-  S.layout.adopted=true}
-  else if(!S.layout.adopted)S.layout.adopted=true;
+  if(!NEWUSER)S.layoutBase=clone(S.layout)}
+  else if(S.layoutBase)S.layout=clone(S.layoutBase);
+  else S.layoutBase=clone(S.layout);
 
   if(Array.isArray(SITE.sources))S.sources=clone(SITE.sources);
   if(Array.isArray(SITE.pools))S.pools=clone(SITE.pools);
@@ -774,17 +777,20 @@ const store={
 function loadBest(){let a=null,b=null;if(NEWUSER)return null;
   try{a=JSON.parse(localStorage.getItem(KEY))}catch(e){}
   try{const t=document.getElementById("embedded-data").textContent.trim();if(t)b=JSON.parse(t)}catch(e){}
-  return a&&(!b||(a.savedAt||0)>=(b.savedAt||0))?a:(b||a)}
+  return guestKeep(a&&(!b||(a.savedAt||0)>=(b.savedAt||0))?a:(b||a))}
 let saveTimer=null,dirty=false;
 function setSave(t,st){const e=document.getElementById("savestate");if(!e)return;e.className=st||"";e.textContent=st==="saved"?t+" ✓":t}
 // What is saved (here and in the cloud) leaves out the pool history that comes from the shared files; it is read from them again on the next visit.
+// A visitor keeps only their nicknames, saved addresses (with their groups and notes) and pool notes. Layout is the starting layout they were given and is never changed by them.
+const GUESTKEEP=["nicks","poolnotes","addresses","rigs","wgroups","agroups","pgroups","gcolors","nnotes","xnotes","poolwatch","cal","layoutBase","savedAt"];
+function guestKeep(o){if(!o||typeof o!=="object"||IS_OWNER||NEWUSER)return o;const r={};GUESTKEEP.forEach(k=>{if(o[k]!==undefined)r[k]=o[k]});r.layout=o.layoutBase||o.layout;if(!r.layout)delete r.layout;return r}
 function slim(o){
   if(!o||typeof o!=="object")return o;let c=o;
   const b=o.blocks,y=o.pays;
   if(b&&b.seed){c=Object.assign({},c);c.blocks=Object.assign({},b);delete c.blocks.seen;delete c.blocks.addrs;delete c.blocks.seed;delete c.blocks.synced}
   if(y&&y.seed){c=c===o?Object.assign({},c):c;c.pays=Object.assign({},y);["tx","days","addrs","seed","synced"].forEach(k=>delete c.pays[k])}
   if(o.scan&&(o.scan.addrs||o.scan.nodeAddrs||o.scan.feeAddrs)){c=c===o?Object.assign({},c):c;c.scan=Object.assign({},o.scan);["addrs","nodeAddrs","feeAddrs","complete","top","nodeHeight"].forEach(k=>delete c.scan[k])}
-  return c}
+  return guestKeep(c)}
 function save(){if(NEWUSER){setSave("New user view: nothing is saved","err");return}if(!loaded){setSave("Not saved: your saved data has not loaded","err");return}dirty=true;setSave("Saving…","saving");clearTimeout(saveTimer);saveTimer=setTimeout(()=>{
   if(linksHook)linksHook();S.savedAt=Date.now();store.save(JSON.stringify(slim(S)),()=>{dirty=false;if(cloudHook)cloudHook();else setSave("Saved","saved")},e=>setSave("Could not save: "+((e&&e.message)||e),"err"))},600)}
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
@@ -814,7 +820,7 @@ const tabOrder=()=>{const keys=TABS.map(t=>t[0]),r=((S.layout&&S.layout.taborder
 let tabArr=false;
 function buildTabs(){
   const nav=$("tabs"),sel=(nav.querySelector("[aria-selected=true]")||{dataset:{}}).dataset.k;nav.innerHTML="";
-  tabOrder().forEach(k=>{const l=TABS.find(t=>t[0]===k)[1],b=document.createElement("button");b.textContent=l;b.dataset.k=k;if(k==="backup")b.className="owner-only";b.setAttribute("role","tab");b.setAttribute("aria-selected",k===sel?"true":"false");b.onclick=()=>showTab(k);nav.appendChild(b);
+  tabOrder().forEach(k=>{const l=TABS.find(t=>t[0]===k)[1],b=document.createElement("button");b.textContent=l;b.dataset.k=k;if(k==="backup"||k==="notes")b.className="owner-only";b.setAttribute("role","tab");b.setAttribute("aria-selected",k===sel?"true":"false");b.onclick=()=>showTab(k);nav.appendChild(b);
     if(tabArr&&IS_OWNER)["-1","1"].forEach(d=>{const m=document.createElement("button");m.className="ghost owner-only";m.type="button";m.dataset.tmv=k+":"+d;m.textContent=d==="-1"?"\u2039":"\u203a";m.title=d==="-1"?"Move this tab left":"Move this tab right";m.setAttribute("aria-label",m.title);m.style.padding="2px 6px";nav.appendChild(m)})});
 }
 $("tabs").addEventListener("click",e=>{const m=e.target.closest("[data-tmv]");if(!m||!IS_OWNER)return;const[k,d]=m.dataset.tmv.split(":"),o=tabOrder(),i=o.indexOf(k),j=i+Number(d);if(i<0||j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.layout.taborder=o;save();buildTabs()});
@@ -3645,9 +3651,9 @@ document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest
 let started=false,loaded=true;
 function start(){if(started)return;started=true;
   const step=(n,f)=>{try{f()}catch(e){report(e,n)}};
-  step("tab",()=>{const h=location.hash==="#cal"?"#earnings":location.hash==="#otherpools"?"#pools":location.hash;showTab(TABS.some(([k])=>"#"+k===h&&(k!=="backup"||IS_OWNER))?h.slice(1):"live")});
+  step("tab",()=>{const h=location.hash==="#cal"?"#earnings":location.hash==="#otherpools"?"#pools":location.hash;showTab(TABS.some(([k])=>"#"+k===h&&((k!=="backup"&&k!=="notes")||IS_OWNER))?h.slice(1):"live")});
   step("theme",applyTheme);step("layout",setupMove);step("lock",ownerLock);step("render",renderAll);step("cols",coStart)}
-try{const d=loadBest();if(d)S=d}catch(e){report(e,"saved data")}
+try{const d=loadBest();if(d)S=Object.assign(clone(DEFAULT),d)}catch(e){report(e,"saved data")}
 (function(){const ub=$("unlockbtn"),pb=$("pubAllBtn"),pm=$("pubAllMsg");if(ub&&pb&&NEWUSER){let on=false;ub.hidden=false;
   const apply=()=>{ub.textContent="Unlock Everything: "+(on?"On":"Off");ub.setAttribute("aria-pressed",String(on));pb.hidden=!on;if(!on)pm.textContent="";
     document.querySelectorAll("main > section").forEach(sec=>{sec.classList.toggle("unlocked",on);});
