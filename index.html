@@ -539,7 +539,7 @@ function pushLinks(now){
     if(h===localStorage.getItem("truenorth-links-v1"))return;
     const {error}=await sb.from("site_config").upsert({key:"links",value:v,updated_at:new Date().toISOString()});
     if(!error){try{localStorage.setItem("truenorth-links-v1",h)}catch(e){}}};
-  if(now)go();else linksT=setTimeout(go,1500)}
+  if(now)return go();else linksT=setTimeout(go,1500)}
 linksHook=pushLinks;
 // Saves the pool pop-up table layout as the default for everyone (owner only).
 window.publishPop=async function(v){
@@ -3656,8 +3656,10 @@ try{const d=loadBest();if(d)S=d}catch(e){report(e,"saved data")}
       await run("Tab order",()=>window.publishTabOrder(true));
       for(const [id] of TABS){if(id==="backup"||!$(id))continue;await run(id,()=>window.publishTab(id,true))}
       await run("Pool tables",()=>window.publishPop({v:2,pool:popLayout("pool"),addr:popLayout("addr"),site:popLayout("site")}));
-      try{linksHook&&linksHook(true)}catch(x){}
+      try{if(linksHook)await linksHook(true)}catch(x){}
     }catch(x){res.push(String((x&&x.message)||x))}
+    if(!res.length){ // show the new default right away
+      try{POPSITE=JSON.parse(localStorage.getItem("truenorth-pop-v1")||"null");LINKSITE=JSON.parse(localStorage.getItem("truenorth-links-v1")||"null");SITE2=JSON.parse(localStorage.getItem("truenorth-site2-v1")||"null");applySite();renderAll()}catch(x){report(x,"refresh")}}
     pm.textContent=res.length?"Not everything was published. "+res.join(" | "):"Published everything \u2713";pb.disabled=false}}})();
 (function(){const b=$("newuserbtn");if(!b)return;b.hidden=!(WASOWNER||NEWUSER);b.textContent="New User View: "+(NEWUSER?"On":"Off");b.setAttribute("aria-pressed",String(NEWUSER));
   b.onclick=()=>{try{if(NEWUSER)sessionStorage.removeItem("truenorth-newuser-v1");else sessionStorage.setItem("truenorth-newuser-v1","1")}catch(e){}location.reload()}})();
