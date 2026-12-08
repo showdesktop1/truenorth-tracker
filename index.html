@@ -3343,40 +3343,7 @@ document.addEventListener("change",e=>{
 /* ---- Transactions ---- */
 const TX={by:{},h:{},loaded:false,busy:false,rid:0,view:[],page:1,tip:0,scope:new Set(),at:0};
 const TXD={},TXM={};
-try{Object.assign(TXD,JSON.parse(localStorage.getItem("truenorth-tx-cache-v1")||"{}"))}catch(e){}
-Object.entries(TXD).forEach(([id,d])=>{try{mnIngest(id,d);caIngest(d)}catch(e){}});
-let txSaveT=0;
-function txCacheSave(){clearTimeout(txSaveT);txSaveT=setTimeout(()=>{try{const k=Object.keys(TXD).slice(-1000),o={};k.forEach(x=>o[x]=TXD[x]);localStorage.setItem("truenorth-tx-cache-v1",JSON.stringify(o))}catch(e){}},1500)}
-const CTKEY="truenorth-chain-txs-v1",CT={m:{},busy:false,stop:false,ok:false};
-const ctTake=x=>{Object.keys(x||{}).forEach(a=>{if(!CT.m[a])CT.m[a]=x[a]})};
-try{ctTake(JSON.parse(localStorage.getItem(CTKEY)||"{}"));localStorage.removeItem(CTKEY)}catch(e){}
-idbGet("ct").then(x=>{ctTake(x)}).catch(()=>{}).then(()=>{CT.ok=true});
-const ctSave=()=>{if(CT.ok)idbSet("ct",CT.m)};
-async function ctScan(addrs,say){
-  if(CT.busy||MN.busy||!addrs.length)return;CT.busy=true;CT.stop=false;
-  const base=explorerBase();addrs.forEach(a=>{CT.m[a]=CT.m[a]||{ids:[],next:0,done:false}});
-  const get=async u=>{try{return await jget(u)}catch(e){return await jget(u)}};
-  try{
-    const tip=Number((await get(base+"/api/blocks/tip")).height);if(!Number.isFinite(tip))throw new Error("could not read the latest block height");
-    const from=Math.min(...addrs.map(a=>CT.m[a].next|0));let ch=0,errs=0;
-    for(let h0=from;h0<=tip&&!CT.stop;h0+=6){
-      const hs=[];for(let h=h0;h<Math.min(h0+6,tip+1);h++)hs.push(h);let bad=false;
-      await Promise.all(hs.map(async h=>{
-        let b;try{b=await get(base+"/api/block/"+h)}catch(e){bad=true;return}
-        const list=b&&(b.tx||b.txids||b.transactions);if(!Array.isArray(list))return;
-        for(let i=0;i<list.length;i++){
-          const it=list[i],id=typeof it==="string"?it:it&&it.txid;if(!id)continue;
-          let tx=typeof it==="object"&&Array.isArray(it.vout)?it:(i===0&&b.coinbaseTx&&Array.isArray(b.coinbaseTx.vout)?b.coinbaseTx:null),d=TXD[id]||TXM[id];
-          if(!d){if(!tx){try{tx=await get(base+"/api/tx/"+encodeURIComponent(id))}catch(e){bad=true;continue}}d=txToD(tx)}
-          const s=new Set([...d.i,...d.o].map(x=>x[0]));
-          addrs.forEach(a=>{const c=CT.m[a];if(s.has(a)&&!c.ids.some(x=>x[0]===id))c.ids.push([id,h])})}}));
-      if(bad){errs++;say("Chain list stopped at block "+fmt(h0,0)+" because the explorer did not answer. Press Build Chain List to carry on.");ctSave();return}
-      addrs.forEach(a=>{CT.m[a].next=h0+hs.length});
-      if(++ch%5===0){ctSave();say("Building the chain list: block "+fmt(h0+hs.length,0)+" of "+fmt(tip,0)+"…")}}
-    if(CT.stop){say("Stopped at block "+fmt(CT.m[addrs[0]].next,0)+". Press Build Chain List to carry on.")}
-    else{addrs.forEach(a=>{CT.m[a].next=tip+1;CT.m[a].done=true});say("Chain list finished up to block "+fmt(tip,0)+".")}
-  }catch(e){say("Could not build the chain list ("+((e&&e.message)||e)+").")}
-  finally{CT.busy=false;ctSave()}}
+try{localStorage.removeItem("truenorth-chain-txs-v1");localStorage.removeItem("truenorth-tx-cache-v1")}catch(e){}
 async function runPool(items,n,fn){let i=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const it=items[i++];await fn(it)}}))}
 const txSay=t=>{const el=$("txstat");if(el)el.textContent=t};
 const txIndexAddrs=()=>[...new Set([...txAllAddrs(),...mnPools().map(p=>p.addr)])];
@@ -3534,9 +3501,9 @@ async function txRender(){
   await txEnsure(ids,rid);if(rid!==TX.rid)return;
   txSay((TX.warn||"")+(TX.sortNote||""));
   const base=explorerBase(),H=id=>TX.h[id];
-  let r=0,s2=0,n=0;if(!TX.every)TX.view.forEach(id=>{const c=txCalc(id);if(!c)return;n++;if(c.amt>0)r+=c.amt;else s2+=c.amt});
+  let r=0,s2=0;if(!TX.every)TX.view.forEach(id=>{const c=txRawCalc(id);if(c.amt>0)r+=c.amt;else s2+=c.amt});r/=1e8;s2/=1e8;
   const net=r+s2,cls=v=>Math.round(v*1e8)>0?"clr-g":Math.round(v*1e8)<0?"clr-r":"";
-  const sum=`<p><small><b>Received</b> <span class="clr-g">${esc(nfS(r))}</span> &nbsp; <b>Sent</b> <span class="clr-r">${esc(nfS(s2))}</span> &nbsp; <b>Net</b> <span class="${cls(net)}">${esc(nfS(net))}</span> ${esc(S.pool.unit||"NORTH")} &nbsp; <span style="color:var(--muted)">from ${fmt(n,0)} of ${fmt(total,0)} transactions read${n<total?"":" (all)"}</span> ${n<total?'<button class="ghost" type="button" id="txall">Load All Details</button>':""}</small></p>`;
+  const sum=`<p><small><b>Received</b> <span class="clr-g">${esc(nfS(r))}</span> &nbsp; <b>Sent</b> <span class="clr-r">${esc(nfS(s2))}</span> &nbsp; <b>Net</b> <span class="${cls(net)}">${esc(nfS(net))}</span> ${esc(S.pool.unit||"NORTH")} &nbsp; <span style="color:var(--muted)">from ${fmt(total,0)} transaction${total===1?"":"s"}</span> </small></p>`;
   const txTh=(k,l,cls)=>`<th class="${cls}" data-txsort="${k}" style="cursor:pointer" title="Click to sort">${l}${tso.k===k?((["dir","addr","cp"].includes(k)?-tso.d:tso.d)<0?" \u25bc":" \u25b2"):""}</th>`;
   const who=a=>`<small>${addrLink(a)}</small>`;
   const DIR={in:"Received",out:"Sent",move:"Moved"};
@@ -3569,10 +3536,7 @@ $("txrefresh").onclick=()=>{if(TX.busy)return;TX.loaded=false;txApply()};
 $("txbody").addEventListener("click",async e=>{
   const st=e.target.closest("[data-txsort]");
   if(st){S.layout.txsort=nextSort(S.layout.txsort,st.dataset.txsort);TX.page=1;save();txRender();return}
-  if(!e.target.closest("#txall")||TX.busy)return;
-  TX.busy=true;const rid=++TX.rid;
-  try{await txEnsure(TX.view,rid,"Reading all transaction details")}finally{TX.busy=false}
-  txSay(TX.warn||"");await txRender()});
+});
 /* ---- My Rigs: machines sorted into address groups ---- */
 let RIGDB={},rigLoaded=false;
 const rigId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
