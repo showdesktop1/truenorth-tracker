@@ -3194,7 +3194,7 @@ const psSiteKind=P=>P&&P.P2?"p2p":P&&!P.p2p?(/polarka/i.test(String(P.name||""))
 function siteTable(F,editing,wide){
   const V=psPoolRows(F),has=Object.values(V).some(x=>x!==undefined),k=psSiteKind(F);if(!k||(!has&&!editing))return"";
   const cap=k==="p2p"?"Recent Activity":"From the Pool's Website",note=k==="p2p"?"Counted from the last 720 blocks of the chain. This pool has no website.":"Read from the pool's own website, not from the chain.";
-  return `<div style="flex:1 1 340px;min-width:0"><p style="margin:0 0 4px"><b>${cap}</b><br><small style="color:var(--muted)">${note}</small></p><table class="dense" style="width:100%;margin:0 0 10px"><tbody>${popRows("site",V,editing)}</tbody></table></div>`}
+  return `<div style="flex:0 1 300px;min-width:240px"><p style="margin:0 0 4px"><b>${cap}</b><br><small style="color:var(--muted)">${note}</small></p><table class="dense" style="width:100%;margin:0 0 10px"><tbody>${popRows("site",V,editing)}</tbody></table></div>`}
 const sideBySide=(a,b)=>`<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;margin:6px 0 10px"><div>${a}</div>${b}</div>`;
 const psKind=P=>P&&!P.p2p?(/polarka/i.test(String(P.name||""))?"polarka":/ariapool/i.test(String(P.name||""))?"ariapool":null):null;
 const psMiner=(kind,a)=>PSTAT&&PSTAT.miners&&PSTAT.miners[kind]?PSTAT.miners[kind][a]:undefined;
@@ -3220,22 +3220,22 @@ function psPoolRows(F){
       psPaid:typeof D.total_paid==="number"?esc(nf(D.total_paid)):undefined,psAddrs:typeof D.paid_addresses==="number"?fmt(D.paid_addresses,0):undefined,
       psFee:typeof st.pool_fee_percent==="number"?`${fmtH2(st.pool_fee_percent)}%`:undefined}}
   if(kind==="polarka"){const st=D.stats&&D.stats.pool,po=D.pool;if(!st||!po)return{};const lb=st.last_block||{};
-    return{psHash:`${esc(hrTxt(st.hashrate))} <small>(1 hour)</small> · ${esc(hrTxt(st.hashrate_10m))} <small>(10 min)</small> · ${esc(hrTxt(st.hashrate_24h))} <small>(24 hours)</small>`,
+    return{psHash:`${esc(hrTxt(st.hashrate))} <small>(1 hour)</small><br>${esc(hrTxt(st.hashrate_10m))} <small>(10 min)</small><br>${esc(hrTxt(st.hashrate_24h))} <small>(24 hours)</small>`,
       psMiners:`${fmt(st.miners,0)} <small>(24 hours: ${fmt(st.miners_24h,0)})</small>`,
       psConn:st.stratum?`${fmt(st.stratum.connections,0)} <small>(${fmt(st.stratum.addresses,0)} addresses)</small>`:undefined,
       psBlocks:fmt(st.blocks_found,0),psLast:blk(lb.height,lb.time),
-      psPaid:po.paid!==undefined?`${amt(po.paid)} <small>of ${amt(po.earned)} earned</small>`:undefined,
-      psOwed:po.owed!==undefined?`${amt(po.owed)}${po.on_the_way!==undefined?` <small>(${amt(po.on_the_way)} on the way)</small>`:""}`:undefined,
+      psPaid:po.paid!==undefined?`${amt(po.paid)}<br><small>of ${amt(po.earned)} earned</small>`:undefined,
+      psOwed:po.owed!==undefined?`${amt(po.owed)}${po.on_the_way!==undefined?`<br><small>${amt(po.on_the_way)} on the way</small>`:""}`:undefined,
       psFee:`${fmtH2(st.fee_percent)}%`,psScheme:st.payout_scheme?esc(st.payout_scheme):undefined,psMin:st.min_payout!==undefined?amt(st.min_payout):undefined}}
   const st=D.stats;if(!st||!st.pool)return{};const p=st.pool,t=st.totals||{},lk=t.luck||{},lb=(D.blocks||[])[0],au=p.atomic_units||1e8;
   const lg=w=>lk[w]?`${esc(w.replace("_"," "))} ${pct(lk[w].luck_pct)}`:null;
   return{psHash:typeof t.pool_hashrate==="number"?esc(hrTxt(t.pool_hashrate)):undefined,psMiners:typeof t.miners==="number"?fmt(t.miners,0):undefined,
     psConn:typeof t.active_workers==="number"?`${fmt(t.active_workers,0)} <small>workers</small>`:undefined,
-    psBlocks:`${fmt(p.blocks_found,0)} <small>(${fmt(p.blocks_confirmed,0)} confirmed, ${fmt(p.blocks_pending,0)} pending)</small>`,
+    psBlocks:`${fmt(p.blocks_found,0)}<br><small>${fmt(p.blocks_confirmed,0)} confirmed, ${fmt(p.blocks_pending,0)} pending</small>`,
     psLast:lb?blk(lb[0],lb[1]):undefined,
     psPaid:typeof p.credited_total==="number"?esc(nf(p.credited_total/au)):undefined,
     psOrph:`${fmt(p.blocks_orphaned,0)}${p.blocks_refused?` <small>(${fmt(p.blocks_refused,0)} refused)</small>`:""}`,
-    psLuck:["24h","72h","7d","30d","all_time"].map(lg).filter(Boolean).join(" · ")||undefined,
+    psLuck:["24h","72h","7d","30d","all_time"].map(lg).filter(Boolean).join("<br>")||undefined,
     psFee:`${fmtH2(p.fee_percent)}%`,psMin:typeof p.payment_threshold==="number"?esc(nf(p.payment_threshold)):undefined}}
 let PTAGC={key:"",v:null};
 function poolTagTxt(F,D,n){
