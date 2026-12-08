@@ -1534,11 +1534,10 @@ async function loadShared(){
   try{await loadSharedInner()}finally{chainWait=false;chainDone();try{aaRender()}catch(e){}}}
 // The saved chain trails the real tip by a few blocks. This reads just those newer blocks and adds them, so everything on the page is as current as the explorer.
 let gapBusy=false;
-async function fillGap(){
-  if(gapBusy||!CH||!CH.shared)return;gapBusy=true;
+async function gapOnce(){
   try{
     const base=explorerBase(),t=await jget(base+"/api/blocks/tip",{live:true}),tip=Number(t&&t.height);
-    if(!Number.isFinite(tip)||tip<=CH.tip)return;
+    if(!Number.isFinite(tip)||tip<=CH.tip)return false;
     const from=CH.tip+1,to=Math.min(tip,from+79),hs=[];for(let h=from;h<=to;h++)hs.push(h);
     const addrs=CH.addrs.slice(),idx=new Map(addrs.map((a,i)=>[a,i])),got={};
     const ai=a=>{if(!a)return-1;let i=idx.get(a);if(i===undefined){i=addrs.length;addrs.push(a);idx.set(a,i)}return i};
@@ -1553,9 +1552,13 @@ async function fillGap(){
     await Promise.all(Array.from({length:4},worker));
     const txs=CH.txs.slice();let last=CH.tip;
     for(const h of hs){if(!got[h])break;got[h].forEach(r=>txs.push(r));last=h}
-    if(last===CH.tip)return;
-    loadChainObj({v:1,tip:last,tipHash:undefined,generated:CH.generated,addrs,txs,shared:true},{shared:true});aiRefreshViews();
-  }catch(e){}finally{gapBusy=false}}
+    if(last===CH.tip)return false;
+    loadChainObj({v:1,tip:last,tipHash:undefined,generated:CH.generated,addrs,txs,shared:true},{shared:true});aiRefreshViews();return true
+  }catch(e){return false}}
+// Keeps adding the newest blocks (80 at a time) until the chain copy reaches the latest block.
+async function fillGap(){
+  if(gapBusy||!CH||!CH.shared)return;gapBusy=true;
+  try{for(let n=0;n<12;n++){if(!(await gapOnce()))break}}finally{gapBusy=false}}
 async function loadSharedInner(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
@@ -1623,6 +1626,8 @@ function renderLatest(){
   if(LBerr)h+=`<p style="color:var(--danger)"><small>${esc(LBerr)}</small></p>`;
   $("lbbody").innerHTML=head+h}
 setInterval(renderLatest,15000);
+// While a chain tab is open, keep the chain copy level with the newest block.
+setInterval(()=>{if(!document.hidden&&["txs","blocks","earnings","addresses","pools"].some(k=>$(k).classList.contains("on")))fillGap()},60000);
 $("savepage").onclick=()=>{S.savedAt=Date.now();save();
   const json=JSON.stringify(S).replace(/</g,"\\u003c");
   const html="<!DOCTYPE html>\n"+SRC.replace(/(<script id="embedded-data" type="application\/json">)[\s\S]*?(<\/script>)/,(m,a,b)=>a+json+b);
@@ -3359,11 +3364,11 @@ async function txRender(){
     el.innerHTML=`<p><small>${fmt(total,0)} transaction${total===1?"":"s"} on the chain</small></p>`+pgr+`<div class="scroll"><table class="dense"><thead><tr>${th("time","Time","")}${th("block","Block","n")}${th("typ","Type","")}${th("","From","")}${th("","To","")}${th("amt","Amount","n")}${th("fee","Fee","n")}${th("conf","Confirmations","n")}</tr></thead><tbody>${rowsE}</tbody></table></div>`+pgr;return}
   el.innerHTML=sum+pgr+`<div class="scroll"><table class="dense"><thead><tr>${txTh("time","Time","")}${txTh("block","Block","n")}${txTh("dir","Direction","")}${txTh("addr","Address","")}${txTh("amt","Amount","n")}${txTh("fee","Fee","n")}${txTh("cp","From or To","")}${txTh("conf","Confirmations","n")}</tr></thead><tbody>${rows}</tbody></table></div>`+pgr}
 function txGo(p){TX.page=p;txRender();try{$("txs").scrollIntoView({block:"start"})}catch(e){}}
-function txShow(){txFill();if(TX.busy)return;if(!TX.loaded||TX.sig!==txSig()||Date.now()-TX.at>600000){TX.loaded=false;txApply()}}
+function txShow(){fillGap();txFill();if(TX.busy)return;if(!TX.loaded||TX.sig!==txSig()||Date.now()-TX.at>600000){TX.loaded=false;txApply()}}
 $("txform").onsubmit=e=>{e.preventDefault();txApply()};
 $("txgroup").onchange=()=>{TX.over=null;$("txaddr").value="";txFill()};
 $("txreset").onclick=()=>{TX.over=null;$("txsearch").value="";$("txgroup").value="";txFill();$("txaddr").value="";$("txdir").value="";$("txfrom").value="";$("txto").value="";$("txmin").value="";$("txmax").value="";txApply()};
-$("txrefresh").onclick=()=>{if(TX.busy)return;TX.loaded=false;txApply()};
+$("txrefresh").onclick=async()=>{if(TX.busy)return;await fillGap();TX.loaded=false;txApply()};
 $("txbody").addEventListener("click",async e=>{
   const st=e.target.closest("[data-txsort]");
   if(st){S.layout.txsort=nextSort(S.layout.txsort,st.dataset.txsort);TX.page=1;save();txRender();return}
