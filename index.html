@@ -187,12 +187,8 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
       <button class="btn" type="submit">Apply</button>
       <button class="ghost" type="button" id="txreset">Reset</button>
       <button class="ghost" type="button" id="txrefresh">Refresh</button>
-      <button class="ghost" type="button" id="txchain" hidden title="The explorer only lists the newest and oldest 1,000 transactions of an address. This reads the chain block by block to find the rest.">Build Chain List</button>
     </form>
     <div id="txstat" class="calstat"></div>
-    <details class="note"><summary>About This Section</summary>
-      <p><small>Every transaction of the addresses you track (Addresses to Watch, groups and My Machines), newest first. Each address gives the explorer's list of its transactions with the block of each, and the details of a transaction are read only for the page you are looking at, then remembered in this browser.<br>The Amount is what your addresses received minus what they sent, with the fee shown separately. Received is green, sent is red. Moved means coins went only between your own addresses.<br>Type or paste any address into Search an Address to see all of its transactions, even one that is not in your lists. It replaces the Group and Address choices until you press Reset.<br>The Direction and date filters need transaction details, so they take a little longer. A date range is found by searching through the list, so it stays quick.<br>The explorer gives an address's transactions 1,000 at a time, and these are read page by page until all are loaded. If it stops giving more, only the newest and oldest 1,000 are shown and a note under the filters says so. Build Chain List reads the blocks themselves to find the ones in between. It can take a while, carries on where it stopped, and the result is kept in this browser.<br>The totals above the table only count the transactions that have been read. Press Load All Details to read the rest.</small></p>
-    </details>
     <div id="txbody"></div>
   </div>
 </section>
@@ -3378,59 +3374,53 @@ function txScope(){
   const g=$("txgroup").value,a=$("txaddr").value,all=txAllAddrs();
   if(a)return[a];
   if(TX.over&&!g)return TX.over;
+  if(g==="_mine")return all;
   if(g==="_pools")return mnPools().map(p=>p.addr);
   if(g==="_none"){const gr=new Set(S.wgroups.flatMap(x=>x.addrs));return all.filter(x=>!gr.has(x))}
   if(g){const G=S.wgroups.find(x=>x.id===g);return G?[...new Set(G.addrs)]:[]}
-  return all}
+  return[]}
 function txFill(){
   const gs=$("txgroup"),as=$("txaddr"),gv=gs.value,av=as.value;
   const ungrouped=txAllAddrs().filter(a=>!S.wgroups.some(g=>g.addrs.includes(a))).length;
-  gs.innerHTML='<option value="">All Groups</option>'+S.wgroups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join("")+(ungrouped?'<option value="_none">Ungrouped</option>':"")+(mnPools().length?'<option value="_pools">Pool Main Addresses</option>':"");
+  gs.innerHTML='<option value="">Whole Chain</option>'+(txAllAddrs().length?'<option value="_mine">My Addresses</option>':"")+S.wgroups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join("")+(ungrouped?'<option value="_none">Ungrouped</option>':"")+(mnPools().length?'<option value="_pools">Pool Main Addresses</option>':"");
   if([...gs.options].some(o=>o.value===gv))gs.value=gv;
   const gsel=gs.value,list=gsel?(()=>{const sv=$("txaddr").value;$("txaddr").value="";const r=txScope();$("txaddr").value=sv;return r})():txAllAddrs();
-  as.innerHTML='<option value="">All Addresses</option>'+list.map(a=>`<option value="${esc(a)}">${esc(S.nicks[a]?S.nicks[a]+" ("+a.slice(0,7)+"..."+a.slice(-6)+")":a.slice(0,7)+"..."+a.slice(-6))}</option>`).join("");
+  as.innerHTML='<option value="">Any Address</option>'+list.map(a=>`<option value="${esc(a)}">${esc(S.nicks[a]?S.nicks[a]+" ("+a.slice(0,7)+"..."+a.slice(-6)+")":a.slice(0,7)+"..."+a.slice(-6))}</option>`).join("");
   if([...as.options].some(o=>o.value===av))as.value=av}
 async function txGet(id){
   if(TXD[id])return TXD[id];if(TXM[id])return TXM[id];
-  const tx=chainTxOf(id,true)||await jget(explorerBase()+"/api/tx/"+encodeURIComponent(id));
+  const p=CHI&&CHI.tidx.get(id);if(p===undefined)throw new Error("not in the chain data");
+  const tx=chainTx(p);
   const d={t:tms(tx.time),f:(tx.fee&&Number(tx.fee.amount))||0,
     i:(tx.vin||[]).map(v=>[(v&&v.scriptSig&&v.scriptSig.address)||"",v&&typeof v.value==="number"?v.value:0]),
     o:(tx.vout||[]).map(o=>[(o&&o.scriptPubKey&&o.scriptPubKey.address)||"",o&&typeof o.value==="number"?o.value:0])};
   if((tx.vin||[]).some(v=>v&&v.coinbase!==undefined))d.cb=1;
-  caIngest(d);
-  const poolSent=mnIngest(id,d);
-  if(!poolSent&&d.t!==undefined&&!tx._chain&&(Number(tx.confirmations)||0)>=6){TXD[id]=d;txCacheSave()}else TXM[id]=d;
+  caIngest(d);mnIngest(id,d);TXM[id]=d;
   return d}
 async function txEnsure(ids,rid,label){
   const need=ids.filter(id=>!TXD[id]&&!TXM[id]);let done=0;
   await runPool(need,4,async id=>{
     try{await txGet(id)}catch(e){TXM[id]={err:1,f:0,i:[],o:[]}}
     done++;if(rid===TX.rid&&done%5===0)txSay((label||"Reading transaction details")+" ("+done+" of "+need.length+")\u2026")})}
-async function txListAll(base,a){
-  const get=async(sort,off)=>{const j=await jget(base+"/api/address/"+encodeURIComponent(a)+"?limit=1000&offset="+off+"&sort="+sort),h=(j&&j.txHistory)||{};
-    return{ids:Array.isArray(h.txids)?h.txids:[],hs:h.blockHeightsByTxid||{},count:Number(h.txCount)||0,idx:Number(h.indexedHeight)||0}};
-  const first=await get("desc",0),ids=first.ids.slice(),hs=Object.assign({},first.hs),seen=new Set(ids),count=first.count||ids.length;
-  let off=first.ids.length,pages=1;
-  while(count>ids.length&&off<50000&&pages<50){
-    let p=null;try{p=await get("desc",off)}catch(e){}
-    if(!p)break;const fresh=p.ids.filter(id=>!seen.has(id));if(!fresh.length)break;
-    fresh.forEach(id=>{ids.push(id);seen.add(id)});Object.assign(hs,p.hs);off+=p.ids.length;pages++}
-  if(count>ids.length){try{const b=await get("asc",0);b.ids.forEach(id=>{if(!seen.has(id)){ids.push(id);seen.add(id)}});Object.assign(hs,b.hs)}catch(e){}}
-  const c=CT.m[a];let cnt=count;
-  if(c&&c.ids.length){c.ids.forEach(([id,h])=>{if(!seen.has(id)){ids.push(id);seen.add(id)}if(hs[id]===undefined)hs[id]=h});if(c.done)cnt=ids.length}
-  return{ids,hs,count:cnt,idx:first.idx}}
-async function txFetchAddr(a){
-  await chainReady;
-  try{const L=await txListAll(explorerBase(),a);TX.by[a]=L;TX.tip=Math.max(TX.tip||0,L.idx||0)}
-  catch(e){TX.by[a]={err:(e&&e.message)||String(e),ids:[],hs:{}}}}
+// Transactions are read from the shared chain data, newest first. Nothing is asked of the explorer.
+const txSig=()=>txIndexAddrs().join(",")+"|"+(CH?CH.tip:0);
+function txChainList(a){
+  if(!CH||!CHI)return{err:"The chain data has not loaded yet.",ids:[],hs:{},count:0,idx:0};
+  const ai=CHI.aidx.get(a),ids=[],hs={};
+  if(ai!==undefined){const l=CHI.atx[ai];for(let k=l.length-1;k>=0;k--){const t=CH.txs[l[k]];ids.push(t[2]);hs[t[2]]=t[0]}}
+  return{ids,hs,count:ids.length,idx:CH.tip}}
+async function txFetchAddr(a){await chainReady;TX.by[a]=txChainList(a);TX.tip=CH?CH.tip:0}
 async function txLoadIndex(rid){
-  await chainReady;
-  const base=explorerBase(),addrs=txIndexAddrs();TX.by={};TX.h={};let done=0;
-  await runPool(addrs,4,async a=>{
-    try{TX.by[a]=await txListAll(base,a)}
-    catch(e){TX.by[a]={err:(e&&e.message)||String(e),ids:[],hs:{}}}
-    done++;if(rid===TX.rid)txSay("Reading transaction lists ("+done+" of "+addrs.length+" addresses)\u2026")});
-  TX.tip=Math.max(0,...Object.values(TX.by).map(d=>d.idx||0));TX.loaded=true;TX.at=Date.now();TX.sig=addrs.join(",")}
+  await chainReady;TX.by={};TX.h={};
+  txIndexAddrs().forEach(a=>{TX.by[a]=txChainList(a)});
+  TX.tip=CH?CH.tip:0;TX.loaded=true;TX.at=Date.now();TX.sig=txSig()}
+function txAllIds(){
+  if(TX.allIds&&TX.allH===TX.h&&TX.allTip===CH.tip)return TX.allIds;
+  const n=CH.txs.length,ids=new Array(n);
+  for(let p=n-1,k=0;p>=0;p--,k++){const t=CH.txs[p];ids[k]=t[2];TX.h[t[2]]=t[0]}
+  TX.allIds=ids;TX.allH=TX.h;TX.allTip=CH.tip;return ids}
+const txRaw=id=>CH.txs[CHI.tidx.get(id)];
+const txOutSum=id=>txRaw(id)[5].reduce((s,x)=>s+x[1],0);
 function txMerge(scope){
   const m=new Map();
   scope.forEach(a=>{const d=TX.by[a];if(!d||d.err)return;d.ids.forEach((id,i)=>{
@@ -3460,24 +3450,29 @@ async function txApply(){
   if(TX.busy)return;TX.busy=true;const rid=++TX.rid;
   try{
     if(!TX.loaded)await txLoadIndex(rid);
+    if(!CH||!CHI){TX.view=[];txSay("The chain data has not loaded yet. Press Refresh in a moment.");return}
     const typed=($("txsearch").value||"").trim();
     if(typed&&!/^north1[a-z0-9]{20,}$/i.test(typed)){TX.view=[];TX.warn="";$("txbody").innerHTML="";txSay("That does not look like an address. Paste the whole address, starting with north1.");return}
-    if(typed&&!TX.by[typed]){txSay("Reading the transaction list of that address\u2026");await txFetchAddr(typed)}
-    const scope=typed?[typed]:txScope();TX.scope=new Set(scope);
-    let lst=txMerge(scope);
+    if(typed&&!TX.by[typed])await txFetchAddr(typed);
+    TX.every=!typed&&!$("txgroup").value&&!$("txaddr").value&&!TX.over;
+    const scope=TX.every?[]:typed?[typed]:txScope();TX.scope=new Set(scope);
+    scope.forEach(a=>{if(!TX.by[a])TX.by[a]=txChainList(a)});
+    let lst=TX.every?txAllIds():txMerge(scope);
     const fv=$("txfrom").value,tv=$("txto").value,dir=$("txdir").value;
     const from=fv?new Date(fv+"T00:00:00").getTime():undefined,to=tv?new Date(tv+"T23:59:59.999").getTime():undefined;
     if(from!==undefined||to!==undefined){txSay("Finding the date range\u2026");lst=await txDateSlice(lst,from,to)}
     let note="";
     const vn=$("txmin").value,vx=$("txmax").value,vmin=vn===""||isNaN(Number(vn))?null:Number(vn),vmax=vx===""||isNaN(Number(vx))?null:Number(vx);
-    if(dir||vmin!==null||vmax!==null){
+    if(TX.every){
+      if(dir)note=" Direction applies to an address or group, so it was not applied.";
+      if(vmin!==null||vmax!==null)lst=lst.filter(id=>{const v=txOutSum(id)/1e8;return(vmin===null||v>=vmin-1e-9)&&(vmax===null||v<=vmax+1e-9)})}
+    else if(dir||vmin!==null||vmax!==null){
       if(lst.length>20000){note=" The Direction and Value filters were not applied because more than 20,000 transactions match. Narrow it with an address, group or date range."}
       else{await txEnsure(lst,rid,"Reading transaction details for the Direction and Value filters. Large lists can take a while");lst=lst.filter(id=>{const c=txCalc(id);if(!c)return false;if(dir&&c.dir!==dir)return false;const v=Math.abs(c.amt);if(vmin!==null&&v<vmin-1e-9)return false;if(vmax!==null&&v>vmax+1e-9)return false;return true})}}
     TX.view=lst;TX.vid=(TX.vid||0)+1;TX.page=1;TX.note=note;
-    const capA=scope.filter(a=>TX.by[a]&&!TX.by[a].err&&TX.by[a].count>TX.by[a].ids.length);TX.capA=capA;const capped=capA.map(a=>S.nicks[a]||a.slice(0,7)+"..."+a.slice(-6));
-    const errs=scope.filter(a=>TX.by[a]&&TX.by[a].err).length;
-    TX.warn=(capped.length?`The explorer lists only the newest and oldest ${fmt(1000,0)} transactions of: ${capped.join(", ")}. Ones in between are not shown. Press Build Chain List to find them from the chain.`:"")+(errs?` ${errs} address${errs===1?"":"es"} could not be read.`:"")+note;
-    txSay(TX.warn);$("txchain").hidden=!capA.length&&!CT.busy;
+    TX.capA=[];const errs=scope.filter(a=>TX.by[a]&&TX.by[a].err).length;
+    TX.warn="From the chain data, up to block "+fmt(CH.tip,0)+"."+(errs?" Some addresses could not be read.":"")+note;
+    txSay(TX.warn);
   }catch(e){txSay("Could not read the transactions ("+((e&&e.message)||e)+")."+(/fetch/i.test((e&&e.message)||"")?" \"Failed to fetch\" usually means the explorer does not allow other pages to read its data (CORS).":""))}
   finally{TX.busy=false}
   await txRender()}
@@ -3493,6 +3488,10 @@ async function txSortedView(so,rid){
   let out;
   if(so.k==="time"||so.k==="block")out=view.slice().sort((x,y)=>so.d*(H(x)-H(y)));
   else if(so.k==="conf"){const cv=id=>H(id)>=1e12?0:Math.max(1,TX.tip-H(id)+1);out=view.slice().sort((x,y)=>so.d*(cv(x)-cv(y)))}
+  else if(TX.every){
+    if(!["typ","amt","fee"].includes(so.k))return view;
+    const val=id=>{const t=txRaw(id),o=t[5].reduce((q,x)=>q+x[1],0);return so.k==="amt"?o:so.k==="fee"?(t[3]?0:t[4].reduce((q,x)=>q+x[1],0)-o):(t[3]?0:1)};
+    out=view.slice().sort((x,y)=>so.d*(val(x)-val(y)))}
   else{
     if(view.length>3000){TX.sortNote=" Sorting by this column needs the details of every transaction, so it is skipped when more than 3,000 match. Narrow the list with the filters.";return view}
     await txEnsure(view,rid,"Reading transaction details for sorting");if(rid!==TX.rid)return view;
@@ -3516,7 +3515,7 @@ async function txRender(){
   await txEnsure(ids,rid);if(rid!==TX.rid)return;
   txSay((TX.warn||"")+(TX.sortNote||""));
   const base=explorerBase(),H=id=>TX.h[id];
-  let r=0,s2=0,n=0;TX.view.forEach(id=>{const c=txCalc(id);if(!c)return;n++;if(c.amt>0)r+=c.amt;else s2+=c.amt});
+  let r=0,s2=0,n=0;if(!TX.every)TX.view.forEach(id=>{const c=txCalc(id);if(!c)return;n++;if(c.amt>0)r+=c.amt;else s2+=c.amt});
   const net=r+s2,cls=v=>Math.round(v*1e8)>0?"clr-g":Math.round(v*1e8)<0?"clr-r":"";
   const sum=`<p><small><b>Received</b> <span class="clr-g">${esc(nfS(r))}</span> &nbsp; <b>Sent</b> <span class="clr-r">${esc(nfS(s2))}</span> &nbsp; <b>Net</b> <span class="${cls(net)}">${esc(nfS(net))}</span> ${esc(S.pool.unit||"NORTH")} &nbsp; <span style="color:var(--muted)">from ${fmt(n,0)} of ${fmt(total,0)} transactions read${n<total?"":" (all)"}</span> ${n<total?'<button class="ghost" type="button" id="txall">Load All Details</button>':""}</small></p>`;
   const txTh=(k,l,cls)=>`<th class="${cls}" data-txsort="${k}" style="cursor:pointer" title="Click to sort">${l}${tso.k===k?((["dir","addr","cp"].includes(k)?-tso.d:tso.d)<0?" \u25bc":" \u25b2"):""}</th>`;
@@ -3533,11 +3532,17 @@ async function txRender(){
     const ac=c.dir==="in"?"clr-g":c.dir==="out"?"clr-r":"";
     return `<tr><td>${tlink}</td><td class="n">${blk}</td><td>${DIR[c.dir]}</td><td>${mine}</td><td class="n ${ac}">${esc(nfS(c.amt))}</td><td class="n">${c.dir==="in"?"\u2013":esc(nf(c.fee))}</td><td>${cp}</td><td class="n">${conf}</td></tr>`}).join("");
   const pgr=pagerHtml("txs",TX.page,pages,ps,total);
+  if(TX.every){
+    const ul=l=>[...new Set(l.map(x=>x[0]).filter(Boolean))],lst=a=>a.length?a.slice(0,4).map(x=>`<small>${addrLink(x)}</small>`).join("<br>")+(a.length>4?`<br><small style="color:var(--muted)">and ${fmt(a.length-4,0)} more</small>`:""):"\u2013";
+    const rowsE=ids.map(id=>{const d=TXD[id]||TXM[id],h=H(id);
+      if(!d||d.err)return `<tr><td class="n" colspan="2">${xlink(base+"/tx/"+id,id.slice(0,10)+"...")}</td><td colspan="6"><span class="bad">Could not read this transaction.</span></td></tr>`;
+      const blk=h===undefined?"":xlink(base+"/block-height/"+h,fmt(h,0)),conf=h===undefined?"0":TX.tip?fmt(Math.max(1,TX.tip-h+1),0):"\u2013",amt=d.o.reduce((q,x)=>q+x[1],0);
+      return `<tr><td>${xlink(base+"/tx/"+id,typeof d.t==="number"?fmtTsS(d.t):"Unconfirmed")}</td><td class="n">${blk}</td><td>${d.cb?"Block Reward":"Transfer"}</td><td>${d.cb?"\u2013":lst(ul(d.i))}</td><td>${lst(ul(d.o))}</td><td class="n">${esc(nf(amt))}</td><td class="n">${d.cb?"\u2013":esc(nf(d.f))}</td><td class="n">${conf}</td></tr>`}).join("");
+    const th=(k,l,c)=>k?txTh(k,l,c):`<th class="${c||""}">${l}</th>`;
+    el.innerHTML=`<p><small>${fmt(total,0)} transaction${total===1?"":"s"} on the chain</small></p>`+pgr+`<div class="scroll"><table class="dense"><thead><tr>${th("time","Time","")}${th("block","Block","n")}${th("typ","Type","")}${th("","From","")}${th("","To","")}${th("amt","Amount","n")}${th("fee","Fee","n")}${th("conf","Confirmations","n")}</tr></thead><tbody>${rowsE}</tbody></table></div>`+pgr;return}
   el.innerHTML=sum+pgr+`<div class="scroll"><table class="dense"><thead><tr>${txTh("time","Time","")}${txTh("block","Block","n")}${txTh("dir","Direction","")}${txTh("addr","Address","")}${txTh("amt","Amount","n")}${txTh("fee","Fee","n")}${txTh("cp","From or To","")}${txTh("conf","Confirmations","n")}</tr></thead><tbody>${rows}</tbody></table></div>`+pgr}
 function txGo(p){TX.page=p;txRender();try{$("txs").scrollIntoView({block:"start"})}catch(e){}}
-function txShow(){txFill();if(TX.busy)return;if(!TX.loaded||TX.sig!==txIndexAddrs().join(",")||Date.now()-TX.at>600000){TX.loaded=false;txApply()}}
-$("txchain").onclick=async()=>{const b=$("txchain");if(CT.busy){CT.stop=true;return}
-  b.textContent="Stop";await ctScan(TX.capA||[],txSay);b.textContent="Build Chain List";if(!CT.stop){TX.loaded=false;txApply()}};
+function txShow(){txFill();if(TX.busy)return;if(!TX.loaded||TX.sig!==txSig()||Date.now()-TX.at>600000){TX.loaded=false;txApply()}}
 $("txform").onsubmit=e=>{e.preventDefault();txApply()};
 $("txgroup").onchange=()=>{TX.over=null;$("txaddr").value="";txFill()};
 $("txreset").onclick=()=>{TX.over=null;$("txsearch").value="";$("txgroup").value="";txFill();$("txaddr").value="";$("txdir").value="";$("txfrom").value="";$("txto").value="";$("txmin").value="";$("txmax").value="";txApply()};
