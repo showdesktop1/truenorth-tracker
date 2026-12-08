@@ -308,59 +308,6 @@ button[data-blx]{align-self:flex-start}
 </section>
 <section id="live">
   <div class="panel">
-    <h2>IronPool Breakdown by Address</h2>
-    <div id="pbody"></div>
-    <details id="punmatched" style="margin-top:12px"><summary id="pumsum">Unmatched Addresses</summary>
-      <p><small>These addresses turned up in your blockchain scan, but the pool reports no pending balance, payments or shares for them, so they are not in the table above. They are probably miners on another pool. Only the Historical columns apply, and for these the payment times come from the chain, so the amounts are not known.</small></p>
-      <div id="pumbody"></div>
-    </details>
-    <details id="psetup" style="margin-top:12px"><summary>Pool Data Settings</summary>
-      <p><small>The table lists every address the pool reports. Step 1: give the address list URL, which is any pool data page that lists addresses (for example its payments or miners list), then say where the list sits in that response and what each address is called. Step 2: give the per-address URL (with {address} in it) and the names of the values. Press Save, then Refresh all. Use dots to go inside a group (stats.hashrate). Leave a box empty if the pool doesn't give that number.</small></p>
-      <form id="pform">
-        <label class="wide">Address List URL<input name="listUrl" placeholder="https://..."></label>
-        <label>Path to the List<input name="listPath" placeholder="empty if the response is the list"></label>
-        <label>Address Field in Each Item<input name="listField" placeholder="address (auto if empty)"></label>
-        <label class="wide">More Address Lists, One per Line: URL | Path | Address Field<textarea name="moreLists" placeholder="https://.../blocks | blocks | address"></textarea></label>
-        <label class="wide">Extra Addresses to Include, One per Line<textarea name="extra"></textarea></label>
-        <label class="wide">Per-address URL<input name="url" placeholder="https://.../{address}"></label>
-        <label>Amount Unit<input name="unit" placeholder="NORTH"></label>
-        <label>Divide Amounts By<input name="div" type="number" step="any" placeholder="1 (use 100000000 for miette)"></label>
-        <label>Hash Rate Unit<input name="hrUnit" placeholder="H/s"></label>
-        <label>Hash Rate<input name="hr"></label>
-        <label>Pending Balance<input name="pending"></label>
-        <label>Last Payment Amount<input name="lastAmt"></label>
-        <label>Last Payment Time<input name="lastTime"></label>
-        <label>Shares, Last 7 Days<input name="sh7"></label>
-        <label>Shares, Lifetime<input name="shAll"></label>
-        <label>Paid, Last 7 Days<input name="paid7"></label>
-        <label>Paid, Lifetime<input name="paidAll"></label>
-        <button class="btn" type="submit">Save Pool Settings</button>
-      </form>
-    </details>
-  </div>
-  <div class="panel" id="np2panel">
-    <h2>NorthP2Pool Breakdown by Address</h2>
-    <p><small>Whenever a block is awarded to NorthP2Pool, its block reward is read and the addresses it paid, with the amounts, are added here. Payments and Paid by Pool are shown for the last 7 days and for lifetime, with first and last payment under Historical. Use the arrow on a group heading to collapse or expand it, and click a column heading to sort.</small></p>
-    <div class="row" style="margin:0 0 8px;align-items:center"><button class="ghost" type="button" id="np2go">Read New Blocks</button><small id="np2stat"></small></div>
-    <div id="np2body"></div>
-  </div>
-  <div class="panel" id="rigspanel">
-    <h2>My Machines</h2>
-    <form id="rigform">
-      <label>Nickname (optional)<input name="name" placeholder="Rig 1"></label>
-      <label>Group<select name="group"></select></label>
-      <label>Pool<select name="kind"></select></label>
-      <label class="wide">Wallet Address<input name="addr" required placeholder="north1z..."></label>
-      <small class="wide bad" id="rigmsg"></small>
-      <button class="btn" type="submit" id="rigbtn">Add Machine</button>
-    </form>
-    <details class="note"><summary>About This Section</summary>
-      <p><small>Add each machine with the wallet address it mines to. Groups are only made on the <a href="#earnings" data-goearn="1" style="color:var(--accent)">Earnings</a> tab and this section pulls them from there. Within each group, machines are separated into the pool they mine in and Independent, and each of those has its own total. Use the pool drop-down on a machine to change which one it is in.<br>Numbers come from the per-address pool URL set under Pool Data Settings. Press Refresh All to update.<br>Earned if Solo is blocks found times the latest block's reward from the explorer, before fees.<br>Click a column heading to sort, click again to reverse it, and a third time to go back to your own order. Use the ▲ and ▼ buttons to set your own order.</small></p>
-    </details>
-    <div id="rigsortbar"></div>
-    <div id="rigbody"></div>
-  </div>
-  <div class="panel">
     <h2>Live Data</h2>
     <div class="row" style="margin:0 0 12px"><button class="btn" id="lrefresh">Refresh All</button><label style="flex-direction:row;gap:6px;align-items:center;margin:0"><input type="checkbox" id="autolive" style="width:auto"> Update Automatically Every</label><select id="liveint" style="width:auto"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="15">15 minutes</option></select><small id="lstatus"></small></div>
   </div>
@@ -373,22 +320,6 @@ button[data-blx]{align-self:flex-start}
     <h2>Network Statistics</h2>
     <p style="margin:0 0 6px"><small><a href="https://www.tncoin.xyz/network/" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">tncoin.xyz/network ↗</a></small></p>
     <div id="statsbody"></div>
-  </div>
-  <div class="panel">
-    <h2>Source Results</h2>
-    <div id="lresults"></div>
-  </div>
-  <div class="panel">
-    <h2>Data Sources</h2>
-    <p><small>A source is any web address that returns JSON data. Put {address} in the URL where your address should go. List the values you want, one per line, as Label = path | unit (for example Hashrate = stats.hashrate | H/s). A third part divides the value, for example Balance = txHistory.balanceSat | NORTH | 100000000. Writing A / B in the path divides one field by another, and the unit % shows the result as a percent.</small></p>
-    <div id="slist"></div>
-    <form id="srcform" style="margin-top:12px">
-      <label>Name<input name="name" required></label>
-      <label class="wide">Data URL<input name="url" required placeholder="https://example.com/api/miner/{address}"></label>
-      <label class="wide">Fields to Show<textarea name="fields" placeholder="Hashrate = stats.hashrate | H/s&#10;Balance = balance | NORTH"></textarea></label>
-      <label class="wide">Link (Optional)<input name="link" placeholder="https://..."></label>
-      <button class="btn" type="submit" id="srcbtn">Add Source</button>
-    </form>
   </div>
 </section>
 
@@ -1025,26 +956,6 @@ async function loadBalances(onlyMissing,only){
   renderAddrs();try{renderRigs();renderPool();renderPoolsTab()}catch(e){}}
 function renderLive(){
   renderAddrs();
-  $("slist").innerHTML=S.sources.map((s,i)=>`<div class="todo">${arrUD("src",i)}<button class="ghost" data-e="${s.id}" title="Edit" aria-label="Edit">✏️</button><button class="x" data-d="${s.id}" aria-label="Delete source">✕</button><span><b>${esc(s.name)}</b><br><small>${esc(s.url)}</small></span></div>`).join("")||'<p class="empty">No sources yet.</p>';
-  $("slist").querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>{const s=S.sources.find(x=>x.id==b.dataset.e),f=$("srcform");editId=s.id;f.name.value=s.name;f.url.value=s.url;f.fields.value=fieldsText(s.fields);f.elements.link.value=s.link||"";$("srcbtn").textContent="Save Changes";f.scrollIntoView&&f.scrollIntoView()});
-  $("slist").querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{if(await ask("Delete this source?")){S.sources=S.sources.filter(x=>x.id!=b.dataset.d);delete results[b.dataset.d];save();renderLive()}});
-  let h="";
-  S.sources.forEach((s,si)=>{const rs=results[s.id];if(!rs)return;const k="src:"+s.id;
-    h+=`<h3 style="margin:14px 0 6px;display:flex;justify-content:flex-start;gap:8px;align-items:center"><span class="mv">${tg(k)}</span>${arrUD("src",si)}<span>${esc(s.name)}${s.link&&safeUrl(s.link)?` <small><a href="${esc(safeUrl(s.link))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:400">${esc(niceUrl(s.link))} ↗</a></small>`:""}</span></h3>`;
-    if(S.layout.hide[k])return;
-    if(!rs.length){h+='<p class="empty">Add an address above first.</p>';return}
-    if(s.url.includes("{address}")&&s.fields.length){
-      const short=a=>a.length>20?a.slice(0,10)+"…"+a.slice(-6):a;
-      h+=`<div class="scroll"><table style="min-width:0"><thead><tr><th>Wallet Name</th>${s.fields.map(f=>`<th class="n">${esc(f.label)}</th>`).join("")}</tr></thead><tbody>`+rs.map(r=>{const nm=(r.t.label?esc(r.t.label)+"<br>":"")+"<small>"+addrLink(r.t.addr)+"</small>";
-        return r.err?`<tr><td>${nm}</td><td colspan="${s.fields.length}" style="color:var(--danger)">Could not load (${esc(r.err)})</td></tr>`
-        :`<tr><td>${nm}</td>${s.fields.map(f=>`<td class="n">${esc(fmtVal(valueOf(r.j,f),f.unit).replace(/ NORTH$/,""))}</td>`).join("")}</tr>`}).join("")+`</tbody></table></div>`;
-      return}
-    for(const r of rs){
-      if(r.t.label)h+=`<p style="margin:6px 0"><small>${esc(r.t.label)}</small></p>`;
-      if(r.err){h+=`<p style="color:var(--danger)">Could not load (${esc(r.err)}). "Failed to fetch" usually means the site does not allow other pages to read its data (CORS), or the URL is wrong.</p>`;continue}
-      h+=s.fields.length?'<div class="stats">'+s.fields.map(f=>`<div class="stat"><b>${esc(fmtVal(valueOf(r.j,f),f.unit))}</b><span>${esc(f.label)}</span></div>`).join("")+'</div>':'<p class="empty">No values chosen yet. Use Edit on this source to list them.</p>'
-    }});
-  $("lresults").innerHTML=h||'<p class="empty">Add a source below, then press Refresh all.</p>';
   renderPool();
 }
 let refreshing=false,liveLast=0;const skippedScan=new Set();
@@ -1081,9 +992,7 @@ $("acancel").onclick=endAddrEdit;
 $("aform").onsubmit=e=>{e.preventDefault();const f=e.target,label=f.label.value.trim(),addr=f.addr.value.trim();
   if(editAddr&&S.addresses.includes(editAddr)){const changed=editAddr.addr!==addr;delete poolRes[editAddr.addr];editAddr.label=label;editAddr.addr=addr;save();endAddrEdit();if(changed)refresh();else renderLive();return}
   S.addresses.push({label,addr});if(label)S.nicks[addr]=label;save();endAddrEdit();renderLive();loadBalances();calLoad()};
-$("srcform").onsubmit=e=>{e.preventDefault();const f=e.target,o={id:editId||Date.now(),name:f.name.value.trim(),url:f.url.value.trim(),fields:parseFields(f.fields.value),link:f.elements.link.value.trim()};
-  if(editId)S.sources=S.sources.map(s=>s.id===editId?o:s);else S.sources.push(o);
-  editId=null;$("srcbtn").textContent="Add Source";save();f.reset();renderLive()};
+
 let editLink=null,uidN=0;
 const uid=()=>Date.now()*1000+(uidN++%1000);
 let lcEdit=null;
@@ -1122,8 +1031,8 @@ $("lform").onsubmit=e=>{e.preventDefault();const f=e.target,v={title:f.elements.
 let poolRes={},poolList={addrs:[],err:null,loaded:false,raw:null};
 const PK=["hr","pending","lastAmt","lastTime","sh7","shAll","paid7","paidAll"];
 function getJson(url){return fetch(url).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).then(j=>({j}),e=>({err:e.message||String(e)}))}
-function fillPool(){const f=$("pform"),P=S.pool;f.url.value=P.url;f.listUrl.value=P.listUrl||"";f.listPath.value=P.listPath||"";f.listField.value=P.listField||"";f.moreLists.value=P.moreLists||"";f.extra.value=P.extra||"";f.unit.value=P.unit;f.div.value=P.div==1?"":P.div;f.hrUnit.value=P.hrUnit;PK.forEach(k=>f[k].value=P.paths[k]||"")}
-$("pform").onsubmit=e=>{e.preventDefault();const f=e.target;S.pool={url:f.url.value.trim(),listUrl:f.listUrl.value.trim(),listPath:f.listPath.value.trim(),listField:f.listField.value.trim(),moreLists:f.moreLists.value.trim(),extra:f.extra.value.trim(),unit:f.unit.value.trim()||"NORTH",div:parseFloat(f.div.value)||1,hrUnit:f.hrUnit.value.trim()||"H/s",paths:Object.fromEntries(PK.map(k=>[k,f[k].value.trim()]))};save();refresh()};
+function fillPool(){const f=$("pform"),P=S.pool;if(!f)return;f.url.value=P.url;f.listUrl.value=P.listUrl||"";f.listPath.value=P.listPath||"";f.listField.value=P.listField||"";f.moreLists.value=P.moreLists||"";f.extra.value=P.extra||"";f.unit.value=P.unit;f.div.value=P.div==1?"":P.div;f.hrUnit.value=P.hrUnit;PK.forEach(k=>f[k].value=P.paths[k]||"")}
+if($("pform"))$("pform").onsubmit=e=>{e.preventDefault();const f=e.target;S.pool={url:f.url.value.trim(),listUrl:f.listUrl.value.trim(),listPath:f.listPath.value.trim(),listField:f.listField.value.trim(),moreLists:f.moreLists.value.trim(),extra:f.extra.value.trim(),unit:f.unit.value.trim()||"NORTH",div:parseFloat(f.div.value)||1,hrUnit:f.hrUnit.value.trim()||"H/s",paths:Object.fromEntries(PK.map(k=>[k,f[k].value.trim()]))};save();refresh()};
 function fmtTime(v){let d=typeof v==="number"?new Date(v<1e11?v*1000:v):new Date(v);return isNaN(d)?String(v):d.toLocaleString()}
 function extractAddrs(j,P){
   const v=P.listPath?getPath(j,P.listPath):j;
@@ -1330,6 +1239,7 @@ function groupMetrics(gr,BS,R){
 document.addEventListener("click",e=>{if(e.target&&e.target.id==="pooldet"){poolManual=true;e.target.disabled=true;e.target.textContent="Loading…";refresh()}});
 function renderPool(){
   const P=S.pool,el=$("pbody"),ae=document.activeElement;
+  if(!el)return;
   renderUnmatched();
   if(ae&&el.contains(ae)&&ae.tagName==="INPUT")return;
   if(!P.url||!hasAddrSource()){el.innerHTML='<p class="empty">Open Pool data settings below and enter the address list URL and the per-address URL, then press Refresh all.</p>';return}
@@ -1844,8 +1754,8 @@ function nickBind(box){
     const i=e.target.closest&&e.target.closest("[data-nin],[data-nnote]");if(!i)return;
     if(e.key==="Enter"){e.preventDefault();nickSave(box)}
     else if(e.key==="Escape"){NE=null;unfocus();renderPool();renderRigs();renderCal();renderAddrs();renderPoolsTab()}})}
-nickBind($("pbody"));nickBind($("rigbody"));
-$("pbody").addEventListener("click",e=>{
+if($("pbody"))nickBind($("pbody"));if($("rigbody"))nickBind($("rigbody"));
+($("pbody")||document.createElement("i")).addEventListener("click",e=>{
   const t=e.target.closest("button,th");if(!t)return;const D=t.dataset,cur=()=>S.layout.sort||{k:"",d:0};
   if(D.gtoggle){toggleCols(D.gtoggle);return}
   if(D.punsort){S.layout.sort={k:"",d:0};save();renderPool();return}
@@ -1866,8 +1776,8 @@ function renderUnmatched(){
   const BS=blockStats(),sort=S.layout.usort||{k:"lpT",d:-1},hc=UCOLS.filter(c=>c.g==="Historical");
   const ms=list.map(a=>Object.assign({a},scanHist(a),histFor(a,BS)));
   el.innerHTML=`<div class="scroll"><table class="dense"><thead><tr><th rowspan="2">Address</th><th class="grp" colspan="${hc.length}">Historical</th></tr><tr>${hc.map(c=>sortTh("usort",sort,c)).join("")}</tr></thead><tbody>${sortList(ms,sort).map(m=>`<tr><td>${addrCell(m.a,{sc:"u",key:m.a,noMove:1})}</td>${hc.map(c=>histCell(m,c)).join("")}</tr>`).join("")}</tbody></table></div>`}
-nickBind($("pumbody"));
-$("pumbody").addEventListener("click",e=>{
+if($("pumbody"))nickBind($("pumbody"));
+($("pumbody")||document.createElement("i")).addEventListener("click",e=>{
   const t=e.target.closest("th");if(!t||!t.dataset.usort)return;
   S.layout.usort=nextSort(S.layout.usort||{k:"lpT",d:-1},t.dataset.usort);save();renderUnmatched()});
 /* ---- Tooltip in the site's own font ---- */
@@ -2584,8 +2494,8 @@ async function np2Run(){
   catch(e){say("Could not read NorthP2Pool blocks ("+((e&&e.message)||e)+").")}
   finally{NP2.busy=false;try{renderNP2();renderRigs()}catch(e){}}}
 const np2Soon=()=>{if(Date.now()-NP2.at>120000)np2Run()};
-$("np2go").onclick=np2Run;
-$("np2body").addEventListener("click",e=>{const g=e.target.closest("[data-np2g]");if(g){S.layout.hcols[g.dataset.np2g]=!S.layout.hcols[g.dataset.np2g];save();renderNP2();renderRigs();return}const t=e.target.closest("[data-np2s]");if(!t)return;NP2.sort=nextSort(NP2.sort,t.dataset.np2s);renderNP2();renderRigs()});
+if($("np2go"))$("np2go").onclick=np2Run;
+($("np2body")||document.createElement("i")).addEventListener("click",e=>{const g=e.target.closest("[data-np2g]");if(g){S.layout.hcols[g.dataset.np2g]=!S.layout.hcols[g.dataset.np2g];save();renderNP2();renderRigs();return}const t=e.target.closest("[data-np2s]");if(!t)return;NP2.sort=nextSort(NP2.sort,t.dataset.np2s);renderNP2();renderRigs()});
 function p2Info(P,D,bmTxt){
   const found=D&&D.found!==undefined?fmt(D.found,0):"\u2013";
   return `<table class="dense" style="width:auto;margin:6px 0 10px"><tbody><tr><td><b>Main Address</b></td><td>None. A peer-to-peer pool pays its miners directly in each block reward.</td></tr><tr><td><b>Reward Tag</b></td><td>${esc(P.tag)}${D&&D.tagN?` <small>(found in the reward of ${fmt(D.tagOk||0,0)} of ${fmt(D.tagN,0)} blocks read)</small>`:""}</td></tr><tr><td><b>Blocks Mined</b></td><td>${bmTxt}</td></tr><tr><td><b>Blocks Found in List</b></td><td>${found}</td></tr></tbody></table>`}
@@ -3570,7 +3480,6 @@ function renderRigs(){
   fillRigSelects();
   if(!el||(ae&&el.contains(ae)&&ae.tagName==="INPUT"))return;
   const R=blockReward(),BS=blockStats(),sort=S.layout.rsort||{k:"",d:0},GC=gcMap();
-  $("rigsortbar").innerHTML=sortNote(sort,"runsort");
   const AM=allMachines(),MB={};AM.forEach(m=>MB[m.addr]=m);
   const grouped=new Set(S.wgroups.flatMap(g=>g.addrs)),loose=AM.filter(m=>!grouped.has(m.addr));
   const cards=S.wgroups.map(g=>({id:g.id,name:g.name,color:gColor(g),addrs:[...new Set(g.addrs)]}));
@@ -3603,13 +3512,12 @@ function renderRigs(){
     const hs=c.color?` style="background:${hexA(c.color,.2)};border-radius:6px;padding:4px 8px"`:"";
     return `<div class="card"${c.color?` style="border-left:4px solid ${c.color}"`:""}><div class="ghead"${hs}><span><button class="ghost" data-gt="${esc(c.id)}" aria-label="Show or hide">${hid?"\u25b8":"\u25be"}</button> <b>${esc(c.name)}</b> <small>${sum}</small></span></div>`
       +(hid?"":(ms.length?secs:'<p class="empty">No machines in this group yet. Add addresses to it on the Earnings tab.</p>'))+"</div>"}).join("")}
-$("rigsortbar").addEventListener("click",e=>{if(e.target.closest("[data-runsort]")){S.layout.rsort={k:"",d:0};save();renderRigs()}});
 function rigRefresh(pool){
   save();renderRigs();renderPool();renderAddrs();renderPoolsTab();
   if(/northp2/i.test(pool||""))np2Run();
   if(pool==="IronPool")loadRigs().then(()=>{renderRigs();renderPool()});
   else{loadBalances();calChain(()=>{}).catch(()=>{}).then(()=>{renderRigs();renderAddrs()})}}
-$("rigform").onsubmit=e=>{
+if($("rigform"))$("rigform").onsubmit=e=>{
   e.preventDefault();const E=e.target.elements,name=E.name.value.trim(),addr=E.addr.value.trim(),gid=E.group.value,pool=E.kind.value||"IronPool";
   if(addr.length<10||/[\s\/\\]/.test(addr)){$("rigmsg").textContent="That does not look like a wallet address. Paste only the address, with no spaces or slashes.";return}
   $("rigmsg").textContent="";
@@ -3618,11 +3526,11 @@ $("rigform").onsubmit=e=>{
   if(name)S.nicks[addr]=name;
   E.name.value="";E.addr.value="";E.name.focus();
   rigRefresh(pool)};
-$("rigbody").addEventListener("change",e=>{
+($("rigbody")||document.createElement("i")).addEventListener("change",e=>{
   const a=e.target.dataset&&e.target.dataset.rpool;if(!a)return;
   const pool=e.target.value,rec=rigRec(a);if(rec)rec.pool=pool;else S.rigs.list.push({id:rigId(),addr:a,pool});
   rigRefresh(pool)});
-$("rigbody").addEventListener("click",async e=>{
+($("rigbody")||document.createElement("i")).addEventListener("click",async e=>{
   const t=e.target.closest("button,th");if(!t)return;const D=t.dataset;
   if(D.gtoggle){toggleCols(D.gtoggle);return}
   if(D.np2g){S.layout.hcols[D.np2g]=!S.layout.hcols[D.np2g];save();renderNP2();renderRigs();return}
