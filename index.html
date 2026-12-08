@@ -3053,7 +3053,8 @@ $("aabody").addEventListener("click",e=>{const t=e.target.closest("[data-aasort]
   document.addEventListener("pointerdown",e=>{
     const h=e.target.closest&&e.target.closest(".dh");if(!h||h.classList.contains("off")||e.button>0)return;
     const row=rowOf(h);if(!row||!row.parentElement)return;
-    const an=h.dataset.an,[up,dn]=btnsOf(h),list=sibs(row,an),cur=list.indexOf(row);if(!up||!dn||list.length<2||cur<0)return;
+    const an=h.dataset.an,[up,dn]=btnsOf(h);let list=sibs(row,an);if(row.id==="minerspanel"&&$("ptpanels")){const pp=$("ptpanels");list=row.nextElementSibling===pp?[row,pp]:[pp,row]} // the pool tables count as the other thing to drop it around
+    const cur=list.indexOf(row);if(!up||!dn||list.length<2||cur<0)return;
     e.preventDefault();
     const line=document.createElement("div");line.className="dragline";document.body.appendChild(line);
     row.classList.add("dragging");let idx=cur,sy=0,raf=0,lastY=e.clientY;
