@@ -465,7 +465,7 @@ if(NEWUSER)document.documentElement.classList.add("newuser");
 const OWNER="showdesktop@gmail.com",SITEK="truenorth-site-v1",OWNK="truenorth-owner-v1";
 function setOwner(on){if(NEWUSER)return;IS_OWNER=!!on;{const nb=document.getElementById("newuserbtn");if(nb)nb.hidden=!on}document.documentElement.classList.toggle("owner",IS_OWNER);try{localStorage.setItem(OWNK,IS_OWNER?"1":"0")}catch(e){}}
 // Each tab is published on its own (key "tab:<id>"). Data sources and pools go out together as "data".
-const TABVIEW={links:[],notes:[],live:["sort","usort","rsort"],earnings:[],blocks:["blksort","blxall","pagesize"],txs:["txsort","pagesize"],pools:["ptsort","pthide","ptcol","ptpage","pagesize"],addresses:["aasort","aahz","aaf","pagesize"],chain:["tgmin","tgmax","tgslash","tgrand"]};
+const TABVIEW={links:[],notes:[],live:["sort","usort","rsort"],earnings:[],blocks:["blksort","blxall","pagesize"],txs:["txsort","pagesize"],pools:["ptsort","pthide","ptcol","ptpage","pagesize","minerend"],addresses:["aasort","aahz","aaf","pagesize"],chain:["tgmin","tgmax","tgslash","tgrand"]};
 function tabConfig(id){
   const L=S.layout,pre="panel:"+id+"|",hide={},pubhide={},view={};
   const here=new Set([...document.querySelectorAll("#"+id+" > .panel")].map(x=>x.dataset.hk).filter(Boolean));
@@ -1443,6 +1443,7 @@ function setupMove(){
   Object.entries(S.layout.panelTab||{}).forEach(([hk,to])=>{const p=all.find(x=>x.dataset.hk===hk),dest=secs.find(x=>x.id===to);if(p&&dest&&dest!==p.parentElement){dest.appendChild(p);const sl=p.querySelector("select[data-pt]");if(sl)sl.innerHTML=moveOpts(dest)}});
   secs.forEach(sec=>{
     (S.layout.panels[sec.id]||[]).forEach(k=>{const p=secPanels(sec).find(x=>x.dataset.hk===k||(x.dataset.home===sec.id&&x.dataset.k===k));if(p)sec.appendChild(p)});
+    if(sec.id==="pools"){const mp=$("minerspanel"),pp=$("ptpanels");if(mp&&pp)S.layout.minerend?sec.appendChild(mp):sec.insertBefore(mp,pp)} // Find Pool Addresses sits above or below the pool tables
     sec.addEventListener("change",e=>{
       const sl=e.target.closest&&e.target.closest("select[data-pt]");if(!sl||!IS_OWNER||!sl.value)return;
       const to=sl.value,dest=secs.find(x=>x.id===to),p=sl.closest(".panel");if(!dest||!p)return;
@@ -1461,8 +1462,9 @@ function setupMove(){
         lp.disabled=false;return}
       const b=e.target.closest("[data-m]");if(!b)return;
       const p=b.closest(".panel"),d=Number(b.dataset.m),sib=d<0?p.previousElementSibling:p.nextElementSibling;
-      if(!sib||!sib.classList.contains("panel"))return;
+      if(!sib||!(sib.classList.contains("panel")||sib.id==="ptpanels"))return;
       d<0?sec.insertBefore(p,sib):sec.insertBefore(sib,p);
+      if(sec.id==="pools"&&$("ptpanels")){S.layout.minerend=!!(p.compareDocumentPosition($("ptpanels"))&Node.DOCUMENT_POSITION_PRECEDING)}
       S.layout.panels[sec.id]=secPanels(sec).map(x=>panelEntry(x,sec));save();p.scrollIntoView&&p.scrollIntoView({block:"nearest"})});
   });
 }
