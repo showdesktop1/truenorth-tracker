@@ -741,6 +741,9 @@ function applySite(){
     if(ch)setTimeout(()=>{try{save()}catch(e){}},3000);return}
   if(!SITE||SITE.v!==1)return;
   const L=SITE.layout||{};
+  // The published layout is only the starting point for a new profile. A profile that already has saved data keeps its own layout, so later changes to the default never reach it.
+  const fresh=NEWUSER||(!S.layout.adopted&&!S.savedAt);
+  if(fresh){
   S.layout.hide=Object.assign(clone(L.hide||{}),S.layout.hide||{}); // collapsing is each person's own; the published state is where they start
   S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);S.layout.ptorder=clone(L.ptorder||[]);S.layout.taborder=clone(L.taborder||[]);S.layout.pubhide=clone(L.pubhide||{});S.layout.colorder=clone(L.colorder||{});S.layout.panelTab=clone(L.panelTab||{});
   const pristine=(k,v)=>v===undefined||v===null||(k==="pagesize"&&v===50)||(typeof v==="object"&&!Array.isArray(v)&&"k" in v&&!v.k);
@@ -748,6 +751,9 @@ function applySite(){
     if(pristine(k,g))S.layout[k]=clone(d);
     else if(d&&g&&typeof d==="object"&&typeof g==="object"&&!Array.isArray(d)&&!Array.isArray(g)&&!("k" in d))S.layout[k]=Object.assign(clone(d),g)});
   S.layout.hcols=Object.assign({},S.layout.hcols,clone(L.hcols||{}));
+  S.layout.adopted=true}
+  else if(!S.layout.adopted)S.layout.adopted=true;
+
   if(Array.isArray(SITE.sources))S.sources=clone(SITE.sources);
   if(Array.isArray(SITE.pools))S.pools=clone(SITE.pools);
   if(Array.isArray(SITE.p2pPools))S.p2pPools=clone(SITE.p2pPools);if(SITE.poolinfo&&typeof SITE.poolinfo==="object")S.poolinfo=clone(SITE.poolinfo);
