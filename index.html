@@ -152,7 +152,7 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
 <div id="topbar"><header>
   <h1>TrueNorth Mining Tracker</h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
-  <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
+  <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" class="owner-only" aria-pressed="false">Unlock Everything: Off</button><button type="button" id="pubAllBtn" class="owner-only" hidden>Publish Everything</button><small id="pubAllMsg" class="owner-only"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
 <pre id="errbox" hidden style="margin:0;padding:10px 20px;background:#fde8e6;color:#8a1f17;white-space:pre-wrap;font-size:.85rem"></pre>
 <nav role="tablist" id="tabs"></nav></div>
@@ -491,12 +491,12 @@ async function upsertSite(key,value){
   return error?"Could not publish: "+msg(error):""}
 const ownerOk=()=>sb&&user&&(user.email||"").toLowerCase()===OWNER&&IS_OWNER;
 const TABNAMES={live:"Live Data",earnings:"Earnings",blocks:"Blocks",txs:"Transactions",pools:"Pools",addresses:"All Addresses",chain:"Chain",links:"Links",notes:"Notes"};
-window.publishTab=async function(id){
+window.publishTab=async function(id,quiet){
   if(!ownerOk())return"Sign in with "+OWNER+" first.";
   const cfg=tabConfig(id),bad=siteProblems(cfg);
   if(bad.length)return"Not published. This tab would contain "+bad.join(" and ")+".";
   delete cfg._pub;
-  if(!confirm("Publish the "+(TABNAMES[id]||id)+" tab layout as the default for everyone?\n\nIncluded: the order of sections, which sections are hidden from others, the opening state of sections, and the default sorts and options for this tab.\nOther tabs are not changed. Visitors see it the next time they open the site."))return"Cancelled.";
+  if(!quiet&&!confirm("Publish the "+(TABNAMES[id]||id)+" tab layout as the default for everyone?\n\nIncluded: the order of sections, which sections are hidden from others, the opening state of sections, and the default sorts and options for this tab.\nOther tabs are not changed. Visitors see it the next time they open the site."))return"Cancelled.";
   const e=await upsertSite("tab:"+id,cfg);if(e)return e;
   SITE2=SITE2||{};SITE2.tabs=SITE2.tabs||{};SITE2.tabs[id]=cfg;keepSite2();return"Published \u2713"};
 window.publishData=async function(quiet){
@@ -507,10 +507,10 @@ window.publishData=async function(quiet){
   if(!quiet&&!confirm("Publish your data sources ("+cfg.sources.length+"), pools ("+cfg.pools.length+") and pool info as the default for everyone?\n"+(pub.length?"Pool addresses included, which are public: "+[...new Set(pub)].join(", ")+".\n":"")+"Not included: your addresses, machines, notes, links, groups and nicknames."))return"Cancelled.";
   const e=await upsertSite("data",cfg);if(e)return e;
   SITE2=SITE2||{};SITE2.data=cfg;keepSite2();return"Published \u2713"};
-window.publishTabOrder=async function(){
+window.publishTabOrder=async function(quiet){
   if(!ownerOk())return"Sign in with "+OWNER+" first.";
   const o=clone(S.layout.taborder||[]);
-  if(!confirm("Publish the order of the tabs as the default for everyone?"))return"Cancelled.";
+  if(!quiet&&!confirm("Publish the order of the tabs as the default for everyone?"))return"Cancelled.";
   const e=await upsertSite("taborder",{v:1,order:o});if(e)return e;
   SITE2=SITE2||{};SITE2.taborder=o;keepSite2();return"Published \u2713"};
 async function loadSite(){
@@ -3646,6 +3646,23 @@ function start(){if(started)return;started=true;
   step("tab",()=>{const h=location.hash==="#cal"?"#earnings":location.hash==="#otherpools"?"#pools":location.hash;showTab(TABS.some(([k])=>"#"+k===h&&(k!=="backup"||IS_OWNER))?h.slice(1):"live")});
   step("theme",applyTheme);step("layout",setupMove);step("lock",ownerLock);step("render",renderAll);step("cols",coStart)}
 try{const d=loadBest();if(d)S=d}catch(e){report(e,"saved data")}
+(function(){const ub=$("unlockbtn"),pb=$("pubAllBtn"),pm=$("pubAllMsg");if(ub&&pb){let on=false;
+  const apply=()=>{ub.textContent="Unlock Everything: "+(on?"On":"Off");ub.setAttribute("aria-pressed",String(on));pb.hidden=!on;if(!on)pm.textContent="";
+    document.querySelectorAll("main > section").forEach(sec=>{sec.classList.toggle("unlocked",on);const c=sec.querySelector(":scope > .laybar .laylock");if(c)c.checked=!on});
+    tabArr=on;buildTabs()};
+  ub.onclick=()=>{on=!on;apply()};
+  pb.onclick=async()=>{
+    if(!confirm("Publish everything as the default for everyone?\n\nIncluded: every tab's layout, the tab order, data sources, pools and pool info, the pool table layouts, and the Links tab.\nYour own saved data (addresses, nicknames, notes, machines) is not included. Visitors see it the next time they open the site."))return;
+    pb.disabled=true;pm.textContent="Publishing…";const res=[];
+    try{
+      const run=async(n,f)=>{let r;try{r=await f()}catch(x){r="Could not publish: "+((x&&x.message)||x)}if(r&&r!=="Published \u2713")res.push(n+": "+r)};
+      await run("Data",()=>window.publishData(true));
+      await run("Tab order",()=>window.publishTabOrder(true));
+      for(const [id] of TABS){if(id==="backup"||!$(id))continue;await run(id,()=>window.publishTab(id,true))}
+      await run("Pool tables",()=>window.publishPop({v:2,pool:popLayout("pool"),addr:popLayout("addr"),site:popLayout("site")}));
+      try{linksHook&&linksHook(true)}catch(x){}
+    }catch(x){res.push(String((x&&x.message)||x))}
+    pm.textContent=res.length?"Not everything was published. "+res.join(" | "):"Published everything \u2713";pb.disabled=false}}})();
 (function(){const b=$("newuserbtn");if(!b)return;b.hidden=!(WASOWNER||NEWUSER);b.textContent="New User View: "+(NEWUSER?"On":"Off");b.setAttribute("aria-pressed",String(NEWUSER));
   b.onclick=()=>{try{if(NEWUSER)sessionStorage.removeItem("truenorth-newuser-v1");else sessionStorage.setItem("truenorth-newuser-v1","1")}catch(e){}location.reload()}})();
 norm();start();
