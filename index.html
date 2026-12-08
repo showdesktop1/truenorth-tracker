@@ -516,8 +516,9 @@ window.publishTabOrder=async function(quiet){
   if(!ownerOk())return"Sign in with "+OWNER+" first.";
   const o=clone(S.layout.taborder||[]);
   if(!quiet&&!confirm("Publish the order of the tabs as the default for everyone?"))return"Cancelled.";
-  const e=await upsertSite("taborder",{v:1,order:o});if(e)return e;
-  SITE2=SITE2||{};SITE2.taborder=o;keepSite2();return"Published \u2713"};
+  const hd=clone(S.layout.tabhide||{});
+  const e=await upsertSite("taborder",{v:1,order:o,hide:hd});if(e)return e;
+  SITE2=SITE2||{};SITE2.taborder=o;SITE2.tabhide=hd;keepSite2();return"Published \u2713"};
 async function loadSite(){
   try{
     const keys=["default","links","popups","data","taborder",...Object.keys(TABNAMES).map(k=>"tab:"+k)];
@@ -529,7 +530,7 @@ async function loadSite(){
     if(l&&l.value){const s=JSON.stringify(l.value);if(s!==localStorage.getItem("truenorth-links-v1")){localStorage.setItem("truenorth-links-v1",s);changed=true}}
     const pp=data.find(r=>r.key==="popups");
     if(pp&&pp.value){const s=JSON.stringify(pp.value);if(s!==localStorage.getItem("truenorth-pop-v1")){localStorage.setItem("truenorth-pop-v1",s);changed=true}}
-    const s2={tabs:{}};data.forEach(r=>{if(!r.value)return;if(r.key.indexOf("tab:")===0)s2.tabs[r.key.slice(4)]=r.value;else if(r.key==="data")s2.data=r.value;else if(r.key==="taborder"&&Array.isArray(r.value.order))s2.taborder=r.value.order});
+    const s2={tabs:{}};data.forEach(r=>{if(!r.value)return;if(r.key.indexOf("tab:")===0)s2.tabs[r.key.slice(4)]=r.value;else if(r.key==="data")s2.data=r.value;else if(r.key==="taborder"&&Array.isArray(r.value.order)){s2.taborder=r.value.order;s2.tabhide=r.value.hide||{}}});
     const j2=JSON.stringify(s2);if((!IS_OWNER||NEWUSER)&&j2!==(localStorage.getItem("truenorth-site2-v1")||"{}")&&(Object.keys(s2.tabs).length||s2.data||s2.taborder)){localStorage.setItem("truenorth-site2-v1",j2);changed=true}
     if(IS_OWNER&&!NEWUSER&&!l)pushLinks(true);
     if(changed&&(!IS_OWNER||NEWUSER)&&!sessionStorage.getItem("tn-site-reload")){sessionStorage.setItem("tn-site-reload","1");location.reload()}
@@ -733,6 +734,7 @@ function siteEff(){
     ["blocks","statorder","ptorder"].forEach(k=>{if(c[k]!==undefined)L[k]=c[k]})});
   const d=SITE2&&SITE2.data;if(d)["sources","pools","p2pPools","poolinfo","scan"].forEach(k=>{if(d[k]!==undefined)E[k]=k==="poolinfo"?Object.assign({},E.poolinfo||{},d[k]):d[k]});
   if(SITE2&&Array.isArray(SITE2.taborder))L.taborder=SITE2.taborder;
+  if(SITE2&&SITE2.tabhide)L.tabhide=SITE2.tabhide;
   return E}
 function applySite(){
   const SITE=siteEff();
@@ -750,7 +752,7 @@ function applySite(){
   const fresh=NEWUSER||IS_OWNER||(!S.layoutBase&&!S.savedAt); // the owner's own view always follows the published layout
   if(fresh){
   S.layout.hide=Object.assign(clone(L.hide||{}),S.layout.hide||{}); // collapsing is each person's own; the published state is where they start
-  S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);S.layout.ptorder=clone(L.ptorder||[]);S.layout.taborder=clone(L.taborder||[]);S.layout.pubhide=clone(L.pubhide||{});S.layout.colorder=clone(L.colorder||{});S.layout.panelTab=clone(L.panelTab||{});
+  S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);S.layout.ptorder=clone(L.ptorder||[]);S.layout.taborder=clone(L.taborder||[]);S.layout.tabhide=clone(L.tabhide||{});S.layout.pubhide=clone(L.pubhide||{});S.layout.colorder=clone(L.colorder||{});S.layout.panelTab=clone(L.panelTab||{});
   const pristine=(k,v)=>v===undefined||v===null||(k==="pagesize"&&v===50)||(typeof v==="object"&&!Array.isArray(v)&&"k" in v&&!v.k);
   Object.keys(L.view||{}).forEach(k=>{const d=L.view[k],g=S.layout[k];
     if(pristine(k,g))S.layout[k]=clone(d);
@@ -760,6 +762,7 @@ function applySite(){
   else if(S.layoutBase)S.layout=clone(S.layoutBase);
   else S.layoutBase=clone(S.layout);
 
+  if(!IS_OWNER||NEWUSER)S.layout.tabhide=clone(L.tabhide||{}); // which tabs are shown applies to everyone, whatever layout they started with
   if(S.layout.livecfg&&typeof S.layout.livecfg==="object")S.live=Object.assign({auto:true,mins:5},S.live||{},S.layout.livecfg); // the published refresh setting is where everyone starts
   if(IS_OWNER&&!NEWUSER)return; // the owner's own data sources, pools and pool info stay as they are
   if(Array.isArray(SITE.sources))S.sources=clone(SITE.sources);
@@ -821,14 +824,17 @@ function showTab(id){
   if(id==="addresses")aaShow();
   if(id==="live"&&S.live.auto&&Date.now()-liveLast>=S.live.mins*60000)refresh(true);
 }
+const tabHidden=k=>!!((S.layout&&S.layout.tabhide)||{})[k];
 const tabOrder=()=>{const keys=TABS.map(t=>t[0]),r=((S.layout&&S.layout.taborder)||[]).filter(k=>keys.includes(k));keys.forEach(k=>{if(!r.includes(k))r.push(k)});return r};
 let tabArr=false;
 function buildTabs(){
   const nav=$("tabs"),sel=(nav.querySelector("[aria-selected=true]")||{dataset:{}}).dataset.k;nav.innerHTML="";
-  tabOrder().forEach(k=>{const l=TABS.find(t=>t[0]===k)[1],b=document.createElement("button");b.textContent=l;b.dataset.k=k;if(k==="backup"||k==="notes")b.className="owner-only";b.setAttribute("role","tab");b.setAttribute("aria-selected",k===sel?"true":"false");b.onclick=()=>showTab(k);nav.appendChild(b);
-    if(tabArr&&IS_OWNER)["-1","1"].forEach(d=>{const m=document.createElement("button");m.className="ghost owner-only";m.type="button";m.dataset.tmv=k+":"+d;m.textContent=d==="-1"?"\u2039":"\u203a";m.title=d==="-1"?"Move this tab left":"Move this tab right";m.setAttribute("aria-label",m.title);m.style.padding="2px 6px";nav.appendChild(m)})});
+  const editing=tabArr&&IS_OWNER,seeAll=IS_OWNER&&!NEWUSER;
+  tabOrder().forEach(k=>{const hid=tabHidden(k);if(hid&&!editing&&!seeAll)return;const l=TABS.find(t=>t[0]===k)[1],b=document.createElement("button");b.textContent=l;b.dataset.k=k;b.className=(k==="backup"||k==="notes"?"owner-only":"")+(hid?" pubhidden":"");b.setAttribute("role","tab");b.setAttribute("aria-selected",k===sel?"true":"false");b.onclick=()=>showTab(k);nav.appendChild(b);
+    if(tabArr&&IS_OWNER)["-1","1"].forEach(d=>{const m=document.createElement("button");m.className="ghost owner-only";m.type="button";m.dataset.tmv=k+":"+d;m.textContent=d==="-1"?"\u2039":"\u203a";m.title=d==="-1"?"Move this tab left":"Move this tab right";m.setAttribute("aria-label",m.title);m.style.padding="2px 6px";nav.appendChild(m)});
+    if(editing){const v=document.createElement("button");v.className="ghost owner-only";v.type="button";v.dataset.tvis=k;v.textContent=hid?"\u{1F648}":"\u{1F441}";v.title="Hide this tab from other people";v.setAttribute("aria-label",v.title);v.setAttribute("aria-pressed",String(hid));v.style.padding="2px 6px";nav.appendChild(v)}});
 }
-$("tabs").addEventListener("click",e=>{const m=e.target.closest("[data-tmv]");if(!m||!IS_OWNER)return;const[k,d]=m.dataset.tmv.split(":"),o=tabOrder(),i=o.indexOf(k),j=i+Number(d);if(i<0||j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.layout.taborder=o;save();buildTabs()});
+$("tabs").addEventListener("click",e=>{const tv=e.target.closest("[data-tvis]");if(tv&&IS_OWNER){const k=tv.dataset.tvis;S.layout.tabhide=S.layout.tabhide||{};if(S.layout.tabhide[k])delete S.layout.tabhide[k];else if(TABS.filter(t=>t[0]!==k&&t[0]!=="backup"&&t[0]!=="notes"&&!S.layout.tabhide[t[0]]).length)S.layout.tabhide[k]=true;save();buildTabs();return}const m=e.target.closest("[data-tmv]");if(!m||!IS_OWNER)return;const[k,d]=m.dataset.tmv.split(":"),o=tabOrder(),i=o.indexOf(k),j=i+Number(d);if(i<0||j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.layout.taborder=o;save();buildTabs()});
 buildTabs();
 
 const RTP="\u200bH";
@@ -3641,7 +3647,7 @@ document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest
 let started=false,loaded=true;
 function start(){if(started)return;started=true;
   const step=(n,f)=>{try{f()}catch(e){report(e,n)}};
-  step("tab",()=>{const h=location.hash==="#cal"?"#earnings":location.hash==="#otherpools"?"#pools":location.hash;showTab(TABS.some(([k])=>"#"+k===h&&((k!=="backup"&&k!=="notes")||IS_OWNER))?h.slice(1):"live")});
+  step("tab",()=>{const h=location.hash==="#cal"?"#earnings":location.hash==="#otherpools"?"#pools":location.hash;const gh=k=>tabHidden(k)&&(!IS_OWNER||NEWUSER),first=tabOrder().find(k=>!gh(k)&&((k!=="backup"&&k!=="notes")||IS_OWNER))||"live";showTab(TABS.some(([k])=>"#"+k===h&&((k!=="backup"&&k!=="notes")||IS_OWNER)&&!gh(k))?h.slice(1):first)});
   step("theme",applyTheme);step("layout",setupMove);step("lock",ownerLock);step("render",renderAll);step("cols",coStart)}
 try{const d=loadBest();if(d)S=Object.assign(clone(DEFAULT),d)}catch(e){report(e,"saved data")}
 (function(){const ub=$("unlockbtn"),pb=$("pubAllBtn"),pm=$("pubAllMsg");if(ub&&pb&&NEWUSER){let on=false;ub.hidden=false;
