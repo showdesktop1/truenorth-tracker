@@ -3478,8 +3478,7 @@ async function txApply(){
       if(dir)note=" Direction applies to an address or group, so it was not applied.";
       if(vmin!==null||vmax!==null)lst=lst.filter(id=>{const v=txOutSum(id)/1e8;return(vmin===null||v>=vmin-1e-9)&&(vmax===null||v<=vmax+1e-9)})}
     else if(dir||vmin!==null||vmax!==null){
-      if(lst.length>20000){note=" The Direction and Value filters were not applied because more than 20,000 transactions match. Narrow it with an address, group or date range."}
-      else{await txEnsure(lst,rid,"Reading transaction details for the Direction and Value filters. Large lists can take a while");lst=lst.filter(id=>{const c=txCalc(id);if(!c)return false;if(dir&&c.dir!==dir)return false;const v=Math.abs(c.amt);if(vmin!==null&&v<vmin-1e-9)return false;if(vmax!==null&&v>vmax+1e-9)return false;return true})}}
+      lst=lst.filter(id=>{const c=txRawCalc(id);if(dir&&c.dir!==dir)return false;const v=Math.abs(c.amt)/1e8;if(vmin!==null&&v<vmin-1e-9)return false;if(vmax!==null&&v>vmax+1e-9)return false;return true})}
     TX.view=lst;TX.vid=(TX.vid||0)+1;TX.page=1;TX.note=note;
     TX.capA=[];const errs=scope.filter(a=>TX.by[a]&&TX.by[a].err).length;
     TX.warn="From the chain data, up to block "+fmt(CH.tip,0)+"."+(errs?" Some addresses could not be read.":"")+note;
@@ -3493,6 +3492,15 @@ function nickOf(a){
   const p=(S.pools||[]).find(x=>x.addr===a&&x.name);if(p)return p.name;
   return""}
 const nickTag=a=>{const n=nickOf(a);if(!n)return"";const note=S.nnotes&&S.nnotes[a];return` <b${note?` class="tipt" tabindex="0" data-tip="${esc(note)}"`:""}>${esc(n)}</b>`};
+// Direction, amount, fee and counterparty of a transaction for the chosen addresses, worked out straight from the chain data
+function txRawCalc(id){
+  const A=CH.addrs,sc=TX.scope,pools=(S.pools||[]).filter(x=>x.addr);
+  const t=txRaw(id),cb=!!t[3];let recv=0,sent=0,ext=0,si=0,so=0,mine0,fromL=[],toL=[];
+  if(!cb)t[4].forEach(([k,v])=>{si+=v;const a=k<0?"":A[k];if(sc.has(a)){sent+=v;if(mine0===undefined)mine0=a}else if(a&&!fromL.includes(a))fromL.push(a)});
+  t[5].forEach(([k,v])=>{so+=v;const a=k<0?"":A[k];if(sc.has(a)){recv+=v;if(mine0===undefined)mine0=a}else{ext+=v;if(a&&!toL.includes(a))toL.push(a)}});
+  const fee=cb?0:si-so,amt=recv-sent+(sent>0?fee:0),dir=sent>0&&ext<1?"move":amt<0?"out":"in";
+  let label="";if(cb&&dir==="in")label="Block Reward";else if(dir==="in"){const q=pools.find(x=>fromL.includes(x.addr));if(q)label="Payout from "+q.name}
+  return{dir,amt,fee,mine0,cp:dir==="in"?fromL:dir==="out"?toL:[],label}}
 async function txSortedView(so,rid){
   const H=id=>TX.h[id]===undefined?1e12:TX.h[id],view=TX.view,key=so.k+"|"+so.d+"|"+TX.vid+"|"+TX.tip;
   if(TX.sk===key)return TX.sorted;
@@ -3504,11 +3512,11 @@ async function txSortedView(so,rid){
     const val=id=>{const t=txRaw(id),o=t[5].reduce((q,x)=>q+x[1],0);return so.k==="amt"?o:so.k==="fee"?(t[3]?0:t[4].reduce((q,x)=>q+x[1],0)-o):(t[3]?0:1)};
     out=view.slice().sort((x,y)=>so.d*(val(x)-val(y)))}
   else{
-    if(view.length>3000){TX.sortNote=" Sorting by this column needs the details of every transaction, so it is skipped when more than 3,000 match. Narrow the list with the filters.";return view}
-    await txEnsure(view,rid,"Reading transaction details for sorting");if(rid!==TX.rid)return view;
-    const v=id=>{const c=txCalc(id);if(!c)return undefined;
+    // worked out straight from the chain data for every matching transaction, so there is no limit
+    const R=new Map(view.map(id=>[id,txRawCalc(id)]));
+    const v=id=>{const c=R.get(id);
       if(so.k==="dir")return c.dir;
-      if(so.k==="addr"){const a=c.mine[0];return a?(nickOf(a)||a).toLowerCase():undefined}
+      if(so.k==="addr")return c.mine0?(nickOf(c.mine0)||c.mine0).toLowerCase():undefined;
       if(so.k==="amt")return c.amt;
       if(so.k==="fee")return c.dir==="in"?undefined:c.fee;
       if(so.k==="cp"){const a=c.cp[0];return a?(nickOf(a)||a).toLowerCase():(c.label?c.label.toLowerCase():undefined)}};
