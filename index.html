@@ -152,7 +152,7 @@ button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],
 <div id="topbar"><header>
   <h1>TrueNorth Mining Tracker</h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
-  <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
+  <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
 <pre id="errbox" hidden style="margin:0;padding:10px 20px;background:#fde8e6;color:#8a1f17;white-space:pre-wrap;font-size:.85rem"></pre>
 <nav role="tablist" id="tabs"></nav></div>
@@ -455,10 +455,13 @@ var VIEW_KEYS=["sort","aasort","ptsort","txsort","blksort","usort","rsort","aahz
 var cloudHook=null,SITE=null,IS_OWNER=false,LINKSITE=null,POPSITE=null,SITE2=null,linksHook=null;try{SITE2=JSON.parse(localStorage.getItem("truenorth-site2-v1")||"null")}catch(e){}try{POPSITE=JSON.parse(localStorage.getItem("truenorth-pop-v1")||"null")}catch(e){}try{LINKSITE=JSON.parse(localStorage.getItem("truenorth-links-v1")||"null")}catch(e){}
 try{SITE=JSON.parse(localStorage.getItem("truenorth-site-v1"))}catch(e){}
 try{IS_OWNER=localStorage.getItem("truenorth-owner-v1")==="1"}catch(e){}
+// New user view (owner only): this tab shows the site with no saved data and saves nothing, until it is switched off or the tab is closed.
+var WASOWNER=IS_OWNER,NEWUSER=false;try{NEWUSER=IS_OWNER&&sessionStorage.getItem("truenorth-newuser-v1")==="1"}catch(e){}
+if(NEWUSER)IS_OWNER=false;
 if(IS_OWNER)document.documentElement.classList.add("owner");
 (function(){
 const OWNER="showdesktop@gmail.com",SITEK="truenorth-site-v1",OWNK="truenorth-owner-v1";
-function setOwner(on){IS_OWNER=!!on;document.documentElement.classList.toggle("owner",IS_OWNER);try{localStorage.setItem(OWNK,IS_OWNER?"1":"0")}catch(e){}}
+function setOwner(on){if(NEWUSER)return;IS_OWNER=!!on;{const nb=document.getElementById("newuserbtn");if(nb)nb.hidden=!on}document.documentElement.classList.toggle("owner",IS_OWNER);try{localStorage.setItem(OWNK,IS_OWNER?"1":"0")}catch(e){}}
 // Each tab is published on its own (key "tab:<id>"). Data sources and pools go out together as "data".
 const TABVIEW={links:[],notes:[],live:["sort","usort","rsort"],earnings:[],blocks:["blksort","blxall","pagesize"],txs:["txsort","pagesize"],pools:["ptsort","pthide","ptcol","ptpage","pagesize"],addresses:["aasort","aahz","aaf","pagesize"],chain:["tgmin","tgmax","tgslash","tgrand"]};
 function tabConfig(id){
@@ -626,7 +629,7 @@ function auth(session){
   if(u&&user&&u.id===user.id){user=u;ui();return}
   user=u;setOwner(!!u&&(u.email||"").toLowerCase()===OWNER);ready=false;recon=false;busy=false;pending=false;clearTimeout(pushT);lastSeen=0;
   ui();
-  if(u){cloudHook=queue;begin()}else cloudHook=null}
+  if(u&&!NEWUSER){cloudHook=queue;begin()}else cloudHook=null}
 function init(){
   if(!/^https?:$/.test(location.protocol)||!window.supabase||!window.supabase.createClient)return;
   g("acct").hidden=false;
@@ -762,7 +765,7 @@ const store={
     const ev=["truenorth-addr-details-v1","truenorth-chain-txs-v1","truenorth-tx-cache-v1"];
     for(let i=0;i<=ev.length;i++){try{localStorage.setItem(KEY,json);ok();return}catch(e){if(i===ev.length){bad(e);return}try{localStorage.removeItem(ev[i])}catch(x){}}}}
 };
-function loadBest(){let a=null,b=null;
+function loadBest(){let a=null,b=null;if(NEWUSER)return null;
   try{a=JSON.parse(localStorage.getItem(KEY))}catch(e){}
   try{const t=document.getElementById("embedded-data").textContent.trim();if(t)b=JSON.parse(t)}catch(e){}
   return a&&(!b||(a.savedAt||0)>=(b.savedAt||0))?a:(b||a)}
@@ -776,7 +779,7 @@ function slim(o){
   if(y&&y.seed){c=c===o?Object.assign({},c):c;c.pays=Object.assign({},y);["tx","days","addrs","seed","synced"].forEach(k=>delete c.pays[k])}
   if(o.scan&&(o.scan.addrs||o.scan.nodeAddrs||o.scan.feeAddrs)){c=c===o?Object.assign({},c):c;c.scan=Object.assign({},o.scan);["addrs","nodeAddrs","feeAddrs","complete","top","nodeHeight"].forEach(k=>delete c.scan[k])}
   return c}
-function save(){if(!loaded){setSave("Not saved: your saved data has not loaded","err");return}dirty=true;setSave("Saving…","saving");clearTimeout(saveTimer);saveTimer=setTimeout(()=>{
+function save(){if(NEWUSER){setSave("New user view: nothing is saved","err");return}if(!loaded){setSave("Not saved: your saved data has not loaded","err");return}dirty=true;setSave("Saving…","saving");clearTimeout(saveTimer);saveTimer=setTimeout(()=>{
   if(linksHook)linksHook();S.savedAt=Date.now();store.save(JSON.stringify(slim(S)),()=>{dirty=false;if(cloudHook)cloudHook();else setSave("Saved","saved")},e=>setSave("Could not save: "+((e&&e.message)||e),"err"))},600)}
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
 function ask(msg,cancel=true){return new Promise(res=>{const d=document.getElementById("dlg");document.getElementById("dmsg").textContent=msg;document.getElementById("dno").hidden=!cancel;
@@ -3643,6 +3646,8 @@ function start(){if(started)return;started=true;
   step("tab",()=>{const h=location.hash==="#cal"?"#earnings":location.hash==="#otherpools"?"#pools":location.hash;showTab(TABS.some(([k])=>"#"+k===h&&(k!=="backup"||IS_OWNER))?h.slice(1):"live")});
   step("theme",applyTheme);step("layout",setupMove);step("lock",ownerLock);step("render",renderAll);step("cols",coStart)}
 try{const d=loadBest();if(d)S=d}catch(e){report(e,"saved data")}
+(function(){const b=$("newuserbtn");if(!b)return;b.hidden=!(WASOWNER||NEWUSER);b.textContent="New User View: "+(NEWUSER?"On":"Off");b.setAttribute("aria-pressed",String(NEWUSER));
+  b.onclick=()=>{try{if(NEWUSER)sessionStorage.removeItem("truenorth-newuser-v1");else sessionStorage.setItem("truenorth-newuser-v1","1")}catch(e){}location.reload()}})();
 norm();start();
 try{idb({k:"chain"}).then(t=>{if(t)loadChain(t,{})}).catch(()=>{}).then(loadShared).catch(()=>{})}catch(e){loadShared().catch(()=>{})}
 </script>
