@@ -2741,7 +2741,7 @@ function renderPoolsTab(){
     const PU={};
     if(ISI){const pc2=(v,f,cls)=>`<td class="n${cls||""}${pcp}">${typeof v==="number"?esc(f(v)):"\u2013"}</td>`,pvc=v=>typeof v==="number"?(v>=100?" ok":" bad"):"";
       const earnF=()=>view.reduce((t,r)=>t+earnOf(r.a),0);
-      PU.earn={h2:th("p_earn","Earned if<br>Solo","n"+pcp,"Blocks the IronPool block page credits to this address, times 512, whole numbers. What the address would have earned had it found those blocks on its own.",R2,cmv("part","earn")),b:r=>pc2(earnOf(r.a),nf),g:v=>pc2(v.p_earn,nf),f:()=>pc2(earnF(),nf)};
+      PU.earn={h2:th("p_earn","Earned if<br>Solo","n"+pcp,"Blocks the IronPool block page credits to this address, times 512, whole numbers. What the address would have earned had it found those blocks on its own.",R2,cmv("part","earn")),b:r=>pc2(earnOf(r.a),I0),g:v=>pc2(v.p_earn,I0),f:()=>pc2(earnF(),I0)};
       PU.pvs={h2:th("p_pvs","Paid vs<br>Solo","n"+pcp,"Paid by Pool divided by Earned if Solo. Green: 100% or more, red: under 100%.",R2,cmv("part","pvs")),b:(r,c)=>{const v=pvsOf(c.paid,earnOf(r.a));return pc2(v,PCT,pvc(v))},g:v=>pc2(v.p_pvs,PCT,pvc(v.p_pvs)),f:()=>{const v=pvsOf(fPaid,earnF());return pc2(v,PCT,pvc(v))}}}
     const PCo=(S.layout.ptcols||{})[k]||{};
     const HID=PCo.hide||{},LB={n:"# of Payments",paid:"Paid by Pool",bal:"Total Balance",recv:"Total Received",sent:"Total Sent",ind:"Independent Mining",bvp:"Pooled vs Total Received",first:"First Payment",last:"Last Payment",earn:"Earned if Solo",pvs:"Paid vs Solo",cm:"Status",hr:"Hashrate",ib:"Blocks"};SC.forEach(x=>LB[x.c]=x.l.replace(/<br>/g," "));
