@@ -2752,7 +2752,7 @@ function renderPoolsTab(){
       live:liveN?{t:"Live Data",tip:"What the pool site reports right now for each address.",U:LU,hid:hideL,cls:pcl2,x:` <button class="ghost owner-only lay" type="button" data-pclive="${esc(k)}" aria-pressed="${IPH}" title="Hide or show the Live Data columns for other people" aria-label="Hide or show the Live Data columns for other people">${IPH?"\u{1F648}":"\u{1F441}"}</button>`}:null,
       part:partN?{t:"Participation",tip:"How the blocks the pool credits to this address compare with what the pool paid it. Hide or show it with the arrow.",U:PU,hid:hideP,cls:pcp,x:` <button class="ghost owner-only lay" type="button" data-pcpart="${esc(k)}" aria-pressed="${PPH}" title="Hide or show the Participation columns for other people" aria-label="Hide or show the Participation columns for other people">${PPH?"\u{1F648}":"\u{1F441}"}</button>`}:null,
       site:siteN?{t:"Pool Site Data",tip:"Figures the pool's own site reports. Hide or show them with the arrow.",U:SU,hid:hideS,cls:""}:null};
-    const gdef=["chain","live","part","site"].filter(g=>GD[g]),gsv=(PCo.groups||[]).filter(g=>GD[g]),GO=gsv.slice();gdef.forEach((g,i)=>{if(!GO.includes(g)){const at=i?GO.indexOf(gdef[i-1]):-1;GO.splice(at+1,0,g)}});PTCU[k+"|groups"]=GO;
+    const gdef=["live","part","chain","site"].filter(g=>GD[g]),gsv=(PCo.gv===2?PCo.groups||[]:[]).filter(g=>GD[g]),GO=gsv.slice();gdef.forEach((g,i)=>{if(!GO.includes(g)){const at=i?GO.indexOf(gdef[i-1]):-1;GO.splice(at+1,0,g)}});PTCU[k+"|groups"]=GO;
     GO.forEach(g=>{const d=GD[g];d.L=ordU(g,d.U);d.n=colN(d.L)});
     const gmv=g=>`<span class="lay" style="white-space:nowrap"><button class="ghost" type="button" data-ptgm="${esc(k)}|${g}|-1" title="Move this group left" aria-label="Move this group left">\u25c0</button><button class="ghost" type="button" data-ptgm="${esc(k)}|${g}|1" title="Move this group right" aria-label="Move this group right">\u25b6</button></span>`;
     const gh=g=>{const d=GD[g];return `<th class="grp${d.cls}" ${d.hid?'rowspan="3"':`colspan="${d.n}"`} style="text-align:center" title="${esc(d.tip)}">${d.t} <button class="ghost" type="button" data-ptgrp="${esc(k)}|${g}" aria-pressed="${d.hid}" title="${d.hid?"Show":"Hide"} ${d.t}" aria-label="${d.hid?"Show":"Hide"} ${d.t}">${d.hid?"\u25b8":"\u25be"}</button>${d.x||""}${gmv(g)}${d.hid?"":chips(g,d.U)}</th>`};
@@ -2786,7 +2786,7 @@ $("ptpanels").addEventListener("click",async e=>{
   const fb=e.target.closest("[data-p2find]");if(fb){mnRender();$("mnpool").value="p2p:"+fb.dataset.p2find;mnRead();return}
   const gm=e.target.closest("[data-ptgm]");
   if(gm){const q=gm.dataset.ptgm.split("|"),d=Number(q.pop()),g=q.pop(),pk=q.join("|"),arr=(PTCU[pk+"|groups"]||[]).slice(),i=arr.indexOf(g),j=i+d;
-    if(i>=0&&j>=0&&j<arr.length){[arr[i],arr[j]]=[arr[j],arr[i]];S.layout.ptcols=S.layout.ptcols||{};(S.layout.ptcols[pk]=S.layout.ptcols[pk]||{}).groups=arr;save();renderPoolsTab()}return}
+    if(i>=0&&j>=0&&j<arr.length){[arr[i],arr[j]]=[arr[j],arr[i]];S.layout.ptcols=S.layout.ptcols||{};{const o=S.layout.ptcols[pk]=S.layout.ptcols[pk]||{};o.groups=arr;o.gv=2}save();renderPoolsTab()}return}
   const cx=e.target.closest("[data-ptcx]");
   if(cx){const q=cx.dataset.ptcx.split("|"),u=q.pop(),g=q.pop(),pk=q.join("|");S.layout.ptcols=S.layout.ptcols||{};const o=S.layout.ptcols[pk]=S.layout.ptcols[pk]||{};o.hide=o.hide||{};const key=g+"|"+u;
     if(o.hide[key])delete o.hide[key];else{const all=(PTCU[pk+"|"+g]||[]).filter(x=>!o.hide[g+"|"+x]);if(all.length<2)return;o.hide[key]=true}
