@@ -2662,9 +2662,13 @@ function renderPoolsTab(){
     IPK=psKind(P)==="ariapool"?"ariapool":null;IPB=isIronPool(P)?blockStats():null;IPAB=IPK==="ariapool"?ariaBlockMap():null;IPH=!!(S.layout.pubhide||{})["panel:pools|pool:"+k+"|live"];const LVB=!!(IPB||IPAB),pcl2=IPH?" pubhidden":"";const ibOf=a=>IPB?((IPB[a]||{}).a||0):IPAB?ariaBlocksOf(a):0;const PSK=psKind(P),IRON=isIronPool(P)||PSK==="ariapool",list=ptList(P),D=P.p2p?P2P.data[P.name]:MN.data[P.addr],M=ADB[P.addr]||{},mv=v=>typeof v==="number"?esc(nf(v)):"\u2013";
     const calc=r=>{const bal=adv(r.a,"bal"),rcv=adv(r.a,"recv"),ib=SM?(SM.get(r.a)||0):undefined,indn=typeof ib==="number"?Math.trunc(ib*512):undefined,paid=typeof r.total==="number"?r.total:undefined;return{bal,ib,indn,paid,bvp:pcOf(paid,rcv)}};
     const CK={indb:"ib",indn:"indn",paid:"paid",bvp:"bvp"};
+    const PHK="panel:pools|pool:"+k+"|part",ISI=isIronPool(P);
+    if(ISI&&document.documentElement.classList.contains("owner")){S.layout.pubhide=S.layout.pubhide||{};if(S.layout.pubhide[PHK]===undefined){S.layout.pubhide[PHK]=true;save()}}
+    const PPH=ISI&&!!(S.layout.pubhide||{})[PHK],pcp=PPH?" pubhidden":"";
+    const earnOf=a=>ISI?Math.trunc(ibOf(a)*512):undefined,pvsOf=(pd,e)=>typeof pd==="number"&&typeof e==="number"&&e>0?pd/e*100:undefined;
     const SC=siteCols(P),SCm={};SC.forEach(x=>SCm[x.c]=x);if(isIronPool(P)&&WAL===null)getWallets().then(()=>{try{renderPoolsTab()}catch(e){}});
     const agg=(arr,kind)=>{const v=arr.filter(x=>typeof x==="number");return v.length?(kind==="t"?Math.max(...v):v.reduce((t,x)=>t+x,0)):undefined};
-    const gv=(r,key)=>r.grp?r.vals[key]:key.startsWith("s_")?(SCm[key]?SCm[key].f(r.a):undefined):key==="cm"?(ipData(r.a)||{}).cm:key==="hr"?(ipData(r.a)||{}).hr:key==="ib"?ibOf(r.a):key==="bal"||key==="recv"||key==="sent"?adv(r.a,key):key==="n"?r.n:key==="first"?r.first:key==="last"?r.last:calc(r)[CK[key]];
+    const gv=(r,key)=>r.grp?r.vals[key]:key==="p_earn"?earnOf(r.a):key==="p_pvs"?pvsOf(calc(r).paid,earnOf(r.a)):key.startsWith("s_")?(SCm[key]?SCm[key].f(r.a):undefined):key==="cm"?(ipData(r.a)||{}).cm:key==="hr"?(ipData(r.a)||{}).hr:key==="ib"?ibOf(r.a):key==="bal"||key==="recv"||key==="sent"?adv(r.a,key):key==="n"?r.n:key==="first"?r.first:key==="last"?r.last:calc(r)[CK[key]];
     const cmpRows=(x,y)=>{
       for(const so of sl){let c;
         if(so.k==="a"){const nx=S.nicks[x.a]||"",ny=S.nicks[y.a]||"";c=-so.d*(nx&&ny?nx.localeCompare(ny)||x.a.localeCompare(y.a):nx?-1:ny?1:x.a.localeCompare(y.a))}
@@ -2683,6 +2687,7 @@ function renderPoolsTab(){
         indb:sIb,indn:typeof sIb==="number"?Math.trunc(sIb*512):undefined,bvp:pcOf(kr.length?r8(kr.reduce((t,r)=>t+(r.total||0),0)):undefined,kr.reduce((t,r)=>t+adv(r.a,"recv"),0)),
         first:fm&&fm.first,last:lm&&lm.last,cm:sumK(mem,r=>(ipData(r.a)||{}).cm),hr:sumK(mem,r=>{const d=ipData(r.a);return d&&d.on!==false?d.hr:undefined}),ib:LVB?sumK(mem,r=>ibOf(r.a)):undefined};
       SC.forEach(sc=>{vals[sc.c]=agg(mem.map(r=>sc.f(r.a)),sc.k)});
+      if(ISI){vals.p_earn=typeof vals.ib==="number"?Math.trunc(vals.ib*512):undefined;vals.p_pvs=pvsOf(vals.paid,vals.p_earn)}
       return{grp:true,g,mem,vals,a:g.name||"Group",n:vals.n,first:vals.first,last:vals.last,ftx:fm&&fm.ftx,ltx:lm&&lm.tx}}).filter(Boolean);
     const disp=GR.length?(sl.length?view.concat(GR).sort(cmpRows):GR.concat(view)):view;
     const pages=Math.max(1,Math.ceil(disp.length/ps)),pg=Math.min(Math.max(1,PTPG[k]||1),pages);PTPG[k]=pg;
@@ -2696,7 +2701,7 @@ function renderPoolsTab(){
     const fl=view.filter(r=>typeof r.first==="number").sort((x,y)=>x.first-y.first)[0],ll=view.filter(r=>typeof r.last==="number").sort((x,y)=>y.last-x.last)[0];
     const th=(c,l,cls,tip,attr,x)=>`<th class="${cls}"${attr||""} data-ptsort="${esc(k)}|${c}" style="cursor:pointer" title="${esc(tip)} Click to sort.">${l}${msArrow(sl,c,c==="a")}${x||""}</th>`;
     const cmv=(g,u)=>`<span class="lay" style="white-space:nowrap"><button class="ghost" type="button" data-ptcx="${esc(k)}|${g}|${u}" title="Hide this column" aria-label="Hide this column">\u2715</button><button class="ghost" type="button" data-ptcm="${esc(k)}|${g}|${u}|-1" title="Move this column left" aria-label="Move this column left">\u25c0</button><button class="ghost" type="button" data-ptcm="${esc(k)}|${g}|${u}|1" title="Move this column right" aria-label="Move this column right">\u25b6</button></span>`;
-    const siteN=SC.length,liveN=IRON?(LVB?3:2):0,GS=(S.layout.ptgrp||{})[k]||{},hideC=!!GS.chain,hideS=!!GS.site&&siteN>0,hideL=!!GS.live&&liveN>0;
+    const siteN=SC.length,liveN=IRON?(LVB?3:2):0,partN=ISI?2:0,GS=(S.layout.ptgrp||{})[k]||{},hideC=!!GS.chain,hideS=!!GS.site&&siteN>0,hideL=!!GS.live&&liveN>0,hideP=!!GS.part&&partN>0;
     const scell=(sc,v)=>sc.k==="t"?`<td>${typeof v==="number"?esc(fmtTsS(v)):"–"}</td>`:ptN(v,sc.k==="i"?I0:nf);
     const R2=' rowspan="2"';
     const CU={
@@ -2715,15 +2720,21 @@ function renderPoolsTab(){
       LU.hr={h2:th("hr","Hashrate","n"+pcl2,"Hashrate the pool reports for this address, read live from the pool site.",R2,cmv("live","hr")),b:r=>ipParts(r.a).hr,g:v=>`<td class="n${pcl2}">${typeof v.hr==="number"?esc(hrTxt(v.hr)):"\u2013"}</td>`,f:()=>`<td class="n${pcl2}">${esc(hrTxt(view.reduce((t,r)=>{const d=ipData(r.a);return t+(d&&typeof d.hr==="number"&&d.on!==false?d.hr:0)},0)))}</td>`};
       if(LVB)LU.ib={h2:th("ib","Blocks","n"+pcl2,IPB?"Blocks the IronPool block page credits to this address.":"Blocks the AriaPool block list credits to this address as finder. Counted from the blocks read so far.",R2,cmv("live","ib")),b:r=>ipParts(r.a).ib,g:v=>`<td class="n${pcl2}">${fmt(v.ib||0,0)}</td>`,f:()=>`<td class="n${pcl2}">${fmt(view.reduce((t,r)=>t+ibOf(r.a),0),0)}</td>`}}
     SC.forEach(sc=>{SU[sc.c]={h2:th(sc.c,sc.l,sc.k==="t"?"":"n",sc.t,R2,cmv("site",sc.c)),b:r=>scell(sc,sc.f(r.a)),g:v=>scell(sc,v[sc.c]),f:()=>scell(sc,agg(view.map(r=>sc.f(r.a)),sc.k))}});
+    const PU={};
+    if(ISI){const pc2=(v,f,cls)=>`<td class="n${cls||""}${pcp}">${typeof v==="number"?esc(f(v)):"\u2013"}</td>`,pvc=v=>typeof v==="number"?(v>=100?" ok":" bad"):"";
+      const earnF=()=>view.reduce((t,r)=>t+earnOf(r.a),0);
+      PU.earn={h2:th("p_earn","Earned if<br>Solo","n"+pcp,"Blocks the IronPool block page credits to this address, times 512, whole numbers. What the address would have earned had it found those blocks on its own.",R2,cmv("part","earn")),b:r=>pc2(earnOf(r.a),nf),g:v=>pc2(v.p_earn,nf),f:()=>pc2(earnF(),nf)};
+      PU.pvs={h2:th("p_pvs","Paid vs<br>Solo","n"+pcp,"Paid by Pool divided by Earned if Solo. Green: 100% or more, red: under 100%.",R2,cmv("part","pvs")),b:(r,c)=>{const v=pvsOf(c.paid,earnOf(r.a));return pc2(v,PCT,pvc(v))},g:v=>pc2(v.p_pvs,PCT,pvc(v.p_pvs)),f:()=>{const v=pvsOf(fPaid,earnF());return pc2(v,PCT,pvc(v))}}}
     const PCo=(S.layout.ptcols||{})[k]||{};
-    const HID=PCo.hide||{},LB={n:"# of Payments",paid:"Paid by Pool",bal:"Total Balance",recv:"Total Received",sent:"Total Sent",ind:"Independent Mining",bvp:"Pooled vs Total Received",first:"First Payment",last:"Last Payment",cm:"Status",hr:"Hashrate",ib:"Blocks"};SC.forEach(x=>LB[x.c]=x.l.replace(/<br>/g," "));
+    const HID=PCo.hide||{},LB={n:"# of Payments",paid:"Paid by Pool",bal:"Total Balance",recv:"Total Received",sent:"Total Sent",ind:"Independent Mining",bvp:"Pooled vs Total Received",first:"First Payment",last:"Last Payment",earn:"Earned if Solo",pvs:"Paid vs Solo",cm:"Status",hr:"Hashrate",ib:"Blocks"};SC.forEach(x=>LB[x.c]=x.l.replace(/<br>/g," "));
     const ordU=(g,U)=>{const def=Object.keys(U),sv=(PCo[g]||[]).filter(x=>U[x]);const ks=sv.concat(def.filter(x=>!sv.includes(x)));PTCU[k+"|"+g]=ks;return ks.filter(x=>!HID[g+"|"+x]).map(x=>U[x])};
     const chips=(g,U)=>{const hs=Object.keys(U).filter(x=>HID[g+"|"+x]);return hs.length?` <span class="lay" style="font-weight:400">${hs.map(x=>`<button class="ghost" type="button" data-ptcx="${esc(k)}|${g}|${x}" title="Show this column again" aria-label="Show ${esc(LB[x])} again">+ ${esc(LB[x])}</button>`).join(" ")}</span>`:""};
     const colN=L=>L.reduce((t,u)=>t+(u.h3?2:1),0);
     const GD={chain:{t:"Chain Data",tip:"Figures worked out from the chain copy. Hide or show them with the arrow.",U:CU,hid:hideC,cls:""},
       live:liveN?{t:"Live Data",tip:"What the pool site reports right now for each address.",U:LU,hid:hideL,cls:pcl2,x:` <button class="ghost owner-only lay" type="button" data-pclive="${esc(k)}" aria-pressed="${IPH}" title="Hide or show the Live Data columns for other people" aria-label="Hide or show the Live Data columns for other people">${IPH?"\u{1F648}":"\u{1F441}"}</button>`}:null,
+      part:partN?{t:"Participation",tip:"How the blocks the pool credits to this address compare with what the pool paid it. Hide or show it with the arrow.",U:PU,hid:hideP,cls:pcp,x:` <button class="ghost owner-only lay" type="button" data-pcpart="${esc(k)}" aria-pressed="${PPH}" title="Hide or show the Participation columns for other people" aria-label="Hide or show the Participation columns for other people">${PPH?"\u{1F648}":"\u{1F441}"}</button>`}:null,
       site:siteN?{t:"Pool Site Data",tip:"Figures the pool's own site reports. Hide or show them with the arrow.",U:SU,hid:hideS,cls:""}:null};
-    const gdef=["chain","live","site"].filter(g=>GD[g]),gsv=(PCo.groups||[]).filter(g=>GD[g]),GO=gsv.concat(gdef.filter(g=>!gsv.includes(g)));PTCU[k+"|groups"]=GO;
+    const gdef=["chain","live","part","site"].filter(g=>GD[g]),gsv=(PCo.groups||[]).filter(g=>GD[g]),GO=gsv.slice();gdef.forEach((g,i)=>{if(!GO.includes(g)){const at=i?GO.indexOf(gdef[i-1]):-1;GO.splice(at+1,0,g)}});PTCU[k+"|groups"]=GO;
     GO.forEach(g=>{const d=GD[g];d.L=ordU(g,d.U);d.n=colN(d.L)});
     const gmv=g=>`<span class="lay" style="white-space:nowrap"><button class="ghost" type="button" data-ptgm="${esc(k)}|${g}|-1" title="Move this group left" aria-label="Move this group left">\u25c0</button><button class="ghost" type="button" data-ptgm="${esc(k)}|${g}|1" title="Move this group right" aria-label="Move this group right">\u25b6</button></span>`;
     const gh=g=>{const d=GD[g];return `<th class="grp${d.cls}" ${d.hid?'rowspan="3"':`colspan="${d.n}"`} style="text-align:center" title="${esc(d.tip)}">${d.t} <button class="ghost" type="button" data-ptgrp="${esc(k)}|${g}" aria-pressed="${d.hid}" title="${d.hid?"Show":"Hide"} ${d.t}" aria-label="${d.hid?"Show":"Hide"} ${d.t}">${d.hid?"\u25b8":"\u25be"}</button>${d.x||""}${gmv(g)}${d.hid?"":chips(g,d.U)}</th>`};
@@ -2765,6 +2776,8 @@ $("ptpanels").addEventListener("click",async e=>{
   const cm=e.target.closest("[data-ptcm]");
   if(cm){const q=cm.dataset.ptcm.split("|"),d=Number(q.pop()),u=q.pop(),g=q.pop(),pk=q.join("|"),arr=(PTCU[pk+"|"+g]||[]).slice(),hh=((S.layout.ptcols||{})[pk]||{}).hide||{},i=arr.indexOf(u);let j=i+d;while(j>=0&&j<arr.length&&hh[g+"|"+arr[j]])j+=d;
     if(i>=0&&j>=0&&j<arr.length){[arr[i],arr[j]]=[arr[j],arr[i]];S.layout.ptcols=S.layout.ptcols||{};(S.layout.ptcols[pk]=S.layout.ptcols[pk]||{})[g]=arr;save();renderPoolsTab()}return}
+  const pp=e.target.closest("[data-pcpart]");
+  if(pp){const hk="panel:pools|pool:"+pp.dataset.pcpart+"|part";S.layout.pubhide=S.layout.pubhide||{};S.layout.pubhide[hk]=!S.layout.pubhide[hk];save();renderPoolsTab();return}
   const lv=e.target.closest("[data-pclive]");
   if(lv){const hk="panel:pools|pool:"+lv.dataset.pclive+"|live";S.layout.pubhide=S.layout.pubhide||{};if(S.layout.pubhide[hk])delete S.layout.pubhide[hk];else S.layout.pubhide[hk]=true;save();renderPoolsTab();return}
   const gb=e.target.closest("[data-ptgrp]");
