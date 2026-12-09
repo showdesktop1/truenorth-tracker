@@ -98,3 +98,10 @@ jobs:
       - name: Publish (third try)
         if: steps.go.outputs.publish == 'yes' && steps.deploy.outcome == 'failure' && steps.deploy3.outcome == 'failure'
         uses: actions/deploy-pages@v4
+      - name: Report what the site serves
+        if: always() && steps.go.outputs.publish == 'yes'
+        continue-on-error: true
+        run: |
+          echo "Built: $(node -e 'const m=require("./_site/data/manifest.json");console.log("tip "+m.tip+", generated "+m.generated)')"
+          sleep 45
+          echo "Live after 45s: $(curl -s "https://showdesktop1.github.io/truenorth-tracker/data/manifest.json?t=$(date +%s)" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const m=JSON.parse(s);console.log("tip "+m.tip+", generated "+m.generated)})')"
