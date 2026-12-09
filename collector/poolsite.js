@@ -45,8 +45,9 @@ async function run(dir, f) {
 
   // blocks: only blocks the pool accepted matter. height -> [time, address, first 8 of the hash]
   {
-    const file = path.join(dir, "ironpool-blocks.json"), old = load(file), map = new Map();
+    const file = path.join(dir, "ironpool-blocks.json"), old = load(file), map = new Map(), stl = new Map();
     if (old) old.items.forEach(([h, t, ai, h8]) => map.set(h, [t, old.addrs[ai], h8]));
+    if (old && old.stale) old.stale.forEach(([h, t, ai, h8]) => stl.set(h, [t, old.addrs[ai], h8]));
     const items = await read("blocks", !old, 4, f);
     { // what the block page says, so a change in its wording shows in the run log
       const by = {}; items.forEach(b => { const r = String(b && b.result); const x = by[r] || (by[r] = { n: 0, top: 0 }); x.n++; if (b && b.height > x.top) x.top = b.height; });
@@ -66,13 +67,17 @@ async function run(dir, f) {
     for (const b of items) {
       if (!b || typeof b.height !== "number" || typeof b.time !== "number" || !b.address) continue;
       const h8 = (b.block_hash || "").slice(0, 8), o = map.get(b.height);
+      // Since the pool pays from the chain it calls most of its blocks "stale". They are kept apart: the site counts one only when the chain shows its finder paid in that block's coinbase.
+      if (b.result === "stale") stl.set(b.height, [Math.floor(b.time), b.address, h8]);
+      else stl.delete(b.height);
       if (b.result === "accepted") map.set(b.height, [Math.floor(b.time), b.address, h8]);
       else if ((b.result === "orphaned" || b.result === "stale") && o && o[2] === h8) map.delete(b.height);
     }
     const addrs = [], idx = new Map(), ai = a => { let i = idx.get(a); if (i === undefined) { i = addrs.length; addrs.push(a); idx.set(a, i); } return i; };
     const rows = [...map.entries()].sort((a, b) => a[0] - b[0]).map(([h, v]) => [h, v[0], ai(v[1]), v[2]]);
-    const body = JSON.stringify({ v: 1, addrs, items: rows });
-    if (!old || JSON.stringify({ v: 1, addrs: old.addrs, items: old.items }) !== body) fs.writeFileSync(file, body);
+    const srows = [...stl.entries()].filter(([h]) => !map.has(h)).sort((a, b) => a[0] - b[0]).map(([h, v]) => [h, v[0], ai(v[1]), v[2]]);
+    const body = JSON.stringify({ v: 1, addrs, items: rows, stale: srows });
+    if (!old || JSON.stringify({ v: 1, addrs: old.addrs, items: old.items, stale: old.stale || [] }) !== JSON.stringify({ v: 1, addrs, items: rows, stale: srows }) || old.addrs.length !== addrs.length) fs.writeFileSync(file, body);
     m.poolsite.blocks = { file: "ironpool-blocks.json", count: rows.length, bytes: Buffer.byteLength(body), hash: sha12(body) };
     console.log("blocks: " + rows.length + " accepted");
   }
