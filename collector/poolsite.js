@@ -51,6 +51,16 @@ async function run(dir, f) {
     { // what the block page says, so a change in its wording shows in the run log
       const by = {}; items.forEach(b => { const r = String(b && b.result); const x = by[r] || (by[r] = { n: 0, top: 0 }); x.n++; if (b && b.height > x.top) x.top = b.height; });
       console.log("IronPool block page: " + items.length + " items read; by result " + JSON.stringify(by));
+    { // do the blocks the page calls stale appear in the chain with their finder paid by the coinbase?
+      try {
+        const mf = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8")), st = items.filter(b => b && b.result === "stale" && typeof b.height === "number"), want = new Set(st.map(b => b.height)), cb = new Map();
+        for (const sh of mf.shards) { const d = JSON.parse(fs.readFileSync(path.join(dir, sh.file), "utf8")); for (const t of d.txs) if (t[3] && want.has(t[0])) cb.set(t[0], { time: t[1], to: t[5].map(x => d.addrs[x[0]]).filter(Boolean) }); }
+        let paid = 0, none = 0, other = 0; const lines = [];
+        for (const b of st) { const c = cb.get(b.height); if (!c) { none++; continue; } if (c.to.includes(b.address)) paid++; else other++; if (lines.length < 6) lines.push(b.height + " page t=" + Math.floor(b.time) + " chain t=" + c.time + " paid " + c.to.length + " addresses, finder " + (c.to.includes(b.address) ? "included" : "NOT included")); }
+        console.log("IronPool stale-labelled blocks: " + st.length + "; on the chain with the finder in the coinbase: " + paid + ", with others only: " + other + ", not on the chain copy yet: " + none);
+        lines.forEach(l => console.log("  " + l));
+      } catch (e) { console.log("stale check failed: " + e.message); }
+    }
       if (items[0]) console.log("IronPool newest item fields: " + Object.keys(items[0]).join(",") + " | " + JSON.stringify(items[0]).slice(0, 400));
     }
     for (const b of items) {
