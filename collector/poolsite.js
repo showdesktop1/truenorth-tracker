@@ -48,6 +48,11 @@ async function run(dir, f) {
     const file = path.join(dir, "ironpool-blocks.json"), old = load(file), map = new Map();
     if (old) old.items.forEach(([h, t, ai, h8]) => map.set(h, [t, old.addrs[ai], h8]));
     const items = await read("blocks", !old, 4, f);
+    { // what the block page says, so a change in its wording shows in the run log
+      const by = {}; items.forEach(b => { const r = String(b && b.result); const x = by[r] || (by[r] = { n: 0, top: 0 }); x.n++; if (b && b.height > x.top) x.top = b.height; });
+      console.log("IronPool block page: " + items.length + " items read; by result " + JSON.stringify(by));
+      if (items[0]) console.log("IronPool newest item fields: " + Object.keys(items[0]).join(",") + " | " + JSON.stringify(items[0]).slice(0, 400));
+    }
     for (const b of items) {
       if (!b || typeof b.height !== "number" || typeof b.time !== "number" || !b.address) continue;
       const h8 = (b.block_hash || "").slice(0, 8), o = map.get(b.height);
