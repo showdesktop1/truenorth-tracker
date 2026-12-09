@@ -1,7 +1,9 @@
 // Brings the data that is already live on the site into a data folder, so each run adds to it instead of starting from the
 // copy saved in the repository. Usage: node collector/fetchlive.js <data dir> <live data address>
 // Nothing is changed unless every file arrives and the live copy is at least as new as the saved one.
-const fs = require("fs"), path = require("path");
+const fs = require("fs"), path = require("path"), crypto = require("crypto");
+const sha12 = t => crypto.createHash("sha256").update(t).digest("hex").slice(0, 12);
+const wait = ms => new Promise(r => setTimeout(r, ms));
 const dir = process.argv[2] || "data";
 const base = (process.argv[3] || "https://showdesktop1.github.io/truenorth-tracker/data/").replace(/\/*$/, "/");
 const get = async name => {
@@ -13,7 +15,14 @@ const get = async name => {
   let local = null;
   try { local = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8")); } catch (e) { /* none saved */ }
   let text, live;
-  try { text = await get("manifest.json"); live = JSON.parse(text); }
+  // The site is served from several places that do not all update at the same moment, so ask a few times and keep the newest answer.
+  try {
+    for (let i = 0; i < 4; i++) {
+      if (i) await wait(4000);
+      const t = await get("manifest.json"), j = JSON.parse(t);
+      if (!live || Number(j.tip) > Number(live.tip) || (Number(j.tip) === Number(live.tip) && Number(j.generated) > Number(live.generated))) { live = j; text = t; }
+    }
+  }
   catch (e) { console.log("No live data to start from (" + e.message + "); using the saved copy."); return; }
   if (!live || live.v !== 2 || !Array.isArray(live.shards)) { console.log("The live manifest is not usable; using the saved copy."); return; }
   if (local && Number(live.tip) < Number(local.tip)) { console.log("The saved copy (block " + local.tip + ") is newer than the live one (block " + live.tip + "); using the saved copy."); return; }
@@ -22,7 +31,20 @@ const get = async name => {
   Object.values(live.poolsite || {}).forEach(x => x && x.file && names.add(x.file));
   const got = new Map();
   try {
-    for (const n of names) { const t = await get(n); JSON.parse(t); got.set(n, t); }
+    const want = new Map(live.shards.map(x => [x.file, x.hash]));
+    if (live.tags && live.tags.file) want.set(live.tags.file, live.tags.hash);
+    Object.values(live.poolsite || {}).forEach(x => x && x.file && want.set(x.file, x.hash));
+    for (const n of names) {
+      let t = null;
+      for (let i = 0; i < 5; i++) { // a file from an older version of the site would not match the manifest, so read it again
+        if (i) await wait(4000);
+        t = await get(n); JSON.parse(t);
+        if (!want.get(n) || sha12(t) === want.get(n)) break;
+        t = null;
+      }
+      if (t === null) throw new Error(n + " does not match the live manifest");
+      got.set(n, t);
+    }
   } catch (e) { console.log("Could not read all live files (" + e.message + "); using the saved copy."); return; }
   for (const n of ["poolstats.json", "runs.json", "aria-blocks.json"]) { try { const t = await get(n); JSON.parse(t); got.set(n, t); } catch (e) { /* optional */ } }
   fs.mkdirSync(dir, { recursive: true });
