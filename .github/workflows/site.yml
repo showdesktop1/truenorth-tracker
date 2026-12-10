@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -34,6 +35,18 @@ jobs:
           node-version: 22
       - name: Start from the data that is live on the site
         run: node collector/fetchlive.js data "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/"
+      # One-time repair: the site briefly went back to block 41055. If it is still behind block 42200, take the data from the last good run.
+      - name: Restore the data from the last good run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(node -e 'console.log(require("./data/manifest.json").tip)')
+          if [ "$tip" -lt 42200 ]; then
+            gh run download 48439394474 -R "${{ github.repository }}" -n github-pages -D /tmp/good
+            tar -xf /tmp/good/artifact.tar -C /tmp/good
+            cp -r /tmp/good/data/. data/
+            echo "Restored to block $(node -e 'console.log(require("./data/manifest.json").tip)')"
+          fi
       - name: Fingerprint before
         id: before
         run: echo "h=$(node collector/dirhash.js data)" >> "$GITHUB_OUTPUT"

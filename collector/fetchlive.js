@@ -23,8 +23,8 @@ const get = async name => {
       if (!live || Number(j.tip) > Number(live.tip) || (Number(j.tip) === Number(live.tip) && Number(j.generated) > Number(live.generated))) { live = j; text = t; }
     }
   }
-  catch (e) { console.log("No live data to start from (" + e.message + "); using the saved copy."); return; }
-  if (!live || live.v !== 2 || !Array.isArray(live.shards)) { console.log("The live manifest is not usable; using the saved copy."); return; }
+  catch (e) { console.log("No live data to start from (" + e.message + "); stopping so the older saved copy is not published."); process.exit(1); }
+  if (!live || live.v !== 2 || !Array.isArray(live.shards)) { console.log("The live manifest is not usable; stopping."); process.exit(1); }
   if (local && Number(live.tip) < Number(local.tip)) { console.log("The saved copy (block " + local.tip + ") is newer than the live one (block " + live.tip + "); using the saved copy."); return; }
   const names = new Set([...live.shards.map(s => s.file)]);
   if (live.tags && live.tags.file) names.add(live.tags.file);
@@ -36,8 +36,8 @@ const get = async name => {
     Object.values(live.poolsite || {}).forEach(x => x && x.file && want.set(x.file, x.hash));
     for (const n of names) {
       let t = null;
-      for (let i = 0; i < 5; i++) { // a file from an older version of the site would not match the manifest, so read it again
-        if (i) await wait(4000);
+      for (let i = 0; i < 10; i++) { // a file from an older version of the site would not match the manifest, so read it again
+        if (i) await wait(6000);
         t = await get(n); JSON.parse(t);
         if (!want.get(n) || sha12(t) === want.get(n)) break;
         t = null;
@@ -45,7 +45,7 @@ const get = async name => {
       if (t === null) throw new Error(n + " does not match the live manifest");
       got.set(n, t);
     }
-  } catch (e) { console.log("Could not read all live files (" + e.message + "); using the saved copy."); return; }
+  } catch (e) { console.log("Could not read all live files (" + e.message + "); stopping so the older saved copy is not published."); process.exit(1); }
   for (const n of ["poolstats.json", "runs.json", "aria-blocks.json"]) { try { const t = await get(n); JSON.parse(t); got.set(n, t); } catch (e) { /* optional */ } }
   fs.mkdirSync(dir, { recursive: true });
   for (const [n, t] of got) fs.writeFileSync(path.join(dir, n), t);
