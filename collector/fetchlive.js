@@ -45,6 +45,10 @@ async function run() {
       if (t === null) {
         // Still different after several reads. If the live copy is a whole, readable file the next write rebuilds it and the manifest together, so it is used (a stuck mismatch would otherwise stop every run).
         console.log("WARNING: " + n + " does not match the live manifest (manifest " + want.get(n) + ", file " + sha12(last) + ", " + last.length + " characters); using the live file as it is.");
+        if (/^chain-/.test(n)) { // an older copy of the newest file would lose blocks, so it must reach the manifest's tip
+          const top = Math.max(...JSON.parse(last).txs.map(x => x[0]));
+          if (top < Number(live.tip)) throw new Error(n + " ends at block " + top + " but the manifest is at " + live.tip);
+        }
         t = last;
       }
       got.set(n, t);
