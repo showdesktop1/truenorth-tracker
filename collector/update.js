@@ -100,12 +100,13 @@ async function main() {
     const prev = start > 1 ? headerHash(await c.call("blockchain.block.header", [start - 1])) : null;
     if (prev && prevHash(hdrs[0]) !== prev) throw new Error("block " + start + " does not follow block " + (start - 1));
 
-    const ctx = { cache: new Map() }, blocks = [];
-    for (let i = 0; i < hdrs.length; i++) {
-      if (i && prevHash(hdrs[i]) !== headerHash(hdrs[i - 1])) throw new Error("block " + (start + i) + " does not follow the one before it");
+    // The server slows every request a little once a connection is busy, so several blocks are read at the same time; one after the other took about 2.5 seconds a block.
+    const ctx = { cache: new Map() }, blocks = [], WAVE = 24, PAR = 8;
+    for (let i = 1; i < hdrs.length; i++) if (prevHash(hdrs[i]) !== headerHash(hdrs[i - 1])) throw new Error("block " + (start + i) + " does not follow the one before it");
+    for (let i = 0; i < hdrs.length; i += WAVE) {
       if (Date.now() > deadline) { console.log("Time is up; keeping the " + blocks.length + " blocks read so far"); break; }
-      blocks.push(await lib.fetchBlock(c, start + i, ctx, hdrs[i]));
-      await lib.sleep(150); // be gentle with the public server
+      const idx = Array.from({ length: Math.min(WAVE, hdrs.length - i) }, (_, j) => i + j);
+      blocks.push(...await lib.mapLimit(idx, PAR, k => lib.fetchBlock(c, start + k, ctx, hdrs[k])));
     }
     if (!blocks.length) return;
     const lastH = blocks[blocks.length - 1].h, tipHash = headerHash(hdrs[blocks.length - 1]);
