@@ -35,14 +35,18 @@ async function run() {
     if (live.tags && live.tags.file) want.set(live.tags.file, live.tags.hash);
     Object.values(live.poolsite || {}).forEach(x => x && x.file && want.set(x.file, x.hash));
     for (const n of names) {
-      let t = null;
+      let t = null, last = null;
       for (let i = 0; i < 4; i++) { // a file from an older version of the site would not match the manifest, so read it again
         if (i) await wait(6000);
         t = await get(n); JSON.parse(t);
         if (!want.get(n) || sha12(t) === want.get(n)) break;
-        t = null;
+        last = t; t = null;
       }
-      if (t === null) throw new Error(n + " does not match the live manifest");
+      if (t === null) {
+        // Still different after several reads. If the live copy is a whole, readable file the next write rebuilds it and the manifest together, so it is used (a stuck mismatch would otherwise stop every run).
+        console.log("WARNING: " + n + " does not match the live manifest (manifest " + want.get(n) + ", file " + sha12(last) + ", " + last.length + " characters); using the live file as it is.");
+        t = last;
+      }
       got.set(n, t);
     }
   } catch (e) { console.log("Could not read all live files (" + e.message + ")."); throw Object.assign(new Error("files do not match"), { retry: true }); }
