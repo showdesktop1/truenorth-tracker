@@ -11,7 +11,7 @@ const get = async name => {
   if (!r.ok) throw new Error(name + ": HTTP " + r.status);
   return r.text();
 };
-(async () => {
+async function run() {
   let local = null;
   try { local = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8")); } catch (e) { /* none saved */ }
   let text, live;
@@ -36,7 +36,7 @@ const get = async name => {
     Object.values(live.poolsite || {}).forEach(x => x && x.file && want.set(x.file, x.hash));
     for (const n of names) {
       let t = null;
-      for (let i = 0; i < 10; i++) { // a file from an older version of the site would not match the manifest, so read it again
+      for (let i = 0; i < 4; i++) { // a file from an older version of the site would not match the manifest, so read it again
         if (i) await wait(6000);
         t = await get(n); JSON.parse(t);
         if (!want.get(n) || sha12(t) === want.get(n)) break;
@@ -45,10 +45,19 @@ const get = async name => {
       if (t === null) throw new Error(n + " does not match the live manifest");
       got.set(n, t);
     }
-  } catch (e) { console.log("Could not read all live files (" + e.message + "); stopping so the older saved copy is not published."); process.exit(1); }
+  } catch (e) { console.log("Could not read all live files (" + e.message + ")."); throw Object.assign(new Error("files do not match"), { retry: true }); }
   for (const n of ["poolstats.json", "runs.json", "aria-blocks.json"]) { try { const t = await get(n); JSON.parse(t); got.set(n, t); } catch (e) { /* optional */ } }
   fs.mkdirSync(dir, { recursive: true });
   for (const [n, t] of got) fs.writeFileSync(path.join(dir, n), t);
   fs.writeFileSync(path.join(dir, "manifest.json"), text);
   console.log("Started from the live data at block " + live.tip + " (" + (got.size + 1) + " files).");
+}
+// The manifest and a data file can come from two different versions of the site for a moment, so the whole read is started again (with a fresh manifest) a few times before giving up.
+(async () => {
+  for (let a = 1; ; a++) {
+    try { await run(); return; } catch (e) {
+      if (!e.retry || a >= 6) { console.log("Stopping so the older saved copy is not published."); process.exit(1); }
+      console.log("Trying again (" + a + " of 5)."); await wait(10000);
+    }
+  }
 })();
