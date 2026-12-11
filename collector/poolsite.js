@@ -24,8 +24,31 @@ async function page(kind, n, f) {
   }
 }
 
+// The pool site also offers its whole history as one CSV file per kind: time_utc,status,height,block_hash,address for blocks and
+// time_utc,txid,address,amount_north (one row per recipient) for payments. Returned in the same shape as the page items, newest first.
+async function readCsv(kind, f) {
+  const r = await (f || fetch)(BASE + kind + ".csv", { headers: { accept: "text/csv" } });
+  if (!r.ok) throw new Error(kind + ".csv: HTTP " + r.status);
+  const lines = (await r.text()).split(/\r?\n/).filter(Boolean), head = lines.shift().split(","), col = n => head.indexOf(n);
+  const T = col("time_utc");
+  if (T < 0) throw new Error(kind + ".csv: unexpected columns");
+  const out = [];
+  if (kind === "blocks") {
+    const S = col("status"), H = col("height"), K = col("block_hash"), A = col("address");
+    if (S < 0 || H < 0 || K < 0 || A < 0) throw new Error("blocks.csv: unexpected columns");
+    for (const l of lines) { const c = l.split(","), t = Date.parse(c[T]) / 1000; if (t > 0) out.push({ time: t, result: c[S], height: Number(c[H]), block_hash: c[K], address: c[A] }); }
+  } else {
+    const X = col("txid"), A = col("address"), V = col("amount_north");
+    if (X < 0 || A < 0 || V < 0) throw new Error("payments.csv: unexpected columns");
+    const by = new Map();
+    for (const l of lines) { const c = l.split(","), t = Date.parse(c[T]) / 1000; if (!(t > 0)) continue; let p = by.get(c[X]); if (!p) { p = { txid: c[X], time: t, recipients: [] }; by.set(c[X], p); out.push(p); } p.recipients.push({ address: c[A], amount: parseFloat(c[V]) }); }
+  }
+  return out;
+}
+
 // Reads pages 1..last (all pages when full). Returns every item read, newest first.
 async function read(kind, full, newest, f) {
+  if (full) { try { const rows = await readCsv(kind, f); if (rows.length) { console.log("IronPool " + kind + ": " + rows.length + " read from the CSV file"); return rows; } } catch (e) { console.log("IronPool " + kind + " CSV not used (" + e.message + "), reading the pages"); } }
   const first = await page(kind, 1, f), out = first.items.slice(), pages = first.pages || 1;
   const last = full ? pages : Math.min(pages, newest);
   for (let n = 2; n <= last; n += 4) {

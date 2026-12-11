@@ -17,16 +17,19 @@ for (const sh of mf.shards) {
   }
 }
 console.log("chain copy last block " + lastH + ", last transaction " + new Date(lastT * 1000).toISOString());
-let found = 0, fromMainN = 0, amountOk = 0;
+// match each recent site payment by address and amount (the site's 12-character tx text is not always the chain txid)
+const byAddr = {};
+for (const sh of mf.shards) { const c = J(sh.file), A = c.addrs; for (const t of c.txs) { if (t[3] || !t[4].some(x => x[0] >= 0 && A[x[0]] === main)) continue; for (const [i, v] of t[5]) if (i >= 0 && M[A[i]]) (byAddr[A[i]] = byAddr[A[i]] || []).push([t[1], v, t[2], t[0]]); } }
+let byTx = 0, byAmt = 0, none = 0; const shown = [];
 for (const [ts, amt, addr, tx] of items) {
-  const t = txs.get(tx);
-  if (!t) { console.log("  site payment " + tx + " " + new Date(ts * 1000).toISOString() + " " + amt / 1e8 + " to " + addr.slice(0, 12) + ": NOT in the chain copy"); continue; }
-  found++; if (t.fromMain) fromMainN++;
-  const o = t.outs.find(x => x[0] === addr); if (o && Math.abs(o[1] - amt) <= 2) amountOk++;
-  else console.log("  site payment " + tx + ": chain output to that address " + (o ? o[1] / 1e8 : "none") + " vs site " + amt / 1e8);
-  if (!t.fromMain) console.log("  site payment " + tx + " was NOT paid from the Aria main address; first input " + (t.inFirst || "?").slice(0, 14));
+  const t = txs.get(tx), o = t && t.outs.find(x => x[0] === addr);
+  if (o && Math.abs(o[1] - amt) <= 2) byTx++;
+  const m = (byAddr[addr] || []).find(x => Math.abs(x[1] - amt) <= 2);
+  if (m) { byAmt++; if (!(o && Math.abs(o[1] - amt) <= 2) && shown.length < 4) shown.push("  site " + tx + " " + (amt / 1e8).toFixed(4) + " at " + new Date(ts * 1000).toISOString() + " = chain tx " + m[2].slice(0, 12) + " in block " + m[3] + " at " + new Date(m[0] * 1000).toISOString() + " (time gap " + (m[0] - ts) + " s)"); }
+  else { none++; if (shown.length < 8) shown.push("  site " + tx + " " + (amt / 1e8).toFixed(4) + " to " + addr.slice(0, 12) + " at " + new Date(ts * 1000).toISOString() + ": no chain payment from the main address with that amount"); }
 }
-console.log("Aria check: of " + items.length + " recent site payments, " + found + " are in the chain copy, " + fromMainN + " from the main address, " + amountOk + " with the same amount");
+shown.forEach(l => console.log(l));
+console.log("Aria check: of " + items.length + " recent site payments, " + byTx + " match a chain payment by tx text and amount, " + byAmt + " match one by address and amount, " + none + " match nothing");
 for (const a of Object.keys(M).filter(a => M[a].total_paid > 0)) {
   const s = M[a].total_paid / 1e8, m = byMain[a] || [0, 0], o = byOther[a] || { v: 0, n: 0, from: {} };
   console.log("  " + a.slice(0, 12) + " site " + s.toFixed(2) + " (" + M[a].payments + ") | chain from main " + (m[0] / 1e8).toFixed(2) + " (" + m[1] + ") | other senders " + (o.v / 1e8).toFixed(2) + " (" + o.n + ") " + JSON.stringify(Object.fromEntries(Object.entries(o.from).map(([k, v]) => [k.slice(0, 12), v]))) + " | difference " + (s - m[0] / 1e8).toFixed(2));
