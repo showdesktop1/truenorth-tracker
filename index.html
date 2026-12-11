@@ -155,7 +155,7 @@ button[data-blx],button[data-ipx]{align-self:flex-start}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v160</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v161</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -2935,7 +2935,7 @@ function ipRender(){
     const qn=/^[\d,]+$/.test(q)?Number(q.replace(/,/g,"")):0,rows=IPT.P.filter(r=>!q||r.id.toLowerCase().includes(q)||r.r.some(x=>x[0].toLowerCase().includes(q))||(qn&&ipTxH(r.id,r.t)===qn));
     rows.sort(ipCmp(IPT.ps,(k,r)=>k==="h"?ipTxH(r.id,r.t):r.t,(x,y)=>y.t-x.t));
     const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,IPT.ppg),pages),list=rows.slice((pg-1)*ps,pg*ps),pgr=pagerHtml("ipp",pg,pages,ps,rows.length);
-    $("ippbody").innerHTML=rows.length?pgr+`<div class="scroll"><table class="dense"><thead><tr>${ipTh("ps","h","Height","n")}${ipTh("ps","t","Time","")}<th>Transaction</th><th style="text-align:center">Paid (#)</th><th class="n">Total</th><th>Paid To <label onclick="event.stopPropagation()" style="display:inline-flex;flex-direction:row;gap:4px;align-items:center;margin:0 0 0 8px;font-weight:400"><input type="checkbox" id="ipxall" style="width:auto"${IPT.xall?" checked":""}> Expand All</label></th></tr></thead><tbody>${list.map(r=>{const tot=r.r.reduce((t,x)=>t+x[1],0),rs=q?r.r.slice().sort((x,y)=>(y[0].toLowerCase().includes(q)?1:0)-(x[0].toLowerCase().includes(q)?1:0)):r.r,ln=x=>`<small>${addrLink(x[0])}</small> <small>${esc(nf(x[1]))}</small>`,multi=rs.length>1,open=IPT.xall||IPT.exp.has(r.id);const bp=ipPayH(r.id,r.t),bh=bp.h;return `<tr${open&&multi?' class="exp"':""}><td class="n">${bh?xlink(base+"/block-height/"+bh,(bp.est?"~":"")+fmt(bh,0)):"\u2013"}</td><td>${esc(fmtTsS(r.t*1000))}</td><td><small>${xlink(base+"/tx/"+r.id,r.id.slice(0,16)+"\u2026")}</small></td><td style="text-align:center">${fmt(r.r.length,0)}</td><td class="n">${esc(nf(tot))}</td><td>${multi?`<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px"><div>${ln(rs[0])}<span class="mrest">${rs.slice(1).map(x=>"<br>"+ln(x)).join("")}</span></div><button class="ghost" data-ipx="${esc(r.id)}" style="padding:0 8px;min-height:0;height:auto;line-height:1.3" aria-label="Show or hide the addresses">${open?"\u25be":"\u25b8"}</button></div>`:ln(rs[0])}</td></tr>`}).join("")}</tbody></table></div>${pgr}`:'<p class="empty">No payments found.</p>'}
+    $("ippbody").innerHTML=rows.length?pgr+`<div class="scroll"><table class="dense"><thead><tr>${ipTh("ps","h","Height","n")}${ipTh("ps","t","Time","")}<th>Transaction</th><th style="text-align:center">Paid (#)</th><th class="n">Total</th><th>Paid To <label onclick="event.stopPropagation()" style="display:inline-flex;flex-direction:row;gap:4px;align-items:center;margin:0 0 0 8px;font-weight:400"><input type="checkbox" id="ipxall" style="width:auto"${IPT.xall?" checked":""}> Expand All</label></th></tr></thead><tbody>${list.map(r=>{const tot=r.r.reduce((t,x)=>t+x[1],0),rs=q?r.r.slice().sort((x,y)=>(y[0].toLowerCase().includes(q)?1:0)-(x[0].toLowerCase().includes(q)?1:0)):r.r,ln=x=>`<small>${addrLink(x[0])}</small> <small>${esc(nf(x[1]))}</small>`,multi=rs.length>1,open=IPT.xall||IPT.exp.has(r.id)||(q&&rs.some(x=>x[0].toLowerCase().includes(q)));const bp=ipPayH(r.id,r.t),bh=bp.h;return `<tr${open&&multi?' class="exp"':""}><td class="n">${bh?xlink(base+"/block-height/"+bh,(bp.est?"~":"")+fmt(bh,0)):"\u2013"}</td><td>${esc(fmtTsS(r.t*1000))}</td><td><small>${xlink(base+"/tx/"+r.id,r.id.slice(0,16)+"\u2026")}</small></td><td style="text-align:center">${fmt(r.r.length,0)}</td><td class="n">${esc(nf(tot))}</td><td>${multi?`<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px"><div>${open?rs.map(ln).join("<br>"):`<small>${fmt(rs.length,0)} addresses total</small>`}</div><button class="ghost" data-ipx="${esc(r.id)}" style="padding:0 8px;min-height:0;height:auto;line-height:1.3" aria-label="Show or hide the addresses">${open?"\u25be":"\u25b8"}</button></div>`:ln(rs[0])}</td></tr>`}).join("")}</tbody></table></div>${pgr}`:'<p class="empty">No payments found.</p>'}
   if(IPT.sub==="pool")renderPoolsInto($("ipptpanels"),true)}
 const IPLBL={pool:"Miners",blocks:"Blocks",pays:"Payments"};
 const ipSubKeys=()=>{const o=(S.layout.ipsorder||[]).filter(k=>IPLBL[k]),r=o.slice();Object.keys(IPLBL).forEach(k=>{if(!r.includes(k))r.push(k)});return r};
@@ -3608,6 +3608,9 @@ async function txSortedView(so,rid){
       if(so.k==="cp"){const a=c.cp[0];return a?(nickOf(a)||a).toLowerCase():(c.label?c.label.toLowerCase():undefined)}};
     out=view.slice().sort((x,y)=>{const vx=v(x),vy=v(y);if(vx===undefined&&vy===undefined)return 0;if(vx===undefined)return 1;if(vy===undefined)return-1;return typeof vx==="string"?-so.d*vx.localeCompare(vy):so.d*(vx-vy)})}
   TX.sk=key;TX.sorted=out;TX.sortNote="";return out}
+const txXall=w=>`<label onclick="event.stopPropagation()" style="display:inline-flex;flex-direction:row;gap:4px;align-items:center;margin:0 0 0 8px;font-weight:400;cursor:default"><input type="checkbox" data-txxall="${w}" style="width:auto"${(TX.xall||{})[w]?" checked":""}> Expand All</label>`;
+const txXcell=(L,id,w)=>{if(L.length<2)return L[0]||"\u2013";TX.xall=TX.xall||{};TX.exp=TX.exp||new Set();const open=TX.xall[w]||TX.exp.has(id+"|"+w);
+  return `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px"><div>${open?L.join("<br>"):`<small>${fmt(L.length,0)} addresses total</small>`}</div><button class="ghost" type="button" data-txx="${esc(id)}|${w}" style="padding:0 8px;min-height:0;height:auto;line-height:1.3" aria-label="Show or hide the addresses">${open?"\u25be":"\u25b8"}</button></div>`};
 async function txRender(){
   const el=$("txbody");if(!el)return;
   if(!TX.loaded){el.innerHTML="";return}
@@ -3623,7 +3626,7 @@ async function txRender(){
   let r=0,s2=0;if(!TX.every)TX.view.forEach(id=>{const c=txRawCalc(id);if(c.amt>0)r+=c.amt;else s2+=c.amt});r/=1e8;s2/=1e8;
   const net=r+s2,cls=v=>Math.round(v*1e8)>0?"clr-g":Math.round(v*1e8)<0?"clr-r":"";
   const sum=`<p><small><b>Received</b> <span class="clr-g">${esc(nfS(r))}</span> &nbsp; <b>Sent</b> <span class="clr-r">${esc(nfS(s2))}</span> &nbsp; <b>Net</b> <span class="${cls(net)}">${esc(nfS(net))}</span> ${esc(S.pool.unit||"NORTH")} &nbsp; <span style="color:var(--muted)">from ${fmt(total,0)} transaction${total===1?"":"s"}</span> </small></p>`;
-  const txTh=(k,l,cls)=>`<th class="${cls}" data-txsort="${k}" style="cursor:pointer" title="Click to sort">${l}${tso.k===k?((["dir","addr","cp"].includes(k)?-tso.d:tso.d)<0?" \u25bc":" \u25b2"):""}</th>`;
+  const txTh=(k,l,cls,x)=>`<th class="${cls}" data-txsort="${k}" style="cursor:pointer" title="Click to sort">${l}${tso.k===k?((["dir","addr","cp"].includes(k)?-tso.d:tso.d)<0?" \u25bc":" \u25b2"):""}${x||""}</th>`;
   const who=a=>`<small>${addrLink(a)}</small>`;
   const DIR={in:"Received",out:"Sent",move:"Moved"};
   const rows=ids.map(id=>{
@@ -3632,27 +3635,29 @@ async function txRender(){
     const conf=h===undefined?"0":TX.tip?fmt(Math.max(1,TX.tip-h+1),0):"\u2013";
     if(!c)return `<tr><td class="n" colspan="2">${xlink(base+"/tx/"+id,id.slice(0,10)+"...")}</td><td colspan="6"><span class="bad">Could not read this transaction.</span></td></tr>`;
     const t=c.d.t,tlink=typeof t==="number"?xlink(base+"/tx/"+id,fmtTsS(t)):xlink(base+"/tx/"+id,"Unconfirmed");
-    const mine=c.mine.length?c.mine.map(who).join("<br>"):"\u2013";
-    const cp=(c.label?`<b>${esc(c.label)}</b><br>`:"")+(c.dir==="move"?"<small>My own addresses</small>":c.cp.length?c.cp.map(a=>`<small>${addrLink(a)}</small>`).join("<br>"):(c.label?"":"\u2013"));
+    const mine=c.mine.length?txXcell(c.mine.map(who),id,"a"):"\u2013";
+    const cp=(c.label?`<b>${esc(c.label)}</b><br>`:"")+(c.dir==="move"?"<small>My own addresses</small>":c.cp.length?txXcell(c.cp.map(a=>`<small>${addrLink(a)}</small>`),id,"b"):(c.label?"":"\u2013"));
     const ac=c.dir==="in"?"clr-g":c.dir==="out"?"clr-r":"";
     return `<tr><td>${tlink}</td><td class="n">${blk}</td><td>${DIR[c.dir]}</td><td>${mine}</td><td class="n ${ac}">${esc(nfS(c.amt))}</td><td class="n">${c.dir==="in"?"\u2013":esc(nf(c.fee))}</td><td>${cp}</td><td class="n">${conf}</td></tr>`}).join("");
   const pgr=pagerHtml("txs",TX.page,pages,ps,total);
   if(TX.every){
-    const ul=l=>[...new Set(l.map(x=>x[0]).filter(Boolean))],lst=a=>a.length?a.slice(0,4).map(x=>`<small>${addrLink(x)}</small>`).join("<br>")+(a.length>4?`<br><small style="color:var(--muted)">and ${fmt(a.length-4,0)} more</small>`:""):"\u2013";
+    const ul=l=>[...new Set(l.map(x=>x[0]).filter(Boolean))],lst=(a,id,w)=>a.length?txXcell(a.map(x=>`<small>${addrLink(x)}</small>`),id,w):"\u2013";
     const rowsE=ids.map(id=>{const d=TXD[id]||TXM[id],h=H(id);
       if(!d||d.err)return `<tr><td class="n" colspan="2">${xlink(base+"/tx/"+id,id.slice(0,10)+"...")}</td><td colspan="6"><span class="bad">Could not read this transaction.</span></td></tr>`;
       const blk=h===undefined?"":xlink(base+"/block-height/"+h,fmt(h,0)),conf=h===undefined?"0":TX.tip?fmt(Math.max(1,TX.tip-h+1),0):"\u2013",amt=d.o.reduce((q,x)=>q+x[1],0);
-      return `<tr><td>${xlink(base+"/tx/"+id,typeof d.t==="number"?fmtTsS(d.t):"Unconfirmed")}</td><td class="n">${blk}</td><td>${d.cb?"Block Reward":"Transfer"}</td><td>${d.cb?"\u2013":lst(ul(d.i))}</td><td>${lst(ul(d.o))}</td><td class="n">${esc(nf(amt))}</td><td class="n">${d.cb?"\u2013":esc(nf(d.f))}</td><td class="n">${conf}</td></tr>`}).join("");
-    const th=(k,l,c)=>k?txTh(k,l,c):`<th class="${c||""}">${l}</th>`;
-    el.innerHTML=`<p><small>${fmt(total,0)} transaction${total===1?"":"s"} on the chain</small></p>`+pgr+`<div class="scroll"><table class="dense"><thead><tr>${th("time","Time","")}${th("block","Block","n")}${th("typ","Type","")}${th("","From","")}${th("","To","")}${th("amt","Amount","n")}${th("fee","Fee","n")}${th("conf","Confirmations","n")}</tr></thead><tbody>${rowsE}</tbody></table></div>`+pgr;return}
-  el.innerHTML=sum+pgr+`<div class="scroll"><table class="dense"><thead><tr>${txTh("time","Time","")}${txTh("block","Block","n")}${txTh("dir","Direction","")}${txTh("addr","Address","")}${txTh("amt","Amount","n")}${txTh("fee","Fee","n")}${txTh("cp","From or To","")}${txTh("conf","Confirmations","n")}</tr></thead><tbody>${rows}</tbody></table></div>`+pgr}
+      return `<tr><td>${xlink(base+"/tx/"+id,typeof d.t==="number"?fmtTsS(d.t):"Unconfirmed")}</td><td class="n">${blk}</td><td>${d.cb?"Block Reward":"Transfer"}</td><td>${d.cb?"\u2013":lst(ul(d.i),id,"a")}</td><td>${lst(ul(d.o),id,"b")}</td><td class="n">${esc(nf(amt))}</td><td class="n">${d.cb?"\u2013":esc(nf(d.f))}</td><td class="n">${conf}</td></tr>`}).join("");
+    const th=(k,l,c,x)=>k?txTh(k,l,c,x):`<th class="${c||""}">${l}${x||""}</th>`;
+    el.innerHTML=`<p><small>${fmt(total,0)} transaction${total===1?"":"s"} on the chain</small></p>`+pgr+`<div class="scroll"><table class="dense"><thead><tr>${th("time","Time","")}${th("block","Block","n")}${th("typ","Type","")}${th("","From","",txXall("a"))}${th("","To","",txXall("b"))}${th("amt","Amount","n")}${th("fee","Fee","n")}${th("conf","Confirmations","n")}</tr></thead><tbody>${rowsE}</tbody></table></div>`+pgr;return}
+  el.innerHTML=sum+pgr+`<div class="scroll"><table class="dense"><thead><tr>${txTh("time","Time","")}${txTh("block","Block","n")}${txTh("dir","Direction","")}${txTh("addr","Address","",txXall("a"))}${txTh("amt","Amount","n")}${txTh("fee","Fee","n")}${txTh("cp","From or To","",txXall("b"))}${txTh("conf","Confirmations","n")}</tr></thead><tbody>${rows}</tbody></table></div>`+pgr}
 function txGo(p){TX.page=p;txRender();try{$("txs").scrollIntoView({block:"start"})}catch(e){}}
 function txShow(){fillGap();txFill();if(TX.busy)return;if(!TX.loaded||TX.sig!==txSig()||Date.now()-TX.at>600000){TX.loaded=false;txApply()}}
 $("txform").onsubmit=e=>{e.preventDefault();txApply()};
 $("txgroup").onchange=()=>{TX.over=null;$("txaddr").value="";txFill()};
 $("txreset").onclick=()=>{TX.over=null;$("txsearch").value="";$("txgroup").value="";txFill();$("txaddr").value="";$("txdir").value="";$("txfrom").value="";$("txto").value="";$("txmin").value="";$("txmax").value="";txApply()};
 $("txrefresh").onclick=async()=>{if(TX.busy)return;await fillGap();TX.loaded=false;txApply()};
+$("txbody").addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-txxall]");if(!c)return;TX.xall=TX.xall||{};TX.xall[c.dataset.txxall]=c.checked;txRender()});
 $("txbody").addEventListener("click",async e=>{
+  const xb=e.target.closest("[data-txx]");if(xb){TX.exp=TX.exp||new Set();const k=xb.dataset.txx;if(TX.exp.has(k))TX.exp.delete(k);else TX.exp.add(k);txRender();return}
   const st=e.target.closest("[data-txsort]");
   if(st){S.layout.txsort=nextSort(S.layout.txsort,st.dataset.txsort);TX.page=1;save();txRender();return}
 });
