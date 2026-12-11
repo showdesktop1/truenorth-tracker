@@ -63,6 +63,10 @@ jobs:
         if: steps.due.outputs.pools == 'yes'
         continue-on-error: true
         run: node collector/ip-csv-probe.js
+      - name: Look at how far back AriaPool's pages go
+        if: steps.due.outputs.pools == 'yes'
+        continue-on-error: true
+        run: node collector/aria-probe.js
       - name: Compare AriaPool payments with the chain
         if: steps.due.outputs.pools == 'yes'
         continue-on-error: true
