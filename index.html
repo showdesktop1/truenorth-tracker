@@ -425,7 +425,7 @@ function tabConfig(id){
   Object.keys(L.pubhide||{}).forEach(k=>{if((here.has(k)||(!here.size&&k.indexOf(pre)===0)||(id==="pools"&&k.indexOf("panel:pools|pool:")===0))&&L.pubhide[k])pubhide[k]=true});
   (TABVIEW[id]||[]).forEach(k=>{if(L[k]!==undefined)view[k]=clone(L[k])});
   const colorder={};Object.keys(L.colorder||{}).forEach(k=>{if(k.indexOf(id+"|")===0)colorder[k]=clone(L.colorder[k])});
-  const c={v:2,tab:id,at:Date.now(),panelTab:clone(L.panelTab||{}),colorder,panels:clone((L.panels||{})[id]||[]),hide,pubhide,view,hcols:clone(L.hcols||{})};
+  const c={v:2,tab:id,at:Date.now(),panelTab:clone(L.panelTab||{}),colorder,textedit:clone(L.textedit||{}),panels:clone((L.panels||{})[id]||[]),hide,pubhide,view,hcols:clone(L.hcols||{})};
   if(id==="live"){c.blocks=clone(L.blocks||[]);c.statorder=clone(L.statorder||[])}
   if(id==="pools")c.ptorder=clone(L.ptorder||[]);
   return c}
@@ -682,7 +682,7 @@ function siteEff(){
   let pt=null,ptAt=-1;Object.keys(t).forEach(id=>{const c=t[id];if(c&&c.panelTab&&(c.at||0)>ptAt){pt=c.panelTab;ptAt=c.at||0}});if(pt)L.panelTab=pt;
   Object.keys(t).forEach(id=>{const c=t[id];if(!c)return;
     if(Array.isArray(c.panels))L.panels[id]=c.panels;
-    Object.assign(L.hide,c.hide||{});Object.assign(L.pubhide,c.pubhide||{});Object.assign(L.view,c.view||{});Object.assign(L.hcols,c.hcols||{});L.colorder=Object.assign(L.colorder||{},c.colorder||{});
+    Object.assign(L.hide,c.hide||{});Object.assign(L.pubhide,c.pubhide||{});Object.assign(L.view,c.view||{});Object.assign(L.hcols,c.hcols||{});L.colorder=Object.assign(L.colorder||{},c.colorder||{});L.textedit=Object.assign(L.textedit||{},c.textedit||{});
     ["blocks","statorder","ptorder"].forEach(k=>{if(c[k]!==undefined)L[k]=c[k]})});
   const d=SITE2&&SITE2.data;if(d)["sources","pools","p2pPools","poolinfo","scan"].forEach(k=>{if(d[k]!==undefined)E[k]=k==="poolinfo"?Object.assign({},E.poolinfo||{},d[k]):d[k]});
   if(SITE2&&Array.isArray(SITE2.taborder))L.taborder=SITE2.taborder;
@@ -704,7 +704,7 @@ function applySite(){
   const fresh=NEWUSER||IS_OWNER||(!S.layoutBase&&!S.savedAt); // the owner's own view always follows the published layout
   if(fresh){
   S.layout.hide=Object.assign(clone(L.hide||{}),S.layout.hide||{}); // collapsing is each person's own; the published state is where they start
-  S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);S.layout.ptorder=clone(L.ptorder||[]);S.layout.taborder=clone(L.taborder||[]);S.layout.tabhide=clone(L.tabhide||{});S.layout.pubhide=clone(L.pubhide||{});S.layout.colorder=clone(L.colorder||{});S.layout.panelTab=clone(L.panelTab||{});
+  S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);S.layout.ptorder=clone(L.ptorder||[]);S.layout.taborder=clone(L.taborder||[]);S.layout.tabhide=clone(L.tabhide||{});S.layout.pubhide=clone(L.pubhide||{});S.layout.colorder=clone(L.colorder||{});S.layout.textedit=clone(L.textedit||{});try{teFull()}catch(e){};S.layout.panelTab=clone(L.panelTab||{});
   const pristine=(k,v)=>v===undefined||v===null||(k==="pagesize"&&v===50)||(typeof v==="object"&&!Array.isArray(v)&&"k" in v&&!v.k);
   Object.keys(L.view||{}).forEach(k=>{const d=L.view[k],g=S.layout[k];
     if(pristine(k,g))S.layout[k]=clone(d);
@@ -1297,6 +1297,37 @@ function ownerLock(){
   const bm=$("mnbmode");if(bm&&bm.closest("label"))bm.closest("label").classList.add("owner-only");
   const only=new Set(["Backup","Chain Copy","Data Sources","Pools","Add a Link"]);
   document.querySelectorAll("main > section > .panel").forEach(p=>{const h=p.querySelector("h2");if(h&&only.has(p.dataset.k||h.textContent.trim()))p.classList.add("owner-only")})}
+/* ---- Text edits: while Layout is unlocked the owner can double-click any text to change it. Edits are kept as original text -> new text and published with each tab. ---- */
+const TEREV={};
+const teMap=()=>(S.layout&&S.layout.textedit)||{};
+function teWalk(root){
+  const M=teMap(),keys=Object.keys(M);if(!keys.length||!root)return;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentElement;return p&&!p.closest("script,style,textarea,select,option,input,[data-noedit]")&&n.nodeValue.trim()?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}});
+  const list=[];for(let n=w.nextNode();n;n=w.nextNode())list.push(n);
+  list.forEach(n=>{const t=n.nodeValue.trim(),m=M[t];if(m!==undefined&&m!==t){n.nodeValue=n.nodeValue.replace(t,m);TEREV[m]=t}})}
+let teObs=null,teQ=new Set(),teT=0;
+function teRun(){teT=0;const q=[...teQ];teQ.clear();if(teObs)teObs.disconnect();try{q.forEach(n=>{if(n.isConnected)teWalk(n)})}catch(e){}if(teObs){teObs.takeRecords();teObs.observe(document.body,{childList:true,subtree:true,characterData:true})}}
+function teFull(){teQ.add(document.body);if(!teT)teT=requestAnimationFrame(teRun)}
+function teStart(){
+  teObs=new MutationObserver(recs=>{recs.forEach(r=>{if(r.type==="characterData"){if(r.target.parentElement)teQ.add(r.target.parentElement)}else r.addedNodes.forEach(n=>{teQ.add(n.nodeType===1?n:n.parentElement||document.body)})});if(teQ.size&&!teT)teT=requestAnimationFrame(teRun)});
+  teFull()}
+document.addEventListener("dblclick",e=>{
+  if(!IS_OWNER||!document.querySelector("main > section.unlocked"))return;
+  const el=e.target;if(!el||!el.closest||el.closest("input,textarea,select,script,style,[data-noedit]"))return;
+  let node=null;
+  if(document.caretRangeFromPoint){const r=document.caretRangeFromPoint(e.clientX,e.clientY);if(r&&r.startContainer.nodeType===3)node=r.startContainer}
+  if(!node){const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);for(let n=w.nextNode();n;n=w.nextNode())if(n.nodeValue.trim()){node=n;break}}
+  if(!node||!node.nodeValue.trim()||(node.parentElement&&node.parentElement.closest("input,textarea,select,option,script,style,[data-noedit]")))return;
+  const cur=node.nodeValue.trim(),orig=TEREV[cur]||cur,nv=prompt("Edit this text. Leave it empty to put the original back.\n\nOriginal: "+orig,cur);
+  if(nv===null)return;
+  const val=nv.trim()||orig;S.layout.textedit=S.layout.textedit||{};
+  if(val===orig){delete S.layout.textedit[orig];delete TEREV[cur]}else{S.layout.textedit[orig]=val;TEREV[val]=orig}
+  // every place that shows the old wording changes now
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);if(teObs)teObs.disconnect();
+  for(let n=w.nextNode();n;n=w.nextNode()){const t=n.nodeValue.trim();if(t===cur&&!n.parentElement.closest("script,style,textarea,select,option,input,[data-noedit]"))n.nodeValue=n.nodeValue.replace(t,val)}
+  if(teObs){teObs.takeRecords();teObs.observe(document.body,{childList:true,subtree:true,characterData:true})}
+  save()});
+
 /* ---- Table columns: the owner can move them (Layout unlocked), the order is published per tab ---- */
 const coClean=t=>String(t||"").replace(/[\u25b2\u25bc\u25c2\u25b8\u25be\u25b4\u2191\u2193\u2039\u203a\u283f]/g,"").replace(/\s+/g," ").trim();
 function coGrid(tb){
@@ -3581,7 +3612,7 @@ let started=false,loaded=true;
 function start(){if(started)return;started=true;
   const step=(n,f)=>{try{f()}catch(e){report(e,n)}};
   step("tab",()=>{const h=location.hash==="#cal"?"#earnings":location.hash==="#otherpools"?"#pools":location.hash;const gh=k=>tabHidden(k)&&(!IS_OWNER||NEWUSER),first=tabOrder().find(k=>!gh(k)&&((k!=="backup"&&k!=="notes")||IS_OWNER))||"live";showTab(TABS.some(([k])=>"#"+k===h&&((k!=="backup"&&k!=="notes")||IS_OWNER)&&!gh(k))?h.slice(1):first)});
-  step("theme",applyTheme);step("layout",setupMove);step("lock",ownerLock);step("render",renderAll);step("cols",coStart)}
+  step("theme",applyTheme);step("layout",setupMove);step("lock",ownerLock);step("render",renderAll);step("cols",()=>{coStart();teStart()})}
 try{const d=loadBest();if(d)S=Object.assign(clone(DEFAULT),d)}catch(e){report(e,"saved data")}
 (function(){const ub=$("unlockbtn"),pb=$("pubAllBtn"),pm=$("pubAllMsg");if(ub&&pb&&NEWUSER){let on=false;ub.hidden=false;
   const apply=()=>{ub.textContent="Unlock Everything: "+(on?"On":"Off");ub.setAttribute("aria-pressed",String(on));pb.hidden=!on;if(!on)pm.textContent="";
