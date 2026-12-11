@@ -252,7 +252,7 @@ button[data-blx],button[data-ipx]{align-self:flex-start}
 </section>
 <section id="ironpool">
   <div class="panel">
-    <h2>IronPool</h2>
+    <h2 id="iptitle">IronPool</h2>
     <div id="ipdesc"></div>
     <div id="ipline"></div>
     <div id="ipchk" class="calstat"></div>
@@ -2812,7 +2812,7 @@ function renderPoolsInto(el,IPO){
     const head=`<div style="display:flex;align-items:center;gap:8px"><button class="ghost" data-ptcol="${esc(k)}" aria-label="Show or hide this pool">${collapsed?"\u25b8":"\u25be"}</button><span class="ud owner-only lay"><button class="ghost" data-ptmv="${esc(k)}|-1"${FK.indexOf(k)===0?" disabled":""} aria-label="Move up">\u25b2</button><button class="ghost" data-ptmv="${esc(k)}|1"${FK.indexOf(k)===FK.length-1?" disabled":""} aria-label="Move down">\u25bc</button></span><span class="lay owner-only"><button class="ghost" data-ho="${esc(hk)}" title="Hide this section from other people" aria-label="Hide this section from other people" aria-pressed="${hid}">${hid?"\u{1F648}":"\u{1F441}"}</button></span><h2 style="margin:0;flex:1">${poolNameLink(P.name,P.name)}</h2></div>${descP}${subP}`;
     if(collapsed)return `<div class="${pcl}">${head}</div>`;
     const table=list.length?`<p style="margin:0 0 8px">${chk("zero","Hide Zero Balance")}${chk("one","Hide 1 Payment or Less")}</p>${view.length?`${pagerHtml("pt|"+k,pg,pages,ps,disp.length)}<div class="scroll"><table class="dense"><thead><tr>${th("a","Address","","Sorts by nickname first when an address has one, then by address.",' rowspan="3"')}${GO.map(gh).join("")}</tr><tr>${GO.map(g=>GD[g].hid?"":GD[g].L.map(u=>u.h2).join("")).join("")}</tr><tr>${GO.map(g=>GD[g].hid?"":GD[g].L.map(u=>u.h3||"").join("")).join("")}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total (${fmt(view.length,0)})${sb.n<view.length?` <small>balances read for ${fmt(sb.n,0)}</small>`:""}</td>${GO.map(g=>GD[g].hid?ph(g):GD[g].L.map(u=>u.f()).join("")).join("")}</tr></tfoot></table></div>${pagerHtml("pt|"+k,pg,pages,ps,disp.length)}`:'<p class="empty">Every address is hidden by the filters above.</p>'}`:`<p class="empty">No addresses yet. Press Find Pool Addresses${P.p2p?"":" above, or read this pool's payouts on the Transactions tab"}.</p>`;
-    if(IPO){IPINFO=[descP.replace(" 38px;"," 0;"),subP,info];return `<div class="${pcl}">${table}</div>`}
+    if(IPO){try{const t=$("iptitle");if(t)t.innerHTML=poolNameLink(P.name,P.name)}catch(e){}IPINFO=[descP.replace(" 38px;"," 0;"),subP,info];return `<div class="${pcl}">${table}</div>`}
     return `<div class="${pcl}">${head}${info}${table}</div>`});
   if(!IPO&&ptFindHere())cards.splice(Math.min(ptFull().indexOf("__find"),cards.length),0,'<div id="mnslot"></div>');
   el.innerHTML=cards.join("")+pend;if(IPO){["ipdesc","ipline","ipinfo"].forEach((id,i)=>{const e=$(id);if(e)e.innerHTML=IPINFO[i]})}if(!IPO)ptPlaceFind();
