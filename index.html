@@ -3284,7 +3284,7 @@ async function loadPoolStats(){
 const psSiteKind=P=>P&&P.P2?"p2p":P&&!P.p2p?(/polarka/i.test(String(P.name||""))?"polarka":/ariapool/i.test(String(P.name||""))?"ariapool":/ironpool/i.test(String(P.name||""))?"ironpool":null):null;
 function siteTable(F,editing,wide){
   const V=psPoolRows(F),has=Object.values(V).some(x=>x!==undefined),k=psSiteKind(F);if(!k||(!has&&!editing))return"";
-  const cap=k==="p2p"?"Recent Activity":"From the Pool's Website",note=k==="p2p"?"Counted from the last 720 blocks of the chain. This pool has no website.":"Read from the pool's own website,"+(wide?" ":"<br>")+"not from the chain.";
+  const cap=k==="p2p"?"Recent Activity":"From the Pool's Website",note=k==="p2p"?"Counted from the last 720 blocks of the chain. This pool has no website.":"Read from the pool's own website, not from the chain.";
   return `<div style="flex:0 1 auto;max-width:100%"><p style="margin:0 0 6px;min-height:48px"><b>${cap}</b><br><small style="color:var(--muted)">${note}</small></p><table class="dense" style="width:auto;margin:0 0 10px"><tbody>${popRows("site",V,editing)}</tbody></table></div>`}
 const sideBySide=(addr,a,b)=>`<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;margin:6px 0 10px"><div class="ppleft" style="flex:0 1 auto;max-width:100%;min-width:min(100%,614px)"><p style="margin:0 0 6px;min-height:48px;font-size:.88rem">${addr}</p>${a}</div>${b}</div>`;
 const psKind=P=>P&&!P.p2p?(/polarka/i.test(String(P.name||""))?"polarka":/ariapool/i.test(String(P.name||""))?"ariapool":null):null;
