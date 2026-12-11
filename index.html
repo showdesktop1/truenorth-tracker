@@ -1442,8 +1442,8 @@ async function jget(url,o){
 let CHI=null,CHT=null,CHB=null;const CHF={t:0,tip:0,p:null};
 const tagHex=t=>[...new TextEncoder().encode(t||"")].map(b=>b.toString(16).padStart(2,"0")).join("");
 const tagKnown=h=>!!CHT&&h>0&&h<=CHT.tip;
-// a block the chain copy tags as another pool's (NorthP2Pool and so on) is not an IronPool block, whatever the pool site lists
-const notIronTag=h=>{try{if(!tagKnown(h))return false;const t=CHT.tags[h];return !!t&&!/ironpool/i.test(t)}catch(e){return false}};
+// block rewards paid in a coinbase count as IronPool payments only for blocks the chain copy shows with IronPool's tag. A block the pool site lists but the chain tags as another pool (NorthP2Pool) or does not tag at all (a solo miner) is not IronPool's.
+const notIronTag=h=>{try{if(!CHT)return false;if(!tagKnown(h))return false;const t=CHT.tags[h];return !(t&&/ironpool/i.test(t))}catch(e){return false}};
 function chainFresh(){
   if(!CH)return Promise.resolve(false);
   if(typeof LB!=="undefined"&&LB&&typeof LB.height==="number"&&typeof lbLast!=="undefined"&&Date.now()-lbLast<300000)return Promise.resolve(LB.height-CH.tip<=30);
