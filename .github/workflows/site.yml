@@ -67,6 +67,10 @@ jobs:
         if: steps.due.outputs.pools == 'yes'
         continue-on-error: true
         run: node collector/aria-check.js data
+      - name: Check one address's pool payouts
+        if: steps.due.outputs.pools == 'yes'
+        continue-on-error: true
+        run: node collector/addr-check.js data north1zasmx89g26333m8yzwtj3h2lvt4630cufptfa879u0f26atkkdztq22pymp
       - name: Read the Polarka and AriaPool websites
         if: steps.due.outputs.pools == 'yes'
         continue-on-error: true
