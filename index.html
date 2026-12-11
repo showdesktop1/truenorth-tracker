@@ -148,7 +148,7 @@ h2>.mv,h3>.mv{display:inline-flex;flex:none}
 .dragline{position:fixed;height:3px;background:var(--accent);border-radius:2px;pointer-events:none;z-index:3000}
 button[data-ne],button[data-nc],button[data-wge],button[data-e],button[data-le],button[data-pe],button[data-lcc],button[data-lce],button[data-t],button[data-calhide],button[data-agc],button[data-ptcol],button[data-ptgrp],button[data-ptcm],button[data-ptgm],button[data-blx]{padding:0 6px!important;min-height:0!important;height:auto;font-size:.8rem;line-height:1.35;align-self:center}
 .todo:has(br)>button[data-e],.todo:has(br)>button[data-pe]{align-self:stretch;display:inline-flex;align-items:center}
-button[data-blx]{align-self:flex-start}
+button[data-blx],button[data-ipx]{align-self:flex-start}
 .mrest{display:none}.exp .mrest{display:inline}
 </style>
 </head>
@@ -2816,7 +2816,7 @@ PTL("click",async e=>{
   if(await ask('Remove '+(S.nicks[a]||a.slice(0,7)+"..."+a.slice(-6))+' from the '+pool+' list?'))ptRemove(pool,a)});
 nickBind($("ptpanels"));nickBind($("ipptpanels"));
 /* ---- IronPool tab (owner only while it is being tested): the pool table plus our own copy of IronPool's blocks and payments ---- */
-const IPT={sub:"pool",B:null,P:null,V:null,bq:"",bst:"",bpg:1,pq:"",ppg:1,err:"",busy:false};
+const IPT={xall:false,exp:new Set(),sub:"pool",B:null,P:null,V:null,bq:"",bst:"",bpg:1,pq:"",ppg:1,err:"",busy:false};
 const IPRES=["Accepted","Pending","Orphaned","Stale"];
 async function ipLoad(){
   if(IPT.busy||(IPT.B&&IPT.P))return;IPT.busy=true;
@@ -2851,7 +2851,7 @@ function ipRender(){
     const q=IPT.pq.trim().toLowerCase(),ps=Number($("ipp_ps").value)||50,base=explorerBase();
     const rows=IPT.P.filter(r=>!q||r.id.toLowerCase().includes(q)||r.r.some(x=>x[0].toLowerCase().includes(q)));
     const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,IPT.ppg),pages),list=rows.slice((pg-1)*ps,pg*ps);
-    $("ippbody").innerHTML=rows.length?ipPager("p",pg,pages,rows.length)+`<div class="scroll"><table class="dense"><thead><tr><th>Time</th><th>Transaction</th><th class="n">Paid To</th><th class="n">Total</th><th>${q?"Matching Address":"Addresses"}</th></tr></thead><tbody>${list.map(r=>{const tot=r.r.reduce((t,x)=>t+x[1],0),hit=q?r.r.filter(x=>x[0].toLowerCase().includes(q)):[];return `<tr><td>${esc(fmtTsS(r.t*1000))}</td><td><small>${xlink(base+"/tx/"+r.id,r.id.slice(0,16)+"…")}</small></td><td class="n">${fmt(r.r.length,0)}</td><td class="n">${esc(nf(tot))}</td><td>${hit.length?hit.map(x=>`<small>${addrLink(x[0])}</small> <small>${esc(nf(x[1]))}</small>`).join("<br>"):`<small>${fmt(r.r.length,0)} address${r.r.length===1?"":"es"}</small>`}</td></tr>`}).join("")}</tbody></table></div>`:'<p class="empty">No payments found.</p>'}
+    $("ippbody").innerHTML=rows.length?ipPager("p",pg,pages,rows.length)+`<div class="scroll"><table class="dense"><thead><tr><th>Time</th><th>Transaction</th><th class="n">Paid To</th><th class="n">Total</th><th>Addresses Paid <label onclick="event.stopPropagation()" style="display:inline-flex;flex-direction:row;gap:4px;align-items:center;margin:0 0 0 8px;font-weight:400"><input type="checkbox" id="ipxall" style="width:auto"${IPT.xall?" checked":""}> Expand All</label></th></tr></thead><tbody>${list.map(r=>{const tot=r.r.reduce((t,x)=>t+x[1],0),rs=q?r.r.slice().sort((x,y)=>(y[0].toLowerCase().includes(q)?1:0)-(x[0].toLowerCase().includes(q)?1:0)):r.r,ln=x=>`<small>${addrLink(x[0])}</small> <small>${esc(nf(x[1]))}</small>`,multi=rs.length>1,open=IPT.xall||IPT.exp.has(r.id);return `<tr${open&&multi?' class="exp"':""}><td>${esc(fmtTsS(r.t*1000))}</td><td><small>${xlink(base+"/tx/"+r.id,r.id.slice(0,16)+"\u2026")}</small></td><td class="n">${fmt(r.r.length,0)}</td><td class="n">${esc(nf(tot))}</td><td>${multi?`<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px"><div>${ln(rs[0])}<span class="mrest">${rs.slice(1).map(x=>"<br>"+ln(x)).join("")}</span></div><button class="ghost" data-ipx="${esc(r.id)}" aria-label="Show or hide the addresses">${open?"\u25be":"\u25b8"}</button></div>`:ln(rs[0])}</td></tr>`}).join("")}</tbody></table></div>`:'<p class="empty">No payments found.</p>'}
   if(IPT.sub==="pool")renderPoolsInto($("ipptpanels"),true)}
 function ipSub(k){IPT.sub=k;["pool","blocks","pays"].forEach(x=>{$("ipsub-"+x).hidden=x!==k});document.querySelectorAll("[data-ipsub]").forEach(b=>{b.classList.toggle("btn",b.dataset.ipsub===k);b.classList.toggle("ghost",b.dataset.ipsub!==k)});ipLoad();ipRender()}
 function ipShow(){ipSub(IPT.sub)}
@@ -2863,8 +2863,10 @@ $("ipbps").onchange=()=>{IPT.bpg=1;ipRender()};
 $("ippform").onsubmit=e=>{e.preventDefault();IPT.pq=$("ippq").value;IPT.ppg=1;ipRender()};
 $("ippclr").onclick=()=>{$("ippq").value="";IPT.pq="";IPT.ppg=1;ipRender()};
 $("ipp_ps").onchange=()=>{IPT.ppg=1;ipRender()};
-$("ironpool").addEventListener("click",e=>{const g=e.target.closest("[data-ippg]");if(!g||g.disabled)return;const[k,p]=g.dataset.ippg.split("|");if(k==="b")IPT.bpg=Number(p);else IPT.ppg=Number(p);ipRender()});
-$("ironpool").addEventListener("change",e=>{const g=e.target.closest("[data-ipgoto]");if(!g)return;const p=Math.max(1,Number(g.value)||1);if(g.dataset.ipgoto==="b")IPT.bpg=p;else IPT.ppg=p;ipRender()});
+$("ironpool").addEventListener("click",e=>{const x=e.target.closest("[data-ipx]");if(x){const k=x.dataset.ipx;if(IPT.exp.has(k))IPT.exp.delete(k);else IPT.exp.add(k);ipRender();return}
+  const g=e.target.closest("[data-ippg]");if(!g||g.disabled)return;const[k,p]=g.dataset.ippg.split("|");if(k==="b")IPT.bpg=Number(p);else IPT.ppg=Number(p);ipRender()});
+$("ironpool").addEventListener("change",e=>{if(e.target.id==="ipxall"){IPT.xall=e.target.checked;ipRender();return}
+  const g=e.target.closest("[data-ipgoto]");if(!g)return;const p=Math.max(1,Number(g.value)||1);if(g.dataset.ipgoto==="b")IPT.bpg=p;else IPT.ppg=p;ipRender()});
 /* ---- All Addresses and the address pop-up ---- */
 const AAD={},AA={page:1,busy:false,stop:false,req:new Set(),sel:new Set(),pageRows:[]};
 let chainWait=true,chainDone,chainReady=new Promise(r=>chainDone=r);
