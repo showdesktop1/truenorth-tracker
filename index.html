@@ -80,6 +80,7 @@ tfoot td{font-weight:600;border-top:2px solid var(--line)}
 .ud{display:inline-flex;flex-direction:column;align-self:stretch;flex:none}
 html:not(.owner) .owner-only{display:none!important}
 main > section:not(.unlocked) .lay{display:none!important}
+html:not(.owner) .ver{display:none!important}
 html:not(.owner) .pubhidden{display:none!important}
 html.owner .pubhidden{outline:2px solid #f97316;outline-offset:-2px}
 html.owner th.pubhidden,html.owner td.pubhidden{outline-offset:-2px}
@@ -154,7 +155,7 @@ button[data-blx],button[data-ipx]{align-self:flex-start}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker</h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v158</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -1314,7 +1315,11 @@ function ownerLock(){
 /* ---- Text edits: while Layout is unlocked the owner can double-click any text to change it. Edits are kept as original text -> new text and published with each tab. ---- */
 const TEREV={};
 const teMap=()=>(S.layout&&S.layout.textedit)||{};
+function teFix(){try{const M=teMap(),T="A private view of your addresses. Nickname any address to follow it on the chain easier.";let ch=false;
+  Object.keys(M).forEach(k=>{if(String(M[k]).replace(/\s+/g," ").trim()===T){M[k]="A private view of your addresses.\nNickname any address to follow it on the chain easier.\n";ch=true}});
+  if(ch&&IS_OWNER)save()}catch(e){}}
 function teWalk(root){
+  teFix();
   const M=teMap(),keys=Object.keys(M);if(!keys.length||!root)return;
   const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentElement;return p&&!p.closest("script,style,textarea,select,option,input,[data-noedit]")&&n.nodeValue.trim()?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}});
   const list=[];for(let n=w.nextNode();n;n=w.nextNode())list.push(n);
