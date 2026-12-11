@@ -77,6 +77,7 @@ jobs:
         run: |
           node collector/addr-check.js data north1z5gw2cnx780yguatnvr5nlff4d73a4gq7tmhrqm9ek3y3xc2nxfyqvfhcen
           node collector/addr-check.js data north1z7lv8h6k0q2wdl96fytva8ajuwzzputsmfck56h94j7ktqu608ezqpf87x5
+          node collector/addr-check.js data north1zmqa9tdgf7v6als64jvyqv8a4wmevy47jxwuf3zqpr9vuy6a8hktqlapret
       - name: Read the Polarka and AriaPool websites
         if: steps.due.outputs.pools == 'yes'
         continue-on-error: true

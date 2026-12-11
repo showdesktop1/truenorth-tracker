@@ -18,3 +18,10 @@ for (const sh of mf.shards) {
 }
 console.log("Address check " + A0.slice(0, 14) + ": " + n + " coinbase payouts, " + (tot / 1e8).toFixed(2) + " NORTH; coinbase tags " + JSON.stringify(tags) + "; IronPool's own list says " + JSON.stringify(inSite));
 sample.forEach(l => console.log("  " + l)); console.log("  other transactions: " + paidTx.length); paidTx.slice(0, 5).forEach(l => console.log("  " + l));
+// how many blocks IronPool lists for this address, by result, against the accepted-only file the app reads
+if (bl) {
+  const cnt = {}, accH = new Set(); let dup = 0;
+  bl.items.forEach(([t, h, st, ai]) => { if (bl.addrs[ai] !== A0) return; const k = ["accepted", "pending", "orphaned", "stale"][st]; cnt[k] = (cnt[k] || 0) + 1; if (st === 0) { if (accH.has(h)) dup++; accH.add(h); } });
+  const ab = J("ironpool-blocks.json"), ai0 = ab ? ab.addrs.indexOf(A0) : -1, inFile = ab ? ab.items.filter(x => x[2] === ai0).length : 0;
+  console.log("  IronPool block list for this address by result " + JSON.stringify(cnt) + "; accepted heights listed twice: " + dup + "; accepted-only file has " + inFile);
+}
