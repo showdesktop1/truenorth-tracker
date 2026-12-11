@@ -1318,7 +1318,7 @@ function teWalk(root){
   const M=teMap(),keys=Object.keys(M);if(!keys.length||!root)return;
   const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentElement;return p&&!p.closest("script,style,textarea,select,option,input,[data-noedit]")&&n.nodeValue.trim()?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}});
   const list=[];for(let n=w.nextNode();n;n=w.nextNode())list.push(n);
-  list.forEach(n=>{const t=n.nodeValue.trim(),m=M[t];if(m!==undefined&&m!==t){n.nodeValue=n.nodeValue.replace(t,m);TEREV[m]=t}})}
+  list.forEach(n=>{const t=n.nodeValue.trim(),m=M[t];if(m!==undefined&&m!==t){n.nodeValue=n.nodeValue.replace(t,m);TEREV[m]=t;if(m.includes("\n"))n.parentElement.style.whiteSpace="pre-line"}})}
 let teObs=null,teQ=new Set(),teT=0;
 function teRun(){teT=0;const q=[...teQ];teQ.clear();if(teObs)teObs.disconnect();try{q.forEach(n=>{if(n.isConnected)teWalk(n)})}catch(e){}if(teObs){teObs.takeRecords();teObs.observe(document.body,{childList:true,subtree:true,characterData:true})}}
 function teFull(){teQ.add(document.body);if(!teT)teT=requestAnimationFrame(teRun)}
@@ -1332,13 +1332,13 @@ document.addEventListener("dblclick",e=>{
   if(document.caretRangeFromPoint){const r=document.caretRangeFromPoint(e.clientX,e.clientY);if(r&&r.startContainer.nodeType===3)node=r.startContainer}
   if(!node){const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);for(let n=w.nextNode();n;n=w.nextNode())if(n.nodeValue.trim()){node=n;break}}
   if(!node||!node.nodeValue.trim()||(node.parentElement&&node.parentElement.closest("input,textarea,select,option,script,style,[data-noedit]")))return;
-  const cur=node.nodeValue.trim(),orig=TEREV[cur]||cur,nv=prompt("Edit this text. Leave it empty to put the original back.\n\nOriginal: "+orig,cur);
+  const cur=node.nodeValue.trim(),orig=TEREV[cur]||cur,nv0=prompt("Edit this text. Type \\n where you want a line break. Leave it empty to put the original back.\n\nOriginal: "+orig,cur.replace(/\n/g,"\\n")),nv=nv0===null?null:nv0.replace(/\\n/g,"\n");
   if(nv===null)return;
   const val=nv.trim()||orig;S.layout.textedit=S.layout.textedit||{};
   if(val===orig){delete S.layout.textedit[orig];delete TEREV[cur]}else{S.layout.textedit[orig]=val;TEREV[val]=orig}
   // every place that shows the old wording changes now
   const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);if(teObs)teObs.disconnect();
-  for(let n=w.nextNode();n;n=w.nextNode()){const t=n.nodeValue.trim();if(t===cur&&!n.parentElement.closest("script,style,textarea,select,option,input,[data-noedit]"))n.nodeValue=n.nodeValue.replace(t,val)}
+  for(let n=w.nextNode();n;n=w.nextNode()){const t=n.nodeValue.trim();if(t===cur&&!n.parentElement.closest("script,style,textarea,select,option,input,[data-noedit]")){n.nodeValue=n.nodeValue.replace(t,val);if(val.includes("\n"))n.parentElement.style.whiteSpace="pre-line"}}
   if(teObs){teObs.takeRecords();teObs.observe(document.body,{childList:true,subtree:true,characterData:true})}
   save()});
 
