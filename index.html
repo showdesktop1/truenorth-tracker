@@ -1635,22 +1635,6 @@ $("savepage").onclick=()=>{S.savedAt=Date.now();save();
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([html],{type:"text/html"}));a.download="truenorth-mining-tracker.html";document.body.appendChild(a);a.click();a.remove()};
 
 /* ---- Blocks found per address, from the pool's paged block history (7 days and lifetime) ---- */
-/* The pool pays from the chain now and calls most of its blocks "stale". Such a block is real when the chain shows its finder paid in that block's coinbase. */
-let STL=[],STLH="",STLB=0,CBM={n:-1,t:-1,m:null};
-function cbMap(){
-  if(typeof CH==="undefined"||!CH||!CH.txs)return null;
-  if(CBM.m&&CBM.n===CH.txs.length&&CBM.t===CH.tip)return CBM.m;
-  const m=new Map();CH.txs.forEach(t=>{if(t[3]){let s=m.get(t[0]);if(!s)m.set(t[0],s=new Set());t[5].forEach(o=>{if(o[0]>=0&&CH.addrs[o[0]])s.add(CH.addrs[o[0]])})}});
-  CBM={n:CH.txs.length,t:CH.tip,m};return m}
-function chainPays(h,a){const m=cbMap(),s=m&&m.get(Number(h));return !!(s&&s.has(a))}
-function staleVerify(){
-  const B=S.blocks,cm=cbMap();if(!B||!cm||!STL.length)return 0;let ch=0;
-  STL.forEach(([h,t,a,h8])=>{if(B.seen[h]||!cm.has(h)||!cm.get(h).has(a))return;let i=B.addrs.indexOf(a);if(i<0)i=B.addrs.push(a)-1;B.seen[h]=[i,t,h8];ch++});
-  if(ch)save();return ch}
-async function loadStale(){
-  try{await chainReady;const e=PSITE&&PSITE.blocks;if(!e)return 0;
-    if(STLH!==e.hash){const x=await fetch("data/"+e.file+"?v="+e.hash);if(x.ok){const d=await x.json();STL=(d.stale||[]).map(([h,t,ai,h8])=>[h,t,d.addrs[ai],h8]);STLH=e.hash}}
-    return staleVerify()}catch(e){return 0}}
 function blkApply(items){
   const B=S.blocks;let ch=0;
   items.forEach(b=>{
@@ -1659,7 +1643,7 @@ function blkApply(items){
     if(b.result==="accepted"){
       let i=B.addrs.indexOf(b.address);if(i<0)i=B.addrs.push(b.address)-1;
       if(!o||o[0]!==i||o[2]!==h8){B.seen[b.height]=[i,Math.floor(b.time),h8];ch++}
-    }else if((b.result==="orphaned"||b.result==="stale")&&o&&o[2]===h8&&!chainPays(b.height,b.address)){delete B.seen[b.height];ch++}});
+    }else if((b.result==="orphaned"||b.result==="stale")&&o&&o[2]===h8){delete B.seen[b.height];ch++}});
   return ch}
 function blkPend(items){
   const B=S.blocks,A=B.addrs,out={};
@@ -1667,7 +1651,7 @@ function blkPend(items){
   B.pend=out}
 async function loadBlocks(){
   const B=S.blocks;if(!B)return;
-  await seedPoolSite("blocks");await loadStale();
+  await seedPoolSite("blocks");
   const page=n=>getJson(B.hist+"?page="+n),okp=q=>q&&!q.err&&q.j&&Array.isArray(q.j.items);
   const p1=B.hist?await page(1):null;
   if(!okp(p1)&&B.hist){
@@ -1689,7 +1673,6 @@ function blockReward(){const o=Number(S.blocks&&S.blocks.reward);return o>0?o:(t
 const pp=(a,b)=>typeof a==="number"||typeof b==="number"?(typeof a==="number"?a:0)+(typeof b==="number"?b:0):undefined;
 const pcOf=(p,s)=>typeof p==="number"&&typeof s==="number"&&s>0?p/s*100:undefined;
 function blockStats(){
-  staleVerify();
   const m={},cut=Date.now()/1000-7*86400,A=S.blocks.addrs;
   Object.entries(S.blocks.seen).forEach(([k,b])=>{
     const a=A[b[0]];if(!a)return;const o=m[a]||(m[a]={w:0,a:0});
@@ -1865,7 +1848,7 @@ async function csvBlocksNet(from,to){
 /* Blocks the IronPool block page credits to an address, by day. This is the one non-chain source: it covers addresses that mine through IronPool. */
 let IBD={t:0,m:{}};
 function ibDays(addr){
-  if(Date.now()-IBD.t>2000){staleVerify();const m={},A=S.blocks.addrs;Object.values(S.blocks.seen).forEach(b=>{const x=A[b[0]];if(!x)return;const k=ymd(b[1]*1000),d=m[x]||(m[x]={});d[k]=(d[k]||0)+1});IBD={t:Date.now(),m}}
+  if(Date.now()-IBD.t>2000){const m={},A=S.blocks.addrs;Object.values(S.blocks.seen).forEach(b=>{const x=A[b[0]];if(!x)return;const k=ymd(b[1]*1000),d=m[x]||(m[x]={});d[k]=(d[k]||0)+1});IBD={t:Date.now(),m}}
   return IBD.m[addr]||{}}
 const CALC=new Map();
 function calDaysFor(addr){
@@ -2680,7 +2663,6 @@ function renderPoolsTab(){
     const calc=r=>{const bal=adv(r.a,"bal"),rcv=adv(r.a,"recv"),ib=SM?(SM.get(r.a)||0):undefined,indn=typeof ib==="number"?Math.trunc(ib*512):undefined,paid=typeof r.total==="number"?r.total:undefined;return{bal,ib,indn,paid,bvp:pcOf(paid,rcv)}};
     const CK={indb:"ib",indn:"indn",paid:"paid",bvp:"bvp"};
     const PHK="panel:pools|pool:"+k+"|part",ISI=isIronPool(P);
-    if(ISI&&!STLB){STLB=1;loadStale().then(c=>{if(c)renderPoolsTab()})}
     if(ISI&&document.documentElement.classList.contains("owner")){S.layout.pubhide=S.layout.pubhide||{};if(S.layout.pubhide[PHK]===undefined){S.layout.pubhide[PHK]=true;save()}}
     const PPH=ISI&&!!(S.layout.pubhide||{})[PHK],pcp=PPH?" pubhidden":"";
     const earnOf=a=>ISI?Math.trunc(ibOf(a)*512):undefined,pvsOf=(pd,e)=>typeof pd==="number"&&typeof e==="number"&&e>0?pd/e*100:undefined;
