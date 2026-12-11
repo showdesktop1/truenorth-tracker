@@ -2893,7 +2893,7 @@ function ipRender(){
   if(IPT.sub==="pool")renderPoolsInto($("ipptpanels"),true)}
 function ipSub(k){IPT.sub=k;["pool","blocks","pays"].forEach(x=>{$("ipsub-"+x).hidden=x!==k});document.querySelectorAll("[data-ipsub]").forEach(b=>{b.classList.toggle("btn",b.dataset.ipsub===k);b.classList.toggle("ghost",b.dataset.ipsub!==k)});ipLoad();ipRender()}
 function ipShow(){ipSub(IPT.sub)}
-function ipGo(v){const i=v.indexOf("|"),k=v.slice(0,i),a=v.slice(i+1);if(k==="blocks"){IPT.bq=a;IPT.bst="";IPT.bpg=1;$("ipbq").value=a;$("ipbst").value="";ipSub("blocks")}else{IPT.pq=a;IPT.ppg=1;$("ippq").value=a;ipSub("pays")}}
+function ipGo(v){const i=v.indexOf("|"),k=v.slice(0,i),a=v.slice(i+1);if(k==="blocks"){IPT.bq=a;IPT.bst="0";IPT.bpg=1;IPT.bs={k:"",d:0};$("ipbq").value=a;$("ipbst").value="0";ipSub("blocks")}else{IPT.pq=a;IPT.ppg=1;$("ippq").value=a;ipSub("pays")}}
 document.querySelectorAll("[data-ipsub]").forEach(b=>b.onclick=()=>ipSub(b.dataset.ipsub));
 $("ipbform").onsubmit=e=>{e.preventDefault();IPT.bq=$("ipbq").value;IPT.bst=$("ipbst").value;IPT.bpg=1;ipRender()};
 $("ipbclr").onclick=()=>{$("ipbq").value="";$("ipbst").value="";IPT.bq="";IPT.bst="";IPT.bpg=1;ipRender()};
