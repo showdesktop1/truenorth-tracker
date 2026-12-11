@@ -170,6 +170,20 @@ async function run(dir, f) {
       console.log("IronPool weekly check: " + (ok ? "our copy matches" : "DIFFERENCES FOUND (missing or changed ones fixed, extra ones kept)") + "; blocks " + JSON.stringify(rb) + "; payments " + JSON.stringify(rp));
     } else console.log("IronPool weekly check: next one in " + Math.round((7 * 86400 - (now - ov.at)) / 3600) + " hours (last " + (ov.ok ? "matched" : "found differences") + ")");
   }
+
+  // the accepted-only file the app reads is rebuilt from the full block log, so a block missing from it (a page that moved while it was being read) comes back by itself
+  {
+    const lg = load(path.join(dir, "ironpool-blocklog.json")), file = path.join(dir, "ironpool-blocks.json"), old = load(file);
+    if (lg) {
+      const acc = new Map();
+      for (const [t, h, st, ai, hash] of lg.items) if (st === 0) acc.set(h, [t, lg.addrs[ai], (hash || "").slice(0, 8)]);
+      const addrs = [], idx = new Map(), ai = a => { let i = idx.get(a); if (i === undefined) { i = addrs.length; addrs.push(a); idx.set(a, i); } return i; };
+      const rows = [...acc.entries()].sort((a, b) => a[0] - b[0]).map(([h, v]) => [h, v[0], ai(v[1]), v[2]]);
+      const body = JSON.stringify({ v: 1, addrs, items: rows });
+      if (!old || JSON.stringify({ v: 1, addrs: old.addrs, items: old.items }) !== body) { console.log("accepted-blocks file rebuilt from the block log: " + (old ? old.items.length : 0) + " -> " + rows.length); fs.writeFileSync(file, body); }
+      m.poolsite.blocks = { file: "ironpool-blocks.json", count: rows.length, bytes: Buffer.byteLength(body), hash: sha12(body) };
+    }
+  }
   // each miner's pool details (pending balance, shares, total paid): the pool now pays from the chain, so these barely change.
   // Read once a day, for every address the pool has paid or credited.
   {
