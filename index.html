@@ -2816,7 +2816,7 @@ function renderPoolsInto(el,IPO,ONLY){
     const body=rows.map(r=>r.grp?grpHtml(r):(()=>{const c=calc(r);
       const cells=GO.map(g=>GD[g].hid?ph(g):GD[g].L.map(u=>u.b(r,c)).join("")).join("");
       return `<tr${tint(GC[r.a])}><td>${ptCell(r.a,k)}</td>${cells}</tr>`})()).join("");
-    const PF=Object.assign({},poolFind(P.name),{addr:P.addr||undefined}),PV=poolV(PF),PD=((S.poolinfo||{})[String(P.name||"").toLowerCase().trim()]||{}).desc,PED=!!(IS_OWNER&&el.closest&&el.closest("section.unlocked")),info=`${sideBySide(PV.addr,`<table class="dense" style="width:100%"><tbody>${popRows("pool",PV,PED)}</tbody></table>`,siteTable(PF,PED),PED)}${PED?popBar(true).replace('<button class="ghost" type="button" id="ppEdit">Done Editing</button>',"").replace("id=\"ppDefault\"","id=\"ppDefault\" data-ptdef=\"1\""):""}`;
+    const PF=Object.assign({},poolFind(P.name),{addr:P.addr||undefined}),PV=poolV(PF),PD=((S.poolinfo||{})[String(P.name||"").toLowerCase().trim()]||{}).desc,PED=!!(IS_OWNER&&el.closest&&el.closest("section.unlocked")),info=`${sideBySide(PV.addr,`<table class="dense" style="width:100%"><tbody>${popRows("pool",PV,PED,pkOf(PF))}</tbody></table>`,siteTable(PF,PED),PED,pkOf(PF))}${PED?popBar(true).replace('<button class="ghost" type="button" id="ppEdit">Done Editing</button>',"").replace("id=\"ppDefault\"","id=\"ppDefault\" data-ptdef=\"1\""):""}`;
     const chk=(w,l)=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0 16px 0 0;font-size:.85rem"><input type="checkbox" data-pthide="${esc(k)}|${w}"${h[w]?" checked":""} style="width:auto;margin:0">${l}</label>`;
     const LL=TX.by[P.addr],sub=`${fmt(list.length,0)} address${list.length===1?"":"es"}${D?(P.p2p?` from ${fmt(D.done.length,0)} blocks found by this pool`:` from ${fmt(D.done.length,0)} payout transactions`):""}${LL&&!LL.err&&LL.count>LL.ids.length?` \u00b7 the explorer lists ${fmt(LL.ids.length,0)} of ${fmt(LL.count,0)} transactions of this address`:""}${view.length!==list.length?` \u00b7 ${fmt(view.length,0)} shown`:""}`;
     const hk="panel:pools|pool:"+k,hid=!!(S.layout.pubhide||{})[hk],pcl=hid?"panel pubhidden":"panel";
@@ -2836,13 +2836,13 @@ function loadPoolsTab(){renderPoolsTab();return Promise.resolve()}
 loadPoolStats();setInterval(loadPoolStats,120000);
 PTL("submit",e=>{
   const f=e.target.closest("[data-ptform]");if(!f)return;e.preventDefault();if(ptAdd(f.dataset.ptform,f.elements.list.value,f.querySelector("small")))f.elements.list.value=""});
-PTL("change",e=>{const ph=e.target.closest&&e.target.closest("[data-pph]");if(ph&&IS_OWNER){const kk=ph.dataset.ppk,L=popLayout(kk);L.hide[ph.dataset.pph]=!ph.checked;S.layout[POPDEF[kk].key]={order:L.order,hide:L.hide};save();renderPoolsTab();return}
+PTL("change",e=>{const ph=e.target.closest&&e.target.closest("[data-pph]");if(ph&&IS_OWNER){const kk=ph.dataset.ppk,pk=ph.dataset.ppp||"",L=popLayout(kk,pk);L.hide[ph.dataset.pph]=!ph.checked;popSet(kk,pk,{order:L.order,hide:L.hide});save();renderPoolsTab();return}
 const c=e.target.closest&&e.target.closest("[data-pthide]");if(!c)return;
   const v=c.dataset.pthide,i=v.indexOf("|"),k=v.slice(0,i),w=v.slice(i+1);S.layout.pthide=S.layout.pthide||{};const h=S.layout.pthide[k]=S.layout.pthide[k]||{};h[w]=c.checked;PTPG[k]=1;save();renderPoolsTab()});
 PTL("click",async e=>{
   if(IS_OWNER){const t=e.target.closest("button");
-    if(t&&t.dataset.ppm){const kk=t.dataset.ppk,[key,dd]=t.dataset.ppm.split(":"),L=popLayout(kk),o=L.order,i=o.indexOf(key),j=i+Number(dd);if(i>=0&&j>=0&&j<o.length){[o[i],o[j]]=[o[j],o[i]];S.layout[POPDEF[kk].key]={order:o,hide:L.hide};save();renderPoolsTab()}return}
-    if(t&&t.dataset.ptdef){const m=t.parentElement.querySelector("#ppEditMsg");m.textContent="Saving\u2026";let r=await window.publishPop({v:2,pool:popLayout("pool"),addr:popLayout("addr"),site:popLayout("site"),tbl:popLayout("tbl")});if(!r){const q=await window.publishData(true);if(q&&q!=="Published \u2713")r=q}m.textContent=r||"Saved as the default for everyone \u2713";return}}
+    if(t&&t.dataset.ppm){const kk=t.dataset.ppk,pk=t.dataset.ppp||"",[key,dd]=t.dataset.ppm.split(":"),L=popLayout(kk,pk),o=L.order,i=o.indexOf(key),j=i+Number(dd);if(i>=0&&j>=0&&j<o.length){[o[i],o[j]]=[o[j],o[i]];popSet(kk,pk,{order:o,hide:L.hide});save();renderPoolsTab()}return}
+    if(t&&t.dataset.ptdef){const m=t.parentElement.querySelector("#ppEditMsg");m.textContent="Saving\u2026";let r=await window.publishPop(popPub());if(!r){const q=await window.publishData(true);if(q&&q!=="Published \u2713")r=q}m.textContent=r||"Saved as the default for everyone \u2713";return}}
   const ig=e.target.closest("[data-ipgo]");if(ig){e.preventDefault();ipGo(ig.dataset.ipgo);return}
   const fb=e.target.closest("[data-p2find]");if(fb){mnRender();$("mnpool").value="p2p:"+fb.dataset.p2find;mnRead();return}
   const gm=e.target.closest("[data-ptgm]");
@@ -3254,14 +3254,17 @@ const PPROWS=[["tag","Reward Tag"],["paid","Total Paid Out by Pool"],["uniq","Un
 const SITEROWS=[["psHash","Hashrate"],["psMiners","Miners"],["psConn","Connections"],["psBlocks","Blocks Found"],["psLast","Last Block"],["psMaturing","Maturing Blocks"],["psPaid","Total Paid"],["psOwed","Owed"],["psAddrs","Addresses Paid"],["psOrph","Orphaned Blocks"],["psLuck","Luck"],["psFee","Fee"],["psScheme","Payout Scheme"],["psMin","Minimum Payout"]];
 const APROWS=[["bal","Balance"],["recv","Total Received"],["sent","Total Sent"],["tx","Transactions"],["blocks","Blocks Mined"],["first","First Active"],["last","Last Active"]];
 const POPDEF={tbl:{rows:[["chain","Pool Information (from the chain)"],["site","From the Pool's Website"]],hide:{},key:"pptables"},pool:{rows:PPROWS,hide:{},front:["tag"],key:"pprows"},addr:{rows:APROWS,hide:{},key:"aprows"},site:{rows:SITEROWS,hide:{},key:"psrows"}};
-function popLayout(kind){
-  const D=POPDEF[kind],ps=POPSITE?(POPSITE.v===2?POPSITE[kind]:(kind==="pool"?POPSITE:null)):null,src=IS_OWNER?(S.layout[D.key]||ps):ps,ok=src&&Array.isArray(src.order);
+const popPer=(kind,pk)=>{if(!pk||kind==="addr")return null;const w=o=>o&&o[pk]&&o[pk][kind];return(IS_OWNER&&w(S.layout.poplay))||w(POPSITE&&POPSITE.per)||null};
+function popSet(kind,pk,v){if(pk&&kind!=="addr"){S.layout.poplay=S.layout.poplay||{};(S.layout.poplay[pk]=S.layout.poplay[pk]||{})[kind]=v}else S.layout[POPDEF[kind].key]=v}
+const popPub=()=>({v:2,pool:popLayout("pool"),addr:popLayout("addr"),site:popLayout("site"),tbl:popLayout("tbl"),per:S.layout.poplay||{}});
+function popLayout(kind,pk){
+  const D=POPDEF[kind],ps=POPSITE?(POPSITE.v===2?POPSITE[kind]:(kind==="pool"?POPSITE:null)):null,pp=popPer(kind,pk),src=pp||(IS_OWNER?(S.layout[D.key]||ps):ps),ok=src&&Array.isArray(src.order);
   const o=(ok?src.order:[]).filter((k,i,a)=>D.rows.some(r=>r[0]===k)&&a.indexOf(k)===i);{const miss=D.rows.map(r=>r[0]).filter(k=>!o.includes(k)),fr=(D.front||[]).filter(k=>miss.includes(k));o.unshift(...fr);miss.filter(k=>!fr.includes(k)).forEach(k=>o.push(k))}
   return{order:o,hide:Object.assign({},D.hide,(ok&&src.hide)||{})}}
-function popRows(kind,V,editing){
-  const L=popLayout(kind);let h="";
+function popRows(kind,V,editing,pk){
+  const L=popLayout(kind,pk);let h="";
   L.order.forEach(key=>{const lab=POPDEF[kind].rows.find(r=>r[0]===key)[1],off=!!L.hide[key];if(off&&!editing)return;if(V[key]===undefined&&!editing)return;const val=V[key]===undefined?"\u2013":V[key];
-    h+=editing?`<tr${off?' style="opacity:.55"':""}><td><span class="ud"><button class="ghost" type="button" data-ppk="${kind}" data-ppm="${key}:-1" aria-label="Move up">\u25b2</button><button class="ghost" type="button" data-ppk="${kind}" data-ppm="${key}:1" aria-label="Move down">\u25bc</button></span> <b>${lab}</b></td><td>${val}</td><td><label style="margin:0;flex-direction:row;gap:4px;align-items:center"><input type="checkbox" data-ppk="${kind}" data-pph="${key}"${off?"":" checked"} style="width:auto"> Show</label></td></tr>`
+    h+=editing?`<tr${off?' style="opacity:.55"':""}><td><span class="ud"><button class="ghost" type="button" data-ppk="${kind}" data-ppp="${esc(pk||"")}" data-ppm="${key}:-1" aria-label="Move up">\u25b2</button><button class="ghost" type="button" data-ppk="${kind}" data-ppp="${esc(pk||"")}" data-ppm="${key}:1" aria-label="Move down">\u25bc</button></span> <b>${lab}</b></td><td>${val}</td><td><label style="margin:0;flex-direction:row;gap:4px;align-items:center"><input type="checkbox" data-ppk="${kind}" data-ppp="${esc(pk||"")}" data-pph="${key}"${off?"":" checked"} style="width:auto"> Show</label></td></tr>`
       :`<tr><td><b>${lab}</b></td><td>${val}</td></tr>`});
   return h}
 const popBar=editing=>IS_OWNER&&document.querySelector("main > section.unlocked")?`<div class="owner-only" style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="ghost" type="button" id="ppEdit">${editing?"Done Editing":"Edit Table Layout"}</button>${editing?'<button class="btn" type="button" id="ppDefault">Save as Default for Everyone</button>':""}<small id="ppEditMsg"></small></div>`:"";
@@ -3269,9 +3272,9 @@ function popWire(card,kind,st,info){
   card.addEventListener("click",async e=>{
     if(!IS_OWNER)return;const t=e.target.closest("button");if(!t)return;
     if(t.id==="ppEdit"){st.editing=!st.editing;info();return}
-    if(t.dataset.ppm){const kk=t.dataset.ppk||kind,[key,dd]=t.dataset.ppm.split(":"),L=popLayout(kk),o=L.order,a=o.indexOf(key),b=a+Number(dd);if(a<0||b<0||b>=o.length)return;[o[a],o[b]]=[o[b],o[a]];S.layout[POPDEF[kk].key]={order:o,hide:L.hide};save();info();return}
-    if(t.id==="ppDefault"){const m=card.querySelector("#ppEditMsg");m.textContent="Saving\u2026";let r=await window.publishPop({v:2,pool:popLayout("pool"),addr:popLayout("addr"),site:popLayout("site"),tbl:popLayout("tbl")});if(!r){const q=await window.publishData(true);if(q&&q!=="Published \u2713")r=q}m.textContent=r||"Saved as the default for everyone \u2713";m.style.color=r?"var(--danger)":"var(--good)"}});
-  card.addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-pph]");if(!c||!IS_OWNER)return;const kk=c.dataset.ppk||kind,L=popLayout(kk);L.hide[c.dataset.pph]=!c.checked;S.layout[POPDEF[kk].key]={order:L.order,hide:L.hide};save();info()})}
+    if(t.dataset.ppm){const kk=t.dataset.ppk||kind,pk=t.dataset.ppp||"",[key,dd]=t.dataset.ppm.split(":"),L=popLayout(kk,pk),o=L.order,a=o.indexOf(key),b=a+Number(dd);if(a<0||b<0||b>=o.length)return;[o[a],o[b]]=[o[b],o[a]];popSet(kk,pk,{order:o,hide:L.hide});save();info();return}
+    if(t.id==="ppDefault"){const m=card.querySelector("#ppEditMsg");m.textContent="Saving\u2026";let r=await window.publishPop(popPub());if(!r){const q=await window.publishData(true);if(q&&q!=="Published \u2713")r=q}m.textContent=r||"Saved as the default for everyone \u2713";m.style.color=r?"var(--danger)":"var(--good)"}});
+  card.addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-pph]");if(!c||!IS_OWNER)return;const kk=c.dataset.ppk||kind,pk=c.dataset.ppp||"",L=popLayout(kk,pk);L.hide[c.dataset.pph]=!c.checked;popSet(kk,pk,{order:L.order,hide:L.hide});save();info()})}
 let PPAID={tip:-1,m:{}};
 function poolPaid(addr){if(!CH)return null;if(PPAID.tip!==CH.tip)PPAID={tip:CH.tip,m:{}};
   if(!PPAID.m[addr]){const r=analyzePool(CH,addr);PPAID.m[addr]=r.found?{n:Object.keys(r.A).length,total:r8(Object.values(r.A).reduce((t,x)=>t+(x.total||0),0))}:{}}
@@ -3285,10 +3288,11 @@ const psSiteKind=P=>P&&P.P2?"p2p":P&&!P.p2p?(/polarka/i.test(String(P.name||""))
 function siteTable(F,editing,wide){
   const V=psPoolRows(F),has=Object.values(V).some(x=>x!==undefined),k=psSiteKind(F);if(!k||(!has&&!editing))return"";
   const cap=k==="p2p"?"Recent Activity":"From the Pool's Website",note=k==="p2p"?"Counted from the last 720 blocks of the chain. This pool has no website.":"Read from the pool's own website, not from the chain.";
-  return `<div style="flex:0 1 auto;max-width:100%"><p style="margin:0 0 2px;min-height:44px"><b>${cap}</b><br><small style="color:var(--muted)">${note}</small></p><table class="dense" style="width:auto;margin:0 0 10px"><tbody>${popRows("site",V,editing)}</tbody></table></div>`}
-const sideBySide=(addr,a,b,editing)=>{
-  const L=popLayout("tbl"),blk={chain:`<div class="ppleft" style="flex:0 1 auto;max-width:100%;min-width:min(100%,614px)"><p style="margin:0 0 2px;min-height:44px;font-size:.88rem"><b>Pool Information:</b> <small style="color:var(--muted)">Gathered from the chain</small><br>${addr}</p>${a}</div>`,site:b};
-  const bar=k=>editing?`<div class="owner-only" style="display:flex;gap:6px;align-items:center;margin:0 0 4px"><button class="ghost" type="button" data-ppk="tbl" data-ppm="${k}:-1" aria-label="Move this table earlier" style="padding:0 8px;min-height:0">\u25c0</button><button class="ghost" type="button" data-ppk="tbl" data-ppm="${k}:1" aria-label="Move this table later" style="padding:0 8px;min-height:0">\u25b6</button><label style="margin:0;flex-direction:row;gap:4px;align-items:center"><input type="checkbox" data-ppk="tbl" data-pph="${k}"${L.hide[k]?"":" checked"} style="width:auto"> Show</label></div>`:"";
+  return `<div style="flex:0 1 auto;max-width:100%"><p style="margin:0 0 2px;min-height:44px"><b>${cap}</b><br><small style="color:var(--muted)">${note}</small></p><table class="dense" style="width:auto;margin:0 0 10px"><tbody>${popRows("site",V,editing,pkOf(F))}</tbody></table></div>`}
+const pkOf=F=>String(F&&F.name||"").toLowerCase().trim();
+const sideBySide=(addr,a,b,editing,pk)=>{
+  const L=popLayout("tbl",pk),blk={chain:`<div class="ppleft" style="flex:0 1 auto;max-width:100%;min-width:min(100%,614px)"><p style="margin:0 0 2px;min-height:44px;font-size:.88rem"><b>Pool Information:</b> <small style="color:var(--muted)">Gathered from the chain</small><br>${addr}</p>${a}</div>`,site:b};
+  const bar=k=>editing?`<div class="owner-only" style="display:flex;gap:6px;align-items:center;margin:0 0 4px"><button class="ghost" type="button" data-ppk="tbl" data-ppp="${esc(pk||"")}" data-ppm="${k}:-1" aria-label="Move this table earlier" style="padding:0 8px;min-height:0">\u25c0</button><button class="ghost" type="button" data-ppk="tbl" data-ppp="${esc(pk||"")}" data-ppm="${k}:1" aria-label="Move this table later" style="padding:0 8px;min-height:0">\u25b6</button><label style="margin:0;flex-direction:row;gap:4px;align-items:center"><input type="checkbox" data-ppk="tbl" data-ppp="${esc(pk||"")}" data-pph="${k}"${L.hide[k]?"":" checked"} style="width:auto"> Show</label></div>`:"";
   const h=L.order.map(k=>{if(!blk[k]||(L.hide[k]&&!editing))return"";return `<div style="flex:0 1 auto;max-width:100%${L.hide[k]?";opacity:.55":""}">${bar(k)}${blk[k]}</div>`}).join("");
   return `<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;margin:6px 0 10px">${h}</div>`};
 const psKind=P=>P&&!P.p2p?(/polarka/i.test(String(P.name||""))?"polarka":/ariapool/i.test(String(P.name||""))?"ariapool":null):null;
@@ -3420,7 +3424,7 @@ async function poolPop(name){
     if(w&&!safeUrl(w)){m.textContent="The link must start with http:// or https://";return}
     S.poolinfo=S.poolinfo||{};S.poolinfo[PK]=(w||d)?{web:w,desc:d}:{web:"",desc:"",cleared:1};save();renderPoolsTab();m.textContent="Publishing\u2026";Promise.resolve(window.publishData&&window.publishData(true)).catch(e=>String(e&&e.message||e)).then(async r=>{await poolPop(nm);if(r&&r!=="Published \u2713")ask("Saved here, but not published for everyone: "+r,false)})};
   const st={editing:false};
-  const info=()=>{const V=poolV(F),el=card.querySelector("#ppInfo");if(el)el.innerHTML=`${sideBySide(V.addr,`<table class="dense" style="width:100%"><tbody>${popRows("pool",V,st.editing)}</tbody></table>`,siteTable(F,st.editing),st.editing)}${popBar(st.editing)}`};
+  const info=()=>{const V=poolV(F),el=card.querySelector("#ppInfo");if(el)el.innerHTML=`${sideBySide(V.addr,`<table class="dense" style="width:100%"><tbody>${popRows("pool",V,st.editing,pkOf(F))}</tbody></table>`,siteTable(F,st.editing),st.editing,pkOf(F))}${popBar(st.editing)}`};
   popWire(card,"pool",st,()=>{info();try{renderPoolsTab()}catch(e){}});
   info();
   if(!BL.all)blAll().catch(()=>{}).then(()=>info());
@@ -3676,7 +3680,7 @@ try{const d=loadBest();if(d)S=Object.assign(clone(DEFAULT),d)}catch(e){report(e,
       await run("Data",()=>window.publishData(true));
       await run("Tab order",()=>window.publishTabOrder(true));
       for(const [id] of TABS){if(id==="backup"||!$(id))continue;await run(id,()=>window.publishTab(id,true))}
-      await run("Pool tables",()=>window.publishPop({v:2,pool:popLayout("pool"),addr:popLayout("addr"),site:popLayout("site"),tbl:popLayout("tbl")}));
+      await run("Pool tables",()=>window.publishPop(popPub()));
       try{if(linksHook)await linksHook(true)}catch(x){}
     }catch(x){res.push(String((x&&x.message)||x))}
     if(!res.length){ // show the new default right away
