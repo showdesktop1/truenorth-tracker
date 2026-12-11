@@ -104,7 +104,7 @@ async function run(dir, f) {
     const items = await read("payments", !old, 2, f);
     for (const p of items) {
       if (!p || typeof p.txid !== "string" || typeof p.time !== "number" || !Array.isArray(p.recipients)) continue;
-      map.set(p.txid, [p.time, p.recipients.filter(r => r && r.address && typeof r.amount === "number").map(r => [r.address, r.amount])]);
+      map.set(p.txid, [Math.floor(p.time), p.recipients.filter(r => r && r.address && typeof r.amount === "number").map(r => [r.address, r.amount])]);
     }
     const addrs = [], idx = new Map(), ai = a => { let i = idx.get(a); if (i === undefined) { i = addrs.length; addrs.push(a); idx.set(a, i); } return i; };
     const rows = [...map.entries()].sort((a, b) => a[1][0] - b[1][0]).map(([id, v]) => [id, v[0], v[1].map(([a, x]) => [ai(a), x])]);
@@ -142,7 +142,7 @@ async function run(dir, f) {
     if (process.env.IP_VERIFY || !ov || now - (ov.at || 0) > 7 * 86400) {
       const theirB = new Map(), theirP = new Map();
       for (const b of await read("blocks", true, 0, f)) { const r = blockRec(b); if (r) theirB.set(r[0], r[1]); }
-      for (const p of await read("payments", true, 0, f)) if (p && typeof p.txid === "string" && typeof p.time === "number" && Array.isArray(p.recipients)) theirP.set(p.txid, [p.time, p.recipients.filter(r => r && r.address && typeof r.amount === "number").map(r => [r.address, r.amount])]);
+      for (const p of await read("payments", true, 0, f)) if (p && typeof p.txid === "string" && typeof p.time === "number" && Array.isArray(p.recipients)) theirP.set(p.txid, [Math.floor(p.time), p.recipients.filter(r => r && r.address && typeof r.amount === "number").map(r => [r.address, r.amount])]);
       const cmp = (ours, theirs, same) => {
         let missing = 0, extra = 0, changed = 0; const ex = [];
         for (const [k, v] of theirs) { const o = ours.get(k); if (!o) { missing++; if (ex.length < 5) ex.push("missing " + k.slice(0, 16)); } else if (!same(o, v)) { changed++; if (ex.length < 5) ex.push("differs " + k.slice(0, 16)); } }
@@ -150,7 +150,8 @@ async function run(dir, f) {
         return { ours: ours.size, theirs: theirs.size, missing, extra, changed, examples: ex };
       };
       const rb = cmp(logMap, theirB, (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3]);
-      const rp = cmp(payMap, theirP, (a, b) => a[0] === b[0] && JSON.stringify(a[1]) === JSON.stringify(b[1]));
+      const pnorm = r => JSON.stringify(r.map(([x, v]) => [x, Math.round(v * 1e8)]).sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : p[1] - q[1])));
+      const rp = cmp(payMap, theirP, (a, b) => Math.floor(a[0]) === Math.floor(b[0]) && pnorm(a[1]) === pnorm(b[1]));
       const ok = !(rb.missing || rb.extra || rb.changed || rp.missing || rp.extra || rp.changed);
       // where the pool site disagrees, its version wins; things only we have are kept (and counted as "extra" in the report)
       if (rb.missing || rb.changed) { const mm = new Map([...logMap, ...theirB]), bb = blockLogBody(mm); fs.writeFileSync(path.join(dir, "ironpool-blocklog.json"), bb); m.poolsite.blocklog = { file: "ironpool-blocklog.json", count: mm.size, bytes: Buffer.byteLength(bb), hash: sha12(bb) }; }

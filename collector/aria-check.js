@@ -29,6 +29,7 @@ for (const [ts, amt, addr, tx] of items) {
   else { none++; if (shown.length < 8) shown.push("  site " + tx + " " + (amt / 1e8).toFixed(4) + " to " + addr.slice(0, 12) + " at " + new Date(ts * 1000).toISOString() + ": no chain payment from the main address with that amount"); }
 }
 shown.forEach(l => console.log(l));
+for (const [ts, amt, addr, tx] of items.slice(0, 2)) { const t = txs.get(tx); console.log("  detail " + tx + " site " + new Date(ts * 1000).toISOString() + " " + (amt / 1e8).toFixed(8) + " to " + addr.slice(0, 12) + (t ? ": chain tx in block " + t.h + " at " + new Date(t.tm * 1000).toISOString() + ", first input " + (t.inFirst || "?").slice(0, 12) + ", outputs " + t.outs.map(o => (o[0] || "?").slice(0, 10) + " " + (o[1] / 1e8).toFixed(4)).join(", ") : ": no chain tx starts with that text")); }
 console.log("Aria check: of " + items.length + " recent site payments, " + byTx + " match a chain payment by tx text and amount, " + byAmt + " match one by address and amount, " + none + " match nothing");
 for (const a of Object.keys(M).filter(a => M[a].total_paid > 0)) {
   const s = M[a].total_paid / 1e8, m = byMain[a] || [0, 0], o = byOther[a] || { v: 0, n: 0, from: {} };
