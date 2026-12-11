@@ -257,11 +257,11 @@ button[data-blx],button[data-ipx]{align-self:flex-start}
     <div id="ipchk" class="calstat"></div>
     <div id="ipsub-pool"><div id="ipptpanels"></div></div>
     <div id="ipsub-blocks" hidden>
-      <form id="ipbform" class="row" style="gap:10px;align-items:flex-end"><label style="flex:1;min-width:260px">Search<input id="ipbq" placeholder="Address, block height or block hash" autocomplete="off"></label><label>Result<select id="ipbst"><option value="">All</option><option value="0">Accepted</option><option value="1">Pending</option><option value="2">Orphaned</option><option value="3">Stale</option></select></label><label>Per Page<select id="ipbps"><option>25</option><option selected>50</option><option>100</option></select></label><button class="btn" type="submit">Search</button><button class="ghost" type="button" id="ipbclr">Latest Blocks</button></form>
+      <form id="ipbform" class="row" style="gap:10px;align-items:flex-end"><label style="flex:1;min-width:260px">Search<input id="ipbq" placeholder="Address, block height or block hash" autocomplete="off"></label><label>Result<select id="ipbst"><option value="">All</option><option value="0">Accepted</option><option value="1">Pending</option><option value="2">Orphaned</option><option value="3">Stale</option></select></label><button class="btn" type="submit">Search</button><button class="ghost" type="button" id="ipbclr">Latest Blocks</button></form>
       <div id="ipbbody"></div>
     </div>
     <div id="ipsub-pays" hidden>
-      <form id="ippform" class="row" style="gap:10px;align-items:flex-end"><label style="flex:1;min-width:260px">Search<input id="ippq" placeholder="Address or transaction id" autocomplete="off"></label><label>Per Page<select id="ipp_ps"><option>25</option><option selected>50</option><option>100</option></select></label><button class="btn" type="submit">Search</button><button class="ghost" type="button" id="ippclr">Latest Payments</button></form>
+      <form id="ippform" class="row" style="gap:10px;align-items:flex-end"><label style="flex:1;min-width:260px">Search<input id="ippq" placeholder="Address or transaction id" autocomplete="off"></label><button class="btn" type="submit">Search</button><button class="ghost" type="button" id="ippclr">Latest Payments</button></form>
       <div id="ippbody"></div>
     </div>
     <p><small>Owner only, while this is being tested. Blocks and payments here come only from ironpoolmining.com, kept as our own copy that is topped up every few minutes and checked against the pool site's full history once a week.</small></p>
@@ -2816,7 +2816,7 @@ PTL("click",async e=>{
   if(await ask('Remove '+(S.nicks[a]||a.slice(0,7)+"..."+a.slice(-6))+' from the '+pool+' list?'))ptRemove(pool,a)});
 nickBind($("ptpanels"));nickBind($("ipptpanels"));
 /* ---- IronPool tab (owner only while it is being tested): the pool table plus our own copy of IronPool's blocks and payments ---- */
-const IPT={xall:false,exp:new Set(),sub:"pool",B:null,P:null,V:null,bq:"",bst:"",bpg:1,pq:"",ppg:1,err:"",busy:false};
+const IPT={bs:{k:"",d:0},ps:{k:"",d:0},xall:false,exp:new Set(),sub:"pool",B:null,P:null,V:null,bq:"",bst:"",bpg:1,pq:"",ppg:1,err:"",busy:false};
 const IPRES=["Accepted","Pending","Orphaned","Stale"];
 async function ipLoad(){
   if(IPT.busy||(IPT.B&&IPT.P))return;IPT.busy=true;
@@ -2837,21 +2837,23 @@ function ipChk(){
   const V=IPT.V;if(!V){el.textContent=IPT.B?"Not checked against ironpoolmining.com yet. The first weekly check runs with the next update.":"Loading…";return}
   const d=V.blocks,q=V.pays;
   el.innerHTML=`${V.ok?'<span class="ok">Matches ironpoolmining.com</span>':'<span class="bad">Differences found and fixed</span>'} · last weekly check ${esc(fmtTsS(V.at*1000))} · blocks ${fmt(d.ours,0)} ours, ${fmt(d.theirs,0)} theirs · payments ${fmt(q.ours,0)} ours, ${fmt(q.theirs,0)} theirs${V.ok?"":` · blocks missing ${d.missing}, changed ${d.changed}, extra ${d.extra}; payments missing ${q.missing}, changed ${q.changed}, extra ${q.extra}`}`}
-function ipPager(k,pg,pages,total){
-  const b=(l,p,dis)=>`<button class="ghost" type="button" data-ippg="${k}|${p}"${dis?" disabled":""}>${l}</button>`;
-  return `<p class="row" style="gap:6px;align-items:center;margin:6px 0">${b("«",1,pg<=1)}${b("‹",pg-1,pg<=1)}<small>Page ${fmt(pg,0)} of ${fmt(pages,0)} · ${fmt(total,0)} found</small>${b("›",pg+1,pg>=pages)}${b("»",pages,pg>=pages)}<input type="number" min="1" max="${pages}" placeholder="Go to page" data-ipgoto="${k}" style="width:110px"></p>`}
+const ipTh=(sk,k,l,cls,attr)=>{const so=IPT[sk];return `<th class="${cls}"${attr||""} data-ipsort="${sk}|${k}" style="cursor:pointer" title="Click to sort">${l}${so.k===k?(so.d<0?" \u25bc":" \u25b2"):""}</th>`};
+const ipCmp=(so,get,dflt)=>so.k?((x,y)=>so.d*(get(so.k,x)-get(so.k,y))||dflt(x,y)):dflt;
+const ipTxH=id=>{try{const p=CHI.tidx.get(id);return p===undefined?0:CH.txs[p][0]}catch(e){return 0}};
 function ipRender(){
   ipChk();
   if(IPT.sub==="blocks"&&IPT.B){
-    const q=IPT.bq.trim().toLowerCase(),st=IPT.bst,ps=Number($("ipbps").value)||50,base=explorerBase();
+    const q=IPT.bq.trim().toLowerCase(),st=IPT.bst,ps=S.layout.pagesize||50,base=explorerBase();
     const rows=IPT.B.filter(r=>(st===""||String(r.st)===st)&&(!q||r.a.toLowerCase().includes(q)||String(r.h)===q||(r.hash||"").toLowerCase().includes(q)));
-    const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,IPT.bpg),pages),list=rows.slice((pg-1)*ps,pg*ps);
-    $("ipbbody").innerHTML=rows.length?ipPager("b",pg,pages,rows.length)+`<div class="scroll"><table class="dense"><thead><tr><th class="n">Height</th><th>Time</th><th>Result</th><th>Address</th><th>Block Hash</th></tr></thead><tbody>${list.map(r=>`<tr><td class="n">${xlink(base+"/block-height/"+r.h,fmt(r.h,0))}</td><td>${esc(fmtTsS(r.t*1000))}</td><td${r.st>1?' class="bad"':r.st===1?"":' class="ok"'}>${IPRES[r.st]}</td><td><small>${addrLink(r.a)}</small></td><td><small>${esc((r.hash||"").slice(0,16))}${r.hash?"…":""}</small></td></tr>`).join("")}</tbody></table></div>`:'<p class="empty">No blocks found.</p>'}
+    rows.sort(ipCmp(IPT.bs,(k,r)=>k==="h"?r.h:k==="t"?r.t:r.st,(x,y)=>y.h-x.h||y.t-x.t));
+    const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,IPT.bpg),pages),list=rows.slice((pg-1)*ps,pg*ps),pgr=pagerHtml("ipb",pg,pages,ps,rows.length);
+    $("ipbbody").innerHTML=rows.length?pgr+`<div class="scroll"><table class="dense"><thead><tr>${ipTh("bs","h","Height","n")}${ipTh("bs","t","Time","")}${ipTh("bs","st","Result","")}<th>Address</th><th>Block Hash</th></tr></thead><tbody>${list.map(r=>`<tr><td class="n">${xlink(base+"/block-height/"+r.h,fmt(r.h,0))}</td><td>${esc(fmtTsS(r.t*1000))}</td><td${r.st>1?' class="bad"':r.st===1?"":' class="ok"'}>${IPRES[r.st]}</td><td><small>${addrLink(r.a)}</small></td><td><small>${esc((r.hash||"").slice(0,16))}${r.hash?"…":""}</small></td></tr>`).join("")}</tbody></table></div>${pgr}`:'<p class="empty">No blocks found.</p>'}
   if(IPT.sub==="pays"&&IPT.P){
-    const q=IPT.pq.trim().toLowerCase(),ps=Number($("ipp_ps").value)||50,base=explorerBase();
+    const q=IPT.pq.trim().toLowerCase(),ps=S.layout.pagesize||50,base=explorerBase();
     const rows=IPT.P.filter(r=>!q||r.id.toLowerCase().includes(q)||r.r.some(x=>x[0].toLowerCase().includes(q)));
-    const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,IPT.ppg),pages),list=rows.slice((pg-1)*ps,pg*ps);
-    $("ippbody").innerHTML=rows.length?ipPager("p",pg,pages,rows.length)+`<div class="scroll"><table class="dense"><thead><tr><th>Time</th><th>Transaction</th><th class="n">Paid To</th><th class="n">Total</th><th>Addresses Paid <label onclick="event.stopPropagation()" style="display:inline-flex;flex-direction:row;gap:4px;align-items:center;margin:0 0 0 8px;font-weight:400"><input type="checkbox" id="ipxall" style="width:auto"${IPT.xall?" checked":""}> Expand All</label></th></tr></thead><tbody>${list.map(r=>{const tot=r.r.reduce((t,x)=>t+x[1],0),rs=q?r.r.slice().sort((x,y)=>(y[0].toLowerCase().includes(q)?1:0)-(x[0].toLowerCase().includes(q)?1:0)):r.r,ln=x=>`<small>${addrLink(x[0])}</small> <small>${esc(nf(x[1]))}</small>`,multi=rs.length>1,open=IPT.xall||IPT.exp.has(r.id);return `<tr${open&&multi?' class="exp"':""}><td>${esc(fmtTsS(r.t*1000))}</td><td><small>${xlink(base+"/tx/"+r.id,r.id.slice(0,16)+"\u2026")}</small></td><td class="n">${fmt(r.r.length,0)}</td><td class="n">${esc(nf(tot))}</td><td>${multi?`<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px"><div>${ln(rs[0])}<span class="mrest">${rs.slice(1).map(x=>"<br>"+ln(x)).join("")}</span></div><button class="ghost" data-ipx="${esc(r.id)}" aria-label="Show or hide the addresses">${open?"\u25be":"\u25b8"}</button></div>`:ln(rs[0])}</td></tr>`}).join("")}</tbody></table></div>`:'<p class="empty">No payments found.</p>'}
+    rows.sort(ipCmp(IPT.ps,(k,r)=>k==="h"?ipTxH(r.id):r.t,(x,y)=>y.t-x.t));
+    const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,IPT.ppg),pages),list=rows.slice((pg-1)*ps,pg*ps),pgr=pagerHtml("ipp",pg,pages,ps,rows.length);
+    $("ippbody").innerHTML=rows.length?pgr+`<div class="scroll"><table class="dense"><thead><tr>${ipTh("ps","h","Block Height","n")}${ipTh("ps","t","Time","")}<th>Transaction</th><th class="n">Addresses<br>Paid (#)</th><th class="n">Total</th><th>Paid To <label onclick="event.stopPropagation()" style="display:inline-flex;flex-direction:row;gap:4px;align-items:center;margin:0 0 0 8px;font-weight:400"><input type="checkbox" id="ipxall" style="width:auto"${IPT.xall?" checked":""}> Expand All</label></th></tr></thead><tbody>${list.map(r=>{const tot=r.r.reduce((t,x)=>t+x[1],0),rs=q?r.r.slice().sort((x,y)=>(y[0].toLowerCase().includes(q)?1:0)-(x[0].toLowerCase().includes(q)?1:0)):r.r,ln=x=>`<small>${addrLink(x[0])}</small> <small>${esc(nf(x[1]))}</small>`,multi=rs.length>1,open=IPT.xall||IPT.exp.has(r.id);const bh=ipTxH(r.id);return `<tr${open&&multi?' class="exp"':""}><td class="n">${bh?xlink(base+"/block-height/"+bh,fmt(bh,0)):"\u2013"}</td><td>${esc(fmtTsS(r.t*1000))}</td><td><small>${xlink(base+"/tx/"+r.id,r.id.slice(0,16)+"\u2026")}</small></td><td class="n">${fmt(r.r.length,0)}</td><td class="n">${esc(nf(tot))}</td><td>${multi?`<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px"><div>${ln(rs[0])}<span class="mrest">${rs.slice(1).map(x=>"<br>"+ln(x)).join("")}</span></div><button class="ghost" data-ipx="${esc(r.id)}" aria-label="Show or hide the addresses">${open?"\u25be":"\u25b8"}</button></div>`:ln(rs[0])}</td></tr>`}).join("")}</tbody></table></div>${pgr}`:'<p class="empty">No payments found.</p>'}
   if(IPT.sub==="pool")renderPoolsInto($("ipptpanels"),true)}
 function ipSub(k){IPT.sub=k;["pool","blocks","pays"].forEach(x=>{$("ipsub-"+x).hidden=x!==k});document.querySelectorAll("[data-ipsub]").forEach(b=>{b.classList.toggle("btn",b.dataset.ipsub===k);b.classList.toggle("ghost",b.dataset.ipsub!==k)});ipLoad();ipRender()}
 function ipShow(){ipSub(IPT.sub)}
@@ -2859,14 +2861,11 @@ function ipGo(v){const i=v.indexOf("|"),k=v.slice(0,i),a=v.slice(i+1);if(k==="bl
 document.querySelectorAll("[data-ipsub]").forEach(b=>b.onclick=()=>ipSub(b.dataset.ipsub));
 $("ipbform").onsubmit=e=>{e.preventDefault();IPT.bq=$("ipbq").value;IPT.bst=$("ipbst").value;IPT.bpg=1;ipRender()};
 $("ipbclr").onclick=()=>{$("ipbq").value="";$("ipbst").value="";IPT.bq="";IPT.bst="";IPT.bpg=1;ipRender()};
-$("ipbps").onchange=()=>{IPT.bpg=1;ipRender()};
 $("ippform").onsubmit=e=>{e.preventDefault();IPT.pq=$("ippq").value;IPT.ppg=1;ipRender()};
 $("ippclr").onclick=()=>{$("ippq").value="";IPT.pq="";IPT.ppg=1;ipRender()};
-$("ipp_ps").onchange=()=>{IPT.ppg=1;ipRender()};
-$("ironpool").addEventListener("click",e=>{const x=e.target.closest("[data-ipx]");if(x){const k=x.dataset.ipx;if(IPT.exp.has(k))IPT.exp.delete(k);else IPT.exp.add(k);ipRender();return}
-  const g=e.target.closest("[data-ippg]");if(!g||g.disabled)return;const[k,p]=g.dataset.ippg.split("|");if(k==="b")IPT.bpg=Number(p);else IPT.ppg=Number(p);ipRender()});
-$("ironpool").addEventListener("change",e=>{if(e.target.id==="ipxall"){IPT.xall=e.target.checked;ipRender();return}
-  const g=e.target.closest("[data-ipgoto]");if(!g)return;const p=Math.max(1,Number(g.value)||1);if(g.dataset.ipgoto==="b")IPT.bpg=p;else IPT.ppg=p;ipRender()});
+$("ironpool").addEventListener("click",e=>{const so=e.target.closest("[data-ipsort]");if(so){const[sk,k]=so.dataset.ipsort.split("|");IPT[sk]=nextSort(IPT[sk],k);ipRender();return}
+  const x=e.target.closest("[data-ipx]");if(x){const k=x.dataset.ipx;if(IPT.exp.has(k))IPT.exp.delete(k);else IPT.exp.add(k);ipRender()}});
+$("ironpool").addEventListener("change",e=>{if(e.target.id==="ipxall"){IPT.xall=e.target.checked;ipRender()}});
 /* ---- All Addresses and the address pop-up ---- */
 const AAD={},AA={page:1,busy:false,stop:false,req:new Set(),sel:new Set(),pageRows:[]};
 let chainWait=true,chainDone,chainReady=new Promise(r=>chainDone=r);
@@ -3350,7 +3349,7 @@ document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest
 function pagerHtml(k,page,pages,ps,total){
   const b=(a,t,dis)=>`<button class="ghost" type="button" data-pg="${a}" data-pk="${k}"${dis?" disabled":""}>${t}</button>`;
   return `<div class="pager" data-cur="${page}" data-max="${pages}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0">${b("first","\u00ab First",page<=1)}${b("prev","\u2039 Prev",page<=1)}<span style="display:inline-flex;align-items:center;gap:6px">Page <input type="number" min="1" max="${pages}" value="${page}" data-pgin="${k}" style="width:76px" aria-label="Go to page"> of ${fmt(pages,0)}</span>${b("go","Go",false)}${b("next","Next \u203a",page>=pages)}${b("last","Last \u00bb",page>=pages)}<label style="display:inline-flex;align-items:center;gap:6px;margin:0">Per page <select data-pgsize="${k}" style="width:auto">${[25,50,100].map(n=>`<option value="${n}"${n===ps?" selected":""}>${n}</option>`).join("")}</select></label><small>${fmt(total,0)} total</small></div>`}
-function pgGo(k,p){if(k==="blocks")blGoto(p);else if(k==="aa"){AA.page=p;aaRender()}else if(k.startsWith("pt|")){PTPG[k.slice(3)]=p;renderPoolsTab()}else txGo(p)}
+function pgGo(k,p){if(k==="blocks")blGoto(p);else if(k==="aa"){AA.page=p;aaRender()}else if(k==="ipb"){IPT.bpg=p;ipRender()}else if(k==="ipp"){IPT.ppg=p;ipRender()}else if(k.startsWith("pt|")){PTPG[k.slice(3)]=p;renderPoolsTab()}else txGo(p)}
 document.addEventListener("click",e=>{
   const b=e.target.closest&&e.target.closest("[data-pg]");if(!b||b.disabled)return;
   const box=b.closest(".pager"),cur=Number(box.dataset.cur)||1,max=Number(box.dataset.max)||1,inp=box.querySelector("[data-pgin]");
@@ -3364,7 +3363,7 @@ document.addEventListener("change",e=>{
   const sel=e.target.closest&&e.target.closest("[data-pgsize]");if(!sel)return;
   if(sel.dataset.pgsize.startsWith("pt|")){const k=sel.dataset.pgsize.slice(3);S.layout.ptpage=S.layout.ptpage||{};S.layout.ptpage[k]=Number(sel.value)||50;PTPG[k]=1;save();renderPoolsTab();return}
   S.layout.pagesize=Number(sel.value)||50;save();
-  BL.page=1;TX.page=1;AA.page=1;if($("aabody")&&$("aabody").innerHTML)aaRender();Object.keys(PTPG).forEach(k=>PTPG[k]=1);renderPoolsTab();
+  BL.page=1;TX.page=1;AA.page=1;IPT.bpg=1;IPT.ppg=1;try{ipRender()}catch(e){}if($("aabody")&&$("aabody").innerHTML)aaRender();Object.keys(PTPG).forEach(k=>PTPG[k]=1);renderPoolsTab();
   if(BL.loaded){if(BL.q)blRender();else blGoto(1)}
   if(TX.loaded)txRender()});
 
