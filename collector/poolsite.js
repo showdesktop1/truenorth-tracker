@@ -36,9 +36,16 @@ async function read(kind, full, newest, f) {
   return out;
 }
 
+function blockLogBody(map) {
+  const addrs = [], idx = new Map(), ai = a => { let i = idx.get(a); if (i === undefined) { i = addrs.length; addrs.push(a); idx.set(a, i); } return i; };
+  const rows = [...map.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0] || (a[4] < b[4] ? -1 : 1)).map(([t, h, st, a, hash]) => [t, h, st, ai(a), hash]);
+  return JSON.stringify({ v: 1, addrs, items: rows });
+}
+
 function load(file) { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { return null; } }
 
 async function run(dir, f) {
+  let payMap = null;
   const mf = path.join(dir, "manifest.json"), m = JSON.parse(fs.readFileSync(mf, "utf8"));
   m.poolsite = m.poolsite || {};
   const now = Math.floor(Date.now() / 1000);
@@ -81,7 +88,63 @@ async function run(dir, f) {
     const body = JSON.stringify({ v: 1, addrs, items: rows });
     if (!old || JSON.stringify({ v: 1, addrs: old.addrs, items: old.items }) !== body) fs.writeFileSync(file, body);
     m.poolsite.pays = { file: "ironpool-pays.json", count: rows.length, bytes: Buffer.byteLength(body), hash: sha12(body) };
+    payMap = map;
     console.log("payments: " + rows.length);
+  }
+
+  // every block the pool site lists, whatever its result (accepted, pending, orphaned, stale): the IronPool tab's own copy.
+  // key (block hash) -> [time, height, result code, address, hash]
+  const ST = { accepted: 0, pending: 1, orphaned: 2, stale: 3 };
+  const blockRec = b => {
+    if (!b || typeof b.height !== "number" || typeof b.time !== "number" || !b.address || !(b.result in ST)) return null;
+    const hash = String(b.block_hash || "");
+    return [hash || b.height + "/" + b.address, [Math.floor(b.time), b.height, ST[b.result], b.address, hash]];
+  };
+  let logMap = null;
+  {
+    const file = path.join(dir, "ironpool-blocklog.json"), old = load(file), map = new Map();
+    if (old) old.items.forEach(([t, h, st, ai, hash]) => map.set(hash || h + "/" + old.addrs[ai], [t, h, st, old.addrs[ai], hash]));
+    const items = await read("blocks", !old, 4, f);
+    for (const b of items) { const r = blockRec(b); if (r) map.set(r[0], r[1]); }
+    logMap = map;
+    const body = blockLogBody(map);
+    if (!old || JSON.stringify({ v: 1, addrs: old.addrs, items: old.items }) !== body) fs.writeFileSync(file, body);
+    m.poolsite.blocklog = { file: "ironpool-blocklog.json", count: map.size, bytes: Buffer.byteLength(body), hash: sha12(body) };
+    console.log("block log: " + map.size + " blocks, all results");
+  }
+
+  // once a week (or when asked): read the pool site's whole history again and compare it with our copy. The pool site wins.
+  {
+    const vf = path.join(dir, "ironpool-verify.json"), ov = load(vf);
+    if (process.env.IP_VERIFY || !ov || now - (ov.at || 0) > 7 * 86400) {
+      const theirB = new Map(), theirP = new Map();
+      for (const b of await read("blocks", true, 0, f)) { const r = blockRec(b); if (r) theirB.set(r[0], r[1]); }
+      for (const p of await read("payments", true, 0, f)) if (p && typeof p.txid === "string" && typeof p.time === "number" && Array.isArray(p.recipients)) theirP.set(p.txid, [p.time, p.recipients.filter(r => r && r.address && typeof r.amount === "number").map(r => [r.address, r.amount])]);
+      const cmp = (ours, theirs, same) => {
+        let missing = 0, extra = 0, changed = 0; const ex = [];
+        for (const [k, v] of theirs) { const o = ours.get(k); if (!o) { missing++; if (ex.length < 5) ex.push("missing " + k.slice(0, 16)); } else if (!same(o, v)) { changed++; if (ex.length < 5) ex.push("differs " + k.slice(0, 16)); } }
+        for (const k of ours.keys()) if (!theirs.has(k)) { extra++; if (ex.length < 5) ex.push("extra " + k.slice(0, 16)); }
+        return { ours: ours.size, theirs: theirs.size, missing, extra, changed, examples: ex };
+      };
+      const rb = cmp(logMap, theirB, (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3]);
+      const rp = cmp(payMap, theirP, (a, b) => a[0] === b[0] && JSON.stringify(a[1]) === JSON.stringify(b[1]));
+      const ok = !(rb.missing || rb.extra || rb.changed || rp.missing || rp.extra || rp.changed);
+      // where the pool site disagrees, its version wins; things only we have are kept (and counted as "extra" in the report)
+      if (rb.missing || rb.changed) { const mm = new Map([...logMap, ...theirB]), bb = blockLogBody(mm); fs.writeFileSync(path.join(dir, "ironpool-blocklog.json"), bb); m.poolsite.blocklog = { file: "ironpool-blocklog.json", count: mm.size, bytes: Buffer.byteLength(bb), hash: sha12(bb) }; }
+      if (rp.missing || rp.changed) {
+        const mm = new Map([...payMap, ...theirP]);
+        const addrs = [], idx = new Map(), ai = a => { let i = idx.get(a); if (i === undefined) { i = addrs.length; addrs.push(a); idx.set(a, i); } return i; };
+        const rows = [...mm.entries()].sort((a, b) => a[1][0] - b[1][0]).map(([id, v]) => [id, v[0], v[1].map(([a, x]) => [ai(a), x])]);
+        const pb = JSON.stringify({ v: 1, addrs, items: rows });
+        fs.writeFileSync(path.join(dir, "ironpool-pays.json"), pb);
+        m.poolsite.pays = { file: "ironpool-pays.json", count: rows.length, bytes: Buffer.byteLength(pb), hash: sha12(pb) };
+      }
+      const out = { v: 1, at: now, ok, blocks: rb, pays: rp };
+      const body = JSON.stringify(out);
+      fs.writeFileSync(vf, body);
+      m.poolsite.verify = { file: "ironpool-verify.json", at: now, ok, bytes: Buffer.byteLength(body), hash: sha12(body) };
+      console.log("IronPool weekly check: " + (ok ? "our copy matches" : "DIFFERENCES FOUND (missing or changed ones fixed, extra ones kept)") + "; blocks " + JSON.stringify(rb) + "; payments " + JSON.stringify(rp));
+    } else console.log("IronPool weekly check: next one in " + Math.round((7 * 86400 - (now - ov.at)) / 3600) + " hours (last " + (ov.ok ? "matched" : "found differences") + ")");
   }
   // each miner's pool details (pending balance, shares, total paid): the pool now pays from the chain, so these barely change.
   // Read once a day, for every address the pool has paid or credited.
