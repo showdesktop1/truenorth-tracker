@@ -59,6 +59,10 @@ jobs:
         if: steps.due.outputs.pools == 'yes'
         continue-on-error: true
         run: node collector/poolsite.js --data data
+      - name: Look at IronPool CSV downloads
+        if: steps.due.outputs.pools == 'yes'
+        continue-on-error: true
+        run: node collector/ip-csv-probe.js
       - name: Read the Polarka and AriaPool websites
         if: steps.due.outputs.pools == 'yes'
         continue-on-error: true
