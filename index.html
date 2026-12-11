@@ -1131,7 +1131,7 @@ let IPX={t:0,m:{}};
 function ipExtra(){
   if(Date.now()-IPX.t<2000)return IPX.m;
   const m={},cut=Date.now()/1000-7*86400,seen=S.blocks.seen,A=S.blocks.addrs;
-  Object.entries(IPC.m).forEach(([h,outs])=>{if(!Array.isArray(outs))return;const b=seen[h],cr=b?A[b[0]]:null,i=IPC.i[h],t=i?i[1]:0;
+  Object.entries(IPC.m).forEach(([h,outs])=>{if(!Array.isArray(outs)||notIronTag(Number(h)))return;const b=seen[h],cr=b?A[b[0]]:null,i=IPC.i[h],t=i?i[1]:0;
     new Set(outs.map(x=>x[0])).forEach(a=>{if(a===cr)return;const o=m[a]||(m[a]={w:0,a:0});o.a++;if(t>=cut)o.w++})});
   IPX={t:Date.now(),m};return m}
 function metricsFrom(a,r,BS,R){
@@ -1442,6 +1442,8 @@ async function jget(url,o){
 let CHI=null,CHT=null,CHB=null;const CHF={t:0,tip:0,p:null};
 const tagHex=t=>[...new TextEncoder().encode(t||"")].map(b=>b.toString(16).padStart(2,"0")).join("");
 const tagKnown=h=>!!CHT&&h>0&&h<=CHT.tip;
+// a block the chain copy tags as another pool's (NorthP2Pool and so on) is not an IronPool block, whatever the pool site lists
+const notIronTag=h=>{try{if(!tagKnown(h))return false;const t=CHT.tags[h];return !!t&&!/ironpool/i.test(t)}catch(e){return false}};
 function chainFresh(){
   if(!CH)return Promise.resolve(false);
   if(typeof LB!=="undefined"&&LB&&typeof LB.height==="number"&&typeof lbLast!=="undefined"&&Date.now()-lbLast<300000)return Promise.resolve(LB.height-CH.tip<=30);
@@ -2295,7 +2297,7 @@ async function p2FetchOuts(P,h){
 const blMinerKey=r=>{const a=r.type==="address"||r.type==="ironpool"?r.who:(blMiner(r)||(poolInfo(r.who)&&poolInfo(r.who).addr)||null);return a?(nickOf(a)||a).toLowerCase():String(r.who||"").toLowerCase()};
 function blPoolBlocks(pool){
   const nm=pool.toLowerCase(),out=BL.rows.filter(r=>r.type!=="address"&&String(r.who||"").toLowerCase()===nm),have=new Set(out.map(r=>r.h));
-  if(nm==="ironpool"){const A=S.blocks.addrs;Object.entries(S.blocks.seen).forEach(([h,b])=>{const a=A[b[0]];if(a&&!have.has(Number(h)))out.push({h:Number(h),t:b[1]*1000,who:a,type:"ironpool"})})}
+  if(nm==="ironpool"){const A=S.blocks.addrs;Object.entries(S.blocks.seen).forEach(([h,b])=>{const a=A[b[0]];if(a&&!have.has(Number(h))&&!notIronTag(Number(h)))out.push({h:Number(h),t:b[1]*1000,who:a,type:"ironpool"})})}
   return out.sort((x,y)=>y.h-x.h)}
 function blPoolFill(){
   const sel=$("blkpool"),v=sel.value,names=[...new Set([...(S.pools||[]).map(p=>p.name),...(S.p2pPools||[]).map(p=>p.name)].filter(Boolean))];
@@ -2611,7 +2613,7 @@ function ptSoloMap(){
 const ptN=(v,f)=>`<td class="n">${typeof v==="number"?esc(f(v)):"\u2013"}</td>`;
 const ptCell=(a,pool)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">${addrCell(a,{sc:"r",key:a,noMove:true})}${(S.poolwatch[pool]||[]).includes(a)?`<button class="x" data-ptx="${esc(pool+"|"+a)}" aria-label="Remove address from this list">\u2715</button>`:""}</div>`;
 /* NORTH paid straight from a coinbase by IronPool, per address, from the blocks that have been read */
-function ipAgg(){const o={};Object.entries(IPC.m).forEach(([h,outs])=>{if(!Array.isArray(outs))return;const i=IPC.i[h],t=i?i[1]*1000:undefined,id=i?i[0]:undefined;
+function ipAgg(){const o={};Object.entries(IPC.m).forEach(([h,outs])=>{if(!Array.isArray(outs)||notIronTag(Number(h)))return;const i=IPC.i[h],t=i?i[1]*1000:undefined,id=i?i[0]:undefined;
   outs.forEach(([a,v])=>{const r=o[a]||(o[a]=[0,0,undefined,undefined,undefined,undefined]);r[0]++;r[1]=r8(r[1]+v);
     if(t!==undefined){if(r[2]===undefined||t<r[2]){r[2]=t;r[5]=id}if(r[3]===undefined||t>r[3]){r[3]=t;r[4]=id}}})});return o}
 /* only addresses that received NORTH from the pool: payouts from its main address and, for NorthP2Pool and IronPool, block rewards paid in a coinbase */
