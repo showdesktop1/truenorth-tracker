@@ -2816,7 +2816,7 @@ function renderPoolsInto(el,IPO,ONLY){
     const body=rows.map(r=>r.grp?grpHtml(r):(()=>{const c=calc(r);
       const cells=GO.map(g=>GD[g].hid?ph(g):GD[g].L.map(u=>u.b(r,c)).join("")).join("");
       return `<tr${tint(GC[r.a])}><td>${ptCell(r.a,k)}</td>${cells}</tr>`})()).join("");
-    const PV=poolV(Object.assign({},poolFind(P.name),{addr:P.addr||undefined})),PD=((S.poolinfo||{})[String(P.name||"").toLowerCase().trim()]||{}).desc,info=`${sideBySide(PV.addr,`<table class="dense" style="width:100%"><tbody>${popRows("pool",PV,false)}</tbody></table>`,siteTable(Object.assign({},poolFind(P.name),{addr:P.addr||undefined}),false,true))}`;
+    const PF=Object.assign({},poolFind(P.name),{addr:P.addr||undefined}),PV=poolV(PF),PD=((S.poolinfo||{})[String(P.name||"").toLowerCase().trim()]||{}).desc,PED=!!(IS_OWNER&&el.closest&&el.closest("section.unlocked")),info=`${sideBySide(PV.addr,`<table class="dense" style="width:100%"><tbody>${popRows("pool",PV,PED)}</tbody></table>`,siteTable(PF,PED))}${PED?popBar(true).replace('<button class="ghost" type="button" id="ppEdit">Done Editing</button>',"").replace("id=\"ppDefault\"","id=\"ppDefault\" data-ptdef=\"1\""):""}`;
     const chk=(w,l)=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0 16px 0 0;font-size:.85rem"><input type="checkbox" data-pthide="${esc(k)}|${w}"${h[w]?" checked":""} style="width:auto;margin:0">${l}</label>`;
     const LL=TX.by[P.addr],sub=`${fmt(list.length,0)} address${list.length===1?"":"es"}${D?(P.p2p?` from ${fmt(D.done.length,0)} blocks found by this pool`:` from ${fmt(D.done.length,0)} payout transactions`):""}${LL&&!LL.err&&LL.count>LL.ids.length?` \u00b7 the explorer lists ${fmt(LL.ids.length,0)} of ${fmt(LL.count,0)} transactions of this address`:""}${view.length!==list.length?` \u00b7 ${fmt(view.length,0)} shown`:""}`;
     const hk="panel:pools|pool:"+k,hid=!!(S.layout.pubhide||{})[hk],pcl=hid?"panel pubhidden":"panel";
@@ -2836,9 +2836,13 @@ function loadPoolsTab(){renderPoolsTab();return Promise.resolve()}
 loadPoolStats();setInterval(loadPoolStats,120000);
 PTL("submit",e=>{
   const f=e.target.closest("[data-ptform]");if(!f)return;e.preventDefault();if(ptAdd(f.dataset.ptform,f.elements.list.value,f.querySelector("small")))f.elements.list.value=""});
-PTL("change",e=>{const c=e.target.closest&&e.target.closest("[data-pthide]");if(!c)return;
+PTL("change",e=>{const ph=e.target.closest&&e.target.closest("[data-pph]");if(ph&&IS_OWNER){const kk=ph.dataset.ppk,L=popLayout(kk);L.hide[ph.dataset.pph]=!ph.checked;S.layout[POPDEF[kk].key]={order:L.order,hide:L.hide};save();renderPoolsTab();return}
+const c=e.target.closest&&e.target.closest("[data-pthide]");if(!c)return;
   const v=c.dataset.pthide,i=v.indexOf("|"),k=v.slice(0,i),w=v.slice(i+1);S.layout.pthide=S.layout.pthide||{};const h=S.layout.pthide[k]=S.layout.pthide[k]||{};h[w]=c.checked;PTPG[k]=1;save();renderPoolsTab()});
 PTL("click",async e=>{
+  if(IS_OWNER){const t=e.target.closest("button");
+    if(t&&t.dataset.ppm){const kk=t.dataset.ppk,[key,dd]=t.dataset.ppm.split(":"),L=popLayout(kk),o=L.order,i=o.indexOf(key),j=i+Number(dd);if(i>=0&&j>=0&&j<o.length){[o[i],o[j]]=[o[j],o[i]];S.layout[POPDEF[kk].key]={order:o,hide:L.hide};save();renderPoolsTab()}return}
+    if(t&&t.dataset.ptdef){const m=t.parentElement.querySelector("#ppEditMsg");m.textContent="Saving\u2026";let r=await window.publishPop({v:2,pool:popLayout("pool"),addr:popLayout("addr"),site:popLayout("site")});if(!r){const q=await window.publishData(true);if(q&&q!=="Published \u2713")r=q}m.textContent=r||"Saved as the default for everyone \u2713";return}}
   const ig=e.target.closest("[data-ipgo]");if(ig){e.preventDefault();ipGo(ig.dataset.ipgo);return}
   const fb=e.target.closest("[data-p2find]");if(fb){mnRender();$("mnpool").value="p2p:"+fb.dataset.p2find;mnRead();return}
   const gm=e.target.closest("[data-ptgm]");
