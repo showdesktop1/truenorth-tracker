@@ -3264,7 +3264,7 @@ function popRows(kind,V,editing){
     h+=editing?`<tr${off?' style="opacity:.55"':""}><td><span class="ud"><button class="ghost" type="button" data-ppk="${kind}" data-ppm="${key}:-1" aria-label="Move up">\u25b2</button><button class="ghost" type="button" data-ppk="${kind}" data-ppm="${key}:1" aria-label="Move down">\u25bc</button></span> <b>${lab}</b></td><td>${val}</td><td><label style="margin:0;flex-direction:row;gap:4px;align-items:center"><input type="checkbox" data-ppk="${kind}" data-pph="${key}"${off?"":" checked"} style="width:auto"> Show</label></td></tr>`
       :`<tr><td><b>${lab}</b></td><td>${val}</td></tr>`});
   return h}
-const popBar=editing=>IS_OWNER?`<div class="owner-only" style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="ghost" type="button" id="ppEdit">${editing?"Done Editing":"Edit Table Layout"}</button>${editing?'<button class="btn" type="button" id="ppDefault">Save as Default for Everyone</button>':""}<small id="ppEditMsg"></small></div>`:"";
+const popBar=editing=>IS_OWNER&&document.querySelector("main > section.unlocked")?`<div class="owner-only" style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="ghost" type="button" id="ppEdit">${editing?"Done Editing":"Edit Table Layout"}</button>${editing?'<button class="btn" type="button" id="ppDefault">Save as Default for Everyone</button>':""}<small id="ppEditMsg"></small></div>`:"";
 function popWire(card,kind,st,info){
   card.addEventListener("click",async e=>{
     if(!IS_OWNER)return;const t=e.target.closest("button");if(!t)return;
