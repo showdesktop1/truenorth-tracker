@@ -139,7 +139,7 @@ async function run(dir, f) {
   // once a week (or when asked): read the pool site's whole history again and compare it with our copy. The pool site wins.
   {
     const vf = path.join(dir, "ironpool-verify.json"), ov = load(vf);
-    if (process.env.IP_VERIFY || !ov || now - (ov.at || 0) > 7 * 86400) {
+    if (process.env.IP_VERIFY || !ov || now - (ov.at || 0) > 7 * 86400 || (!ov.ok && now - (ov.at || 0) > 600)) { // after a failed check, look again after 10 minutes, then at most hourly is not needed: a clean check waits a week
       const theirB = new Map(), theirP = new Map();
       for (const b of await read("blocks", true, 0, f)) { const r = blockRec(b); if (r) theirB.set(r[0], r[1]); }
       for (const p of await read("payments", true, 0, f)) if (p && typeof p.txid === "string" && typeof p.time === "number" && Array.isArray(p.recipients)) theirP.set(p.txid, [Math.floor(p.time), p.recipients.filter(r => r && r.address && typeof r.amount === "number").map(r => [r.address, r.amount])]);
