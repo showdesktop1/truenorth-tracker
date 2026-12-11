@@ -253,7 +253,8 @@ button[data-blx],button[data-ipx]{align-self:flex-start}
 <section id="ironpool">
   <div class="panel">
     <h2>IronPool</h2>
-    <div class="row" style="gap:8px;margin:0 0 10px"><button class="ghost" type="button" data-ipsub="pool">IronPool</button><button class="ghost" type="button" data-ipsub="blocks">Blocks</button><button class="ghost" type="button" data-ipsub="pays">Payments</button></div>
+    <div id="ipinfo"></div>
+    <div class="row" style="gap:8px;margin:10px 0"><button class="ghost" type="button" data-ipsub="pool">Miners</button><button class="ghost" type="button" data-ipsub="blocks">Blocks</button><button class="ghost" type="button" data-ipsub="pays">Payments</button></div>
     <div id="ipchk" class="calstat"></div>
     <div id="ipsub-pool"><div id="ipptpanels"></div></div>
     <div id="ipsub-blocks" hidden>
@@ -2695,6 +2696,7 @@ const PTCU={};
 const PTL=(ev,fn)=>["ptpanels","ipptpanels"].forEach(i=>$(i).addEventListener(ev,fn));
 function renderPoolsTab(){renderPoolsInto($("ptpanels"),false);if($("ipptpanels")&&$("ironpool").classList.contains("on"))renderPoolsInto($("ipptpanels"),true)}
 function renderPoolsInto(el,IPO){
+  let IPINFO="";
   if(!el)return;
   try{loadAriaBlocks()}catch(e){}
   const ae=document.activeElement;if(ae&&el.contains(ae)&&((ae.tagName==="INPUT"&&ae.type!=="checkbox")||ae.tagName==="TEXTAREA"))return;
@@ -2804,12 +2806,14 @@ function renderPoolsInto(el,IPO){
     const chk=(w,l)=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0 16px 0 0;font-size:.85rem"><input type="checkbox" data-pthide="${esc(k)}|${w}"${h[w]?" checked":""} style="width:auto;margin:0">${l}</label>`;
     const LL=TX.by[P.addr],sub=`${fmt(list.length,0)} address${list.length===1?"":"es"}${D?(P.p2p?` from ${fmt(D.done.length,0)} blocks found by this pool`:` from ${fmt(D.done.length,0)} payout transactions`):""}${LL&&!LL.err&&LL.count>LL.ids.length?` \u00b7 the explorer lists ${fmt(LL.ids.length,0)} of ${fmt(LL.count,0)} transactions of this address`:""}${view.length!==list.length?` \u00b7 ${fmt(view.length,0)} shown`:""}`;
     const hk="panel:pools|pool:"+k,hid=!!(S.layout.pubhide||{})[hk],pcl=hid?"panel pubhidden":"panel";
-    const head=`<div style="display:flex;align-items:center;gap:8px"><button class="ghost" data-ptcol="${esc(k)}" aria-label="Show or hide this pool">${collapsed?"\u25b8":"\u25be"}</button><span class="ud owner-only lay"><button class="ghost" data-ptmv="${esc(k)}|-1"${FK.indexOf(k)===0?" disabled":""} aria-label="Move up">\u25b2</button><button class="ghost" data-ptmv="${esc(k)}|1"${FK.indexOf(k)===FK.length-1?" disabled":""} aria-label="Move down">\u25bc</button></span><span class="lay owner-only"><button class="ghost" data-ho="${esc(hk)}" title="Hide this section from other people" aria-label="Hide this section from other people" aria-pressed="${hid}">${hid?"\u{1F648}":"\u{1F441}"}</button></span><h2 style="margin:0;flex:1">${poolNameLink(P.name,P.name)}</h2></div>${PD?`<p style="margin:4px 0 6px 38px;white-space:pre-wrap">${esc(PD)}</p>`:""}${collapsed?"":`<p style="margin:2px 0 8px"><small style="color:var(--muted)">${sub}</small></p>`}`;
+    const descP=PD?`<p style="margin:4px 0 6px 38px;white-space:pre-wrap">${esc(PD)}</p>`:"",subP=collapsed?"":`<p style="margin:2px 0 8px"><small style="color:var(--muted)">${sub}</small></p>`;
+    const head=`<div style="display:flex;align-items:center;gap:8px"><button class="ghost" data-ptcol="${esc(k)}" aria-label="Show or hide this pool">${collapsed?"\u25b8":"\u25be"}</button><span class="ud owner-only lay"><button class="ghost" data-ptmv="${esc(k)}|-1"${FK.indexOf(k)===0?" disabled":""} aria-label="Move up">\u25b2</button><button class="ghost" data-ptmv="${esc(k)}|1"${FK.indexOf(k)===FK.length-1?" disabled":""} aria-label="Move down">\u25bc</button></span><span class="lay owner-only"><button class="ghost" data-ho="${esc(hk)}" title="Hide this section from other people" aria-label="Hide this section from other people" aria-pressed="${hid}">${hid?"\u{1F648}":"\u{1F441}"}</button></span><h2 style="margin:0;flex:1">${poolNameLink(P.name,P.name)}</h2></div>${descP}${subP}`;
     if(collapsed)return `<div class="${pcl}">${head}</div>`;
     const table=list.length?`<p style="margin:0 0 8px">${chk("zero","Hide Zero Balance")}${chk("one","Hide 1 Payment or Less")}</p>${view.length?`${pagerHtml("pt|"+k,pg,pages,ps,disp.length)}<div class="scroll"><table class="dense"><thead><tr>${th("a","Address","","Sorts by nickname first when an address has one, then by address.",' rowspan="3"')}${GO.map(gh).join("")}</tr><tr>${GO.map(g=>GD[g].hid?"":GD[g].L.map(u=>u.h2).join("")).join("")}</tr><tr>${GO.map(g=>GD[g].hid?"":GD[g].L.map(u=>u.h3||"").join("")).join("")}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total (${fmt(view.length,0)})${sb.n<view.length?` <small>balances read for ${fmt(sb.n,0)}</small>`:""}</td>${GO.map(g=>GD[g].hid?ph(g):GD[g].L.map(u=>u.f()).join("")).join("")}</tr></tfoot></table></div>${pagerHtml("pt|"+k,pg,pages,ps,disp.length)}`:'<p class="empty">Every address is hidden by the filters above.</p>'}`:`<p class="empty">No addresses yet. Press Find Pool Addresses${P.p2p?"":" above, or read this pool's payouts on the Transactions tab"}.</p>`;
+    if(IPO){IPINFO=descP.replace(" 38px;"," 0;")+info;return `<div class="${pcl}">${subP.replace("margin:2px 0 8px","margin:2px 0 8px")}${table}</div>`}
     return `<div class="${pcl}">${head}${info}${table}</div>`});
   if(!IPO&&ptFindHere())cards.splice(Math.min(ptFull().indexOf("__find"),cards.length),0,'<div id="mnslot"></div>');
-  el.innerHTML=cards.join("")+pend;if(!IPO)ptPlaceFind();
+  el.innerHTML=cards.join("")+pend;if(IPO){const ii=$("ipinfo");if(ii)ii.innerHTML=IPINFO}if(!IPO)ptPlaceFind();
   if(want.length){want.forEach(a=>PTB.add(a));loadBalances(false,want).then(()=>want.forEach(a=>PTB.delete(a)))}
   if(!IPO){try{mnRender()}catch(e){}}}
 function loadPoolsTab(){renderPoolsTab();return Promise.resolve()}
