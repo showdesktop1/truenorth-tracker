@@ -155,7 +155,7 @@ button[data-blx],button[data-ipx]{align-self:flex-start}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v163</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v164</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -2730,7 +2730,11 @@ function renderPoolsInto(el,IPO,ONLY){
   const need=a=>{if((!ADB[a]||Date.now()-(ADB[a].at||0)>300000)&&!PTB.has(a)&&!want.includes(a))want.push(a)};
   pools.forEach(P=>{if(P.addr)need(P.addr)});
   const adv=(a,f)=>ADB[a]&&typeof ADB[a][f]==="number"?ADB[a][f]:undefined;
-  const tcell=(t,id)=>`<td>${typeof t==="number"?(id?xlink(base+"/tx/"+id,fmtTsS(t)):esc(fmtTsS(t))):"\u2013"}</td>`;
+  const SPLIT=!!(ONLY||(IPO&&tsHolds())),
+    tcell=(t,id)=>{if(typeof t!=="number")return"<td>\u2013</td>";
+      if(!SPLIT)return`<td>${id?xlink(base+"/tx/"+id,fmtTsS(t)):esc(fmtTsS(t))}</td>`;
+      const f=fmtTsS(t),inner=`${esc(f.slice(0,10))}<br>${esc(f.slice(11))}`;
+      return`<td>${id?`<a href="${esc(safeUrl(base+"/tx/"+id))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">${inner}</a>`:inner}</td>`};
   const FK=ptFull(),cards=pools.map((P,pi)=>{
     const k=keys[pi],ps=(S.layout.ptpage||{})[k]||pageSize(),h=(S.layout.pthide||{})[k]||{},collapsed=ONLY?false:!!(S.layout.ptcol||{})[k],sl=msList((S.layout.ptsort||{})[k]);
     IPK=psKind(P)==="ariapool"?"ariapool":null;IPB=isIronPool(P)?blockStats():null;IPAB=IPK==="ariapool"?ariaBlockMap():null;IPH=!!(S.layout.pubhide||{})["panel:pools|pool:"+k+"|live"];const LVB=!!(IPB||IPAB),pcl2=IPH?" pubhidden":"";const ibOf=a=>IPB?((IPB[a]||{}).a||0):IPAB?ariaBlocksOf(a):0;const PSK=psKind(P),IRON=isIronPool(P)||PSK==="ariapool",list=ptList(P),D=P.p2p?P2P.data[P.name]:MN.data[P.addr],M=ADB[P.addr]||{},mv=v=>typeof v==="number"?esc(nf(v)):"\u2013";
