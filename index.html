@@ -191,7 +191,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v178</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v179</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -292,7 +292,6 @@ dialog .row button{flex:1}
     <h2 id="iptitle">IronPool</h2>
     <div id="iphead"><div id="ipdesc"></div>
     <div id="ipline"></div>
-    <div id="ipchk" class="calstat"></div>
     <div id="ipinfo"></div></div>
     <div id="ipbtns" class="row" style="gap:8px;margin:10px 0;align-items:center"></div>
     <div id="ipsub-pool"><div id="ipptpanels"></div></div>
@@ -305,6 +304,7 @@ dialog .row button{flex:1}
       <div id="ippbody"></div>
     </div>
     <p><small>Blocks and payments here come only from ironpoolmining.com, kept as our own copy that is topped up every few minutes and checked against the pool site's full history once a week.</small></p>
+    <div id="ipchk" class="calstat"></div>
   </div>
 </div>
 <section id="testing">
