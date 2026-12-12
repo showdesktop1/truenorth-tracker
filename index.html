@@ -156,7 +156,7 @@ button[data-blx],button[data-ipx]{align-self:flex-start}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v169</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v170</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -2824,7 +2824,9 @@ function renderPoolsInto(el,IPO,ONLY){
     const gdef=["live","part","chain","site"].filter(g=>GD[g]),gsv=(PCo.gv===2?PCo.groups||[]:[]).filter(g=>GD[g]),GO=gsv.slice();gdef.forEach((g,i)=>{if(!GO.includes(g)){const at=i?GO.indexOf(gdef[i-1]):-1;GO.splice(at+1,0,g)}});PTCU[k+"|groups"]=GO;
     GO.forEach(g=>{const d=GD[g];d.L=ordU(g,d.U);d.n=colN(d.L)});
     const gmv=g=>`<span class="lay" style="white-space:nowrap"><button class="ghost" type="button" data-ptgm="${esc(k)}|${g}|-1" title="Move this group left" aria-label="Move this group left">\u25c0</button><button class="ghost" type="button" data-ptgm="${esc(k)}|${g}|1" title="Move this group right" aria-label="Move this group right">\u25b6</button></span>`;
-    const gh=g=>{const d=GD[g];return `<th class="grp${d.cls}" ${d.hid?'rowspan="3"':`colspan="${d.n}"`} style="text-align:center" title="${esc(d.tip)}">${d.t} <button class="ghost" type="button" data-ptgrp="${esc(k)}|${g}" aria-pressed="${d.hid}" title="${d.hid?"Show":"Hide"} ${d.t}" aria-label="${d.hid?"Show":"Hide"} ${d.t}">${d.hid?"\u25b8":"\u25be"}</button>${d.x||""}${gmv(g)}${d.hid?"":chips(g,d.U)}</th>`};
+    const gh=g=>{const d=GD[g];
+      if(SPLIT&&d.hid){const bt=`<button class="ghost" type="button" data-ptgrp="${esc(k)}|${g}" aria-pressed="true" title="Show ${d.t}" aria-label="Show ${d.t}">\u25b8</button>`;return `<th class="grp${d.cls}" rowspan="3" style="text-align:center" title="${esc(d.tip)}">${bt}<br>${d.t.split(" ").map(esc).join("<br>")}${d.x||""}${gmv(g)}</th>`}
+      return `<th class="grp${d.cls}" ${d.hid?'rowspan="3"':`colspan="${d.n}"`} style="text-align:center" title="${esc(d.tip)}">${d.t} <button class="ghost" type="button" data-ptgrp="${esc(k)}|${g}" aria-pressed="${d.hid}" title="${d.hid?"Show":"Hide"} ${d.t}" aria-label="${d.hid?"Show":"Hide"} ${d.t}">${d.hid?"\u25b8":"\u25be"}</button>${d.x||""}${gmv(g)}${d.hid?"":chips(g,d.U)}</th>`};
     const ph=g=>`<td${GD[g].cls?` class="${GD[g].cls.trim()}"`:""}></td>`;
     const grpHtml=r=>{const v=r.vals;
       const tip=r.mem.map(m=>shortA(m.a)+(S.nicks[m.a]?"  "+S.nicks[m.a]:"")).join("\n");
