@@ -155,7 +155,7 @@ button[data-blx],button[data-ipx]{align-self:flex-start}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v164</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v165</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -272,11 +272,14 @@ button[data-blx],button[data-ipx]{align-self:flex-start}
   </div>
 </div>
 <section id="testing">
+  <div class="panel">
+    <h2>Testing</h2>
+    <p><small>Testing: one section with a button for each pool, in place of the separate pool sections. In edit mode the arrows next to each button move it.</small></p>
+  </div>
   <div class="panel" id="tspanel">
     <h2>Pools</h2>
     <div id="tshead" style="position:sticky;top:0;z-index:40;background:var(--surface);padding:6px 0 8px;margin:0 0 8px;border-bottom:1px solid var(--line)"><div id="tsbtns" class="row" style="gap:8px;align-items:center"></div><div id="tssubs" class="row" style="gap:8px;align-items:center;margin-top:8px"></div></div>
     <div id="tscontent"></div>
-    <p><small>Testing: one section with a button for each pool, in place of the separate pool sections. In edit mode the arrows next to each button move it.</small></p>
   </div>
 </section>
 <section id="blocks">
