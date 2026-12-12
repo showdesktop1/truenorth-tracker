@@ -191,7 +191,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v172</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v173</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -900,7 +900,7 @@ const addrTabs=a=>` <a href="#" data-blk="${esc(a)}" class="tabl" title="Show th
 const groupTag=a=>{const g=(S.agroups||[]).find(x=>x.addrs.includes(a)),n=[];if(g)n.push(g.name||"Group");(S.wgroups||[]).forEach(w=>{if((w.addrs||[]).includes(a)&&w.name&&!n.includes(w.name))n.push(w.name)});if(!n.length)return"";return` <small style="color:var(--muted)"${g&&g.note?` class="tipt" tabindex="0" data-tip="${esc(g.note)}"`:""}>(${esc(n.join(", "))})</small>`};
 function addrLink(a,o){
   if(a.length<=16)return esc(a);
-  return `<a href="#" data-aipop="${esc(a)}" title="${esc(a)}. Click for details" style="color:var(--accent)">${esc(a.slice(0,7)+"..."+a.slice(-6))}</a>`+addrTabs(a)+(o&&o.plain?"":nickTag(a)+(o&&o.nogroup?"":groupTag(a)))}
+  return `<a href="#" data-aipop="${esc(a)}" title="${esc(a)}. Click for details" style="color:var(--accent)">${esc(a.slice(0,7)+"..."+a.slice(-6))}</a>`+(o&&o.br?"<br>":"")+addrTabs(a)+(o&&o.plain?"":nickTag(a)+(o&&o.nogroup?"":groupTag(a)))}
 const niceUrl=u=>u.replace(/^https?:\/\/(www\.)?/i,"").replace(/\/+$/,"");
 function tg(k){return `<button class="ghost" data-t="${esc(k)}" aria-label="Show or hide">${S.layout.hide[k]?"▸":"▾"}</button>`}
 function arrUD(k,x,extra=""){return `<span class="ud${k==="addr"?"":" owner-only lay"}"><button class="ghost" data-mv="${k}:${x}:-1${extra}" aria-label="Move earlier">\u25b2</button><button class="ghost" data-mv="${k}:${x}:1${extra}" aria-label="Move later">\u25bc</button></span>`}
@@ -1273,7 +1273,7 @@ function addrCell(a,o){
   const nt=note?` class="tipt" tabindex="0" data-tip="${esc(note)}"`:"";
   const nm0=n?`<b${nt}>${esc(n)}</b>`:`<span${nt} style="color:var(--muted)">No nickname</span>`;
   const nm=G?nm0:`<a href="#" data-aipop="${esc(a)}" style="color:inherit;text-decoration:none" title="Click to edit the nickname and notes">${nm0}</a>`;
-  const l2=G?`<small class="tipt" tabindex="0" data-tip="${esc(G.addrs.map(x=>shortA(x)+(nickOf(x)?"  "+nickOf(x):"")).join("\n"))}">${G.addrs.length} address${G.addrs.length===1?"":"es"}</small>`:`<small>${addrLink(a,{plain:1})}${o.note?" \u00b7 "+esc(o.note):""}${groupTag(a)}</small>`;
+  const l2=G?`<small class="tipt" tabindex="0" data-tip="${esc(G.addrs.map(x=>shortA(x)+(nickOf(x)?"  "+nickOf(x):"")).join("\n"))}">${G.addrs.length} address${G.addrs.length===1?"":"es"}</small>`:`<small>${addrLink(a,{plain:1,br:o.br})}${o.note?" \u00b7 "+esc(o.note):""}${groupTag(a)}</small>`;
   return `<div class="ac">${o.noMove?"":`<span class="ud"><button class="ghost"${o.lock?' disabled title="Click the sorted heading until the arrow disappears to move rows"':""} data-${o.mva}="${esc(o.mvk)}-1" aria-label="Move earlier">\u25b2</button><button class="ghost"${o.lock?" disabled":""} data-${o.mva}="${esc(o.mvk)}1" aria-label="Move later">\u25bc</button></span>`}<span class="at">${nm}<br>${l2}</span></div>`}
 const isPoolAddr=a=>poolList.addrs.includes(a)||!!(RIGDB[a]&&!RIGDB[a].err);
 const isIronAddr=isPoolAddr;
@@ -2669,7 +2669,7 @@ function ptSoloMap(){
   BL.rows.forEach(r=>{if(r.type==="address"){m.set(r.who,(m.get(r.who)||0)+1);caSeen(r.who,r.t)}else{const k=String(r.who||"").toLowerCase();p.set(k,(p.get(k)||0)+1);if(pa[k])caSeen(pa[k],r.t)}});caTouch();
   PTSM={n:BL.rows.length,m,p};return m}
 const ptN=(v,f)=>`<td class="n">${typeof v==="number"?esc(f(v)):"\u2013"}</td>`;
-const ptCell=(a,pool)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">${addrCell(a,{sc:"r",key:a,noMove:true})}${(S.poolwatch[pool]||[]).includes(a)?`<button class="x" data-ptx="${esc(pool+"|"+a)}" aria-label="Remove address from this list">\u2715</button>`:""}</div>`;
+const ptCell=(a,pool,br)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">${addrCell(a,{sc:"r",key:a,noMove:true,br})}${(S.poolwatch[pool]||[]).includes(a)?`<button class="x" data-ptx="${esc(pool+"|"+a)}" aria-label="Remove address from this list">\u2715</button>`:""}</div>`;
 /* NORTH paid straight from a coinbase by IronPool, per address, from the blocks that have been read */
 function ipAgg(){const o={};Object.entries(IPC.m).forEach(([h,outs])=>{if(!Array.isArray(outs)||notIronTag(Number(h)))return;const i=IPC.i[h],t=i?i[1]*1000:undefined,id=i?i[0]:undefined;
   outs.forEach(([a,v])=>{const r=o[a]||(o[a]=[0,0,undefined,undefined,undefined,undefined]);r[0]++;r[1]=r8(r[1]+v);
@@ -2869,7 +2869,7 @@ function renderPoolsInto(el,IPO,ONLY){
       return `<tr${tint(gColor(r.g))} title="${esc(tip)}"><td><b>${esc(r.g.name||"Group")}</b> <small>combined, ${fmt(r.mem.length,0)} addresses</small></td>${cells}</tr>`};
     const body=rows.map(r=>r.grp?grpHtml(r):(()=>{const c=calc(r);
       const cells=GO.map(g=>GD[g].hid?ph(g):GD[g].L.map(u=>u.b(r,c)).join("")).join("");
-      return `<tr${tint(GC[r.a])}><td>${ptCell(r.a,k)}</td>${cells}</tr>`})()).join("");
+      return `<tr${tint(GC[r.a])}><td>${ptCell(r.a,k,SPLIT)}</td>${cells}</tr>`})()).join("");
     const PF=Object.assign({},poolFind(P.name),{addr:P.addr||undefined}),PV=poolV(PF),PD=((S.poolinfo||{})[String(P.name||"").toLowerCase().trim()]||{}).desc,PED=!!(IS_OWNER&&el.closest&&el.closest("section.unlocked")),info=`${sideBySide(PV.addr,`<table class="dense" style="width:100%"><tbody>${popRows("pool",PV,PED,pkOf(PF))}</tbody></table>`,siteTable(PF,PED),PED,pkOf(PF))}${PED?popBar(true).replace('<button class="ghost" type="button" id="ppEdit">Done Editing</button>',"").replace("id=\"ppDefault\"","id=\"ppDefault\" data-ptdef=\"1\""):""}`;
     const chk=(w,l)=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0 16px 0 0;font-size:.85rem"><input type="checkbox" data-pthide="${esc(k)}|${w}"${h[w]?" checked":""} style="width:auto;margin:0">${l}</label>`;
     const LL=TX.by[P.addr],sub=`${fmt(list.length,0)} address${list.length===1?"":"es"}${D?(P.p2p?` from ${fmt(D.done.length,0)} blocks found by this pool`:` from ${fmt(D.done.length,0)} payout transactions`):""}${LL&&!LL.err&&LL.count>LL.ids.length?` \u00b7 the explorer lists ${fmt(LL.ids.length,0)} of ${fmt(LL.count,0)} transactions of this address`:""}${view.length!==list.length?` \u00b7 ${fmt(view.length,0)} shown`:""}`;
