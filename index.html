@@ -192,7 +192,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v182</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v183</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -1349,7 +1349,7 @@ function ownerLock(){
   ["txchain","mnread","mnblocks","mnstop","tgnew","tgold","tgstop","np2go"].forEach(id=>{const e=$(id);if(e)e.classList.add("owner-only")});
   const bm=$("mnbmode");if(bm&&bm.closest("label"))bm.closest("label").classList.add("owner-only");
   const only=new Set(["Backup","Chain Copy","Data Sources","Pools","Add a Link"]);
-  document.querySelectorAll("main > section > .panel").forEach(p=>{const h=p.querySelector("h2");if(h&&only.has(p.dataset.k||h.textContent.trim()))p.classList.add("owner-only")})}
+  document.querySelectorAll("main > section > .panel").forEach(p=>{const h=p.querySelector("h2");if(h&&p.id!=="tspanel"&&only.has(p.dataset.k||h.textContent.trim()))p.classList.add("owner-only")})}
 /* ---- Text edits: while Layout is unlocked the owner can double-click any text to change it. Edits are kept as original text -> new text and published with each tab. ---- */
 const TEREV={};
 const teMap=()=>(S.layout&&S.layout.textedit)||{};
