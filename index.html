@@ -62,6 +62,7 @@ h4{margin:10px 0 6px;font-size:.9rem;color:var(--muted);display:flex;justify-con
 .card{border:1px solid var(--line);border-radius:8px;padding:12px;margin:0 0 14px}
 .mv button{padding:1px 8px;margin-left:4px;font-size:.8rem}
 .panel.collapsed>:not(h2){display:none}
+#tspanel>h2 .mv{display:none}
 dialog{border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:min(420px,90vw)}
 [hidden]{display:none!important}
 th.grp{text-align:center;border-bottom:1px solid var(--line);border-left:1px solid var(--line)}
@@ -191,7 +192,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v181</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v182</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -285,7 +286,11 @@ dialog .row button{flex:1}
       <p><small>Each pool below lists the addresses it has paid. They are added automatically whenever a transaction that the pool's main address sent is read, on the Transactions tab or here. Scan Blocks goes through the chain block by block and reads every transaction. Payouts sent from a pool main address are added to that pool's list even when the explorer's own list for the address is incomplete, and every address in those transactions is added to the All Addresses tab. It remembers how far it got and carries on from there next time, and Stop pauses it. Blocks With Fees only reads blocks that have transactions other than the block reward, which is much faster.<br>Find Pool Addresses reads the pool main addresses' transactions with the same reader and saved details as the Transactions tab (the Group list there has "Pool Main Addresses"), so nothing is read twice.<br>Total Balance is read from the address itself, for the page you are looking at. # of Payments from Pool is the number of payouts counted from the transactions that were read.<br>The explorer gives an address's transactions 1,000 at a time, and these are read page by page until all are loaded. If the explorer stops giving more, only the newest and oldest 1,000 are used and the pool's subtitle says how many of the address's transactions were listed. Some addresses that were paid may not be miners, for example another wallet of the pool.<br>Copy Addresses and Download CSV use the pool chosen above, or every pool if All Pools is chosen.</small></p>
     </details>
   </div>
-  <div id="ptpanels"></div>
+  <div class="panel" id="tspanel">
+    <h2>Pools</h2>
+    <div id="tshead" style="position:sticky;top:0;z-index:40;background:var(--surface);padding:6px 0 8px;margin:0 0 8px;border-bottom:1px solid var(--line)"><div id="tsbtns" class="row" style="gap:8px;align-items:center"></div><div id="tssubs" class="row" style="gap:8px;align-items:center;margin-top:8px"></div></div>
+    <div id="tscontent"></div>
+  </div>
 </section>
 <div id="ipholder" hidden>
   <div class="panel" id="ironpanel">
@@ -310,12 +315,7 @@ dialog .row button{flex:1}
 <section id="testing">
   <div class="panel">
     <h2>Testing</h2>
-    <p><small>Testing: one section with a button for each pool, in place of the separate pool sections. In edit mode the arrows next to each button move it.</small></p>
-  </div>
-  <div class="panel" id="tspanel">
-    <h2>Pools</h2>
-    <div id="tshead" style="position:sticky;top:0;z-index:40;background:var(--surface);padding:6px 0 8px;margin:0 0 8px;border-bottom:1px solid var(--line)"><div id="tsbtns" class="row" style="gap:8px;align-items:center"></div><div id="tssubs" class="row" style="gap:8px;align-items:center;margin-top:8px"></div></div>
-    <div id="tscontent"></div>
+    <p><small>Nothing is being tested right now. The pool section with a button for each pool moved to the Pools tab.</small></p>
   </div>
 </section>
 <section id="blocks">
@@ -468,7 +468,7 @@ if(NEWUSER)document.documentElement.classList.add("newuser");
 const OWNER="showdesktop@gmail.com",SITEK="truenorth-site-v1",OWNK="truenorth-owner-v1";
 function setOwner(on){if(NEWUSER)return;IS_OWNER=!!on;{const nb=document.getElementById("newuserbtn");if(nb)nb.hidden=!on}document.documentElement.classList.toggle("owner",IS_OWNER);try{localStorage.setItem(OWNK,IS_OWNER?"1":"0")}catch(e){}try{if(document.getElementById("tabs"))buildTabs()}catch(e){}}
 // Each tab is published on its own (key "tab:<id>"). Data sources and pools go out together as "data".
-const TABVIEW={links:[],notes:[],testing:["tsorder","ipsorder"],live:["sort","usort","rsort","livecfg"],earnings:[],blocks:["blksort","blxall","pagesize"],txs:["txsort","pagesize"],pools:["ptsort","pthide","ptcol","ptgrp","ptcols","ptpage","pagesize","ipsorder"],addresses:["aasort","aahz","aaf","pagesize"],chain:["tgmin","tgmax","tgslash","tgrand"]};
+const TABVIEW={links:[],notes:[],testing:[],live:["sort","usort","rsort","livecfg"],earnings:[],blocks:["blksort","blxall","pagesize"],txs:["txsort","pagesize"],pools:["tsorder","ptsort","pthide","ptcol","ptgrp","ptcols","ptpage","pagesize","ipsorder"],addresses:["aasort","aahz","aaf","pagesize"],chain:["tgmin","tgmax","tgslash","tgrand"]};
 function tabConfig(id){
   const L=S.layout,pre="panel:"+id+"|",hide={},pubhide={},view={};
   const here=new Set([...document.querySelectorAll("#"+id+" > .panel")].map(x=>x.dataset.hk).filter(Boolean));
@@ -823,9 +823,8 @@ function showTab(id){
   if(id==="earnings"){calMeasure();if(!calBusy&&Date.now()-calLast>300000)calLoad()}
   if(id==="blocks")blShow();
   if(id==="txs")txShow();
-  if(id!=="testing")tsLeave();
+  if(id!=="pools")tsLeave();
   if(id==="pools")renderPoolsTab();
-  if(id==="testing"){tsRender()}
   if(id==="addresses")aaShow();
   if(id==="pools")ipShow();
   if(id==="live"&&S.live.auto&&Date.now()-liveLast>=S.live.mins*60000)refresh(true);
@@ -1455,7 +1454,7 @@ function setupMove(){
   secs.forEach(sec=>{
     [...new Set([...secPanels(sec),...[$("minerspanel")].filter(x=>x&&sec.contains(x))])].forEach(p=>{const h=p.querySelector("h2");if(!h||h.querySelector(":scope > .ud"))return;p.dataset.k=h.textContent.trim();p.dataset.home=sec.id;
       h.style.display="flex";h.style.justifyContent="flex-start";h.style.gap="8px";h.style.alignItems="center";
-      const hk="panel:"+sec.id+"|"+p.dataset.k,off=!!S.layout.hide[hk];p.dataset.hk=hk;
+      const hk="panel:"+sec.id+"|"+p.dataset.k,off=p.id!=="tspanel"&&!!S.layout.hide[hk];p.dataset.hk=hk;
       h.insertAdjacentHTML("afterbegin",`<span class="ud owner-only lay"><button class="ghost" data-m="-1" aria-label="Move section up">▲</button><button class="ghost" data-m="1" aria-label="Move section down">▼</button></span><span class="lay owner-only"><button class="ghost" data-ho="${esc(hk)}" title="Hide this section from other people" aria-label="Hide this section from other people" aria-pressed="${!!(S.layout.pubhide||{})[hk]}">${(S.layout.pubhide||{})[hk]?"\u{1F648}":"\u{1F441}"}</button></span><span class="lay owner-only"><select data-pt="${esc(hk)}" aria-label="Move this section to another tab" style="width:auto;max-width:150px;padding:2px 4px;font-size:.8rem">${moveOpts(sec)}</select></span><span class="mv"><button class="ghost" data-t="${esc(hk)}" aria-label="Show or hide section">${off?"▸":"▾"}</button></span>`);
       if(off)p.classList.add("collapsed");if((S.layout.pubhide||{})[hk])p.classList.add("pubhidden")})});
   // sections moved to another tab
@@ -2750,8 +2749,8 @@ function ipParts(a){const d=ipData(a),live=IPK==="ariapool"?!!d:IPLIVE[a]&&!IPLI
   return{cm:`<td class="${pc}" style="text-align:center">${st}</td>`,hr:`<td class="n${pc}">${esc(hr)}</td>`,ib:bl}}
 function ipCols(a){const p=ipParts(a);return p.cm+p.hr+p.ib}
 const PTCU={};
-const PTL=(ev,fn)=>["ptpanels","ipptpanels","tscontent"].forEach(i=>$(i).addEventListener(ev,e=>{if(e.__ptDone)return;e.__ptDone=true;return fn(e)}));
-function renderPoolsTab(){renderPoolsInto($("ptpanels"),false);try{tsRefresh()}catch(e){}if($("ipptpanels")){if(!IPT.init){IPT.init=1;ipSub(IPT.sub)}renderPoolsInto($("ipptpanels"),true)}}
+const PTL=(ev,fn)=>["ipptpanels","tscontent"].forEach(i=>$(i).addEventListener(ev,e=>{if(e.__ptDone)return;e.__ptDone=true;return fn(e)}));
+function renderPoolsTab(){try{tsRefresh()}catch(e){}if($("ipptpanels")){if(!IPT.init){IPT.init=1;ipSub(IPT.sub)}renderPoolsInto($("ipptpanels"),true)}}
 function renderPoolsInto(el,IPO,ONLY){
   let IPINFO=["","",""];
   if(!el)return;
@@ -2924,7 +2923,7 @@ PTL("click",async e=>{
   if(st){const v=st.dataset.ptsort,i=v.indexOf("|"),pool=v.slice(0,i),col=v.slice(i+1);S.layout.ptsort=S.layout.ptsort||{};S.layout.ptsort[pool]=msNext(S.layout.ptsort[pool],col,e.shiftKey);PTPG[pool]=1;save();renderPoolsTab();return}
   const b=e.target.closest("[data-ptx]");if(!b)return;const k=b.dataset.ptx,i=k.indexOf("|"),pool=k.slice(0,i),a=k.slice(i+1);
   if(await ask('Remove '+(S.nicks[a]||a.slice(0,7)+"..."+a.slice(-6))+' from the '+pool+' list?'))ptRemove(pool,a)});
-nickBind($("ptpanels"));nickBind($("ipptpanels"));nickBind($("tscontent"));
+nickBind($("ipptpanels"));nickBind($("tscontent"));
 /* ---- IronPool tab (owner only while it is being tested): the pool table plus our own copy of IronPool's blocks and payments ---- */
 /* ---- AriaPool, Polarka and NorthP2Pool: blocks and payments read from the chain, plus what the pool's site still lists ---- */
 const ARCFG={
@@ -3007,7 +3006,7 @@ const TS={sel:"",sub:"info",subs:{}};
 const tsSubs=k=>k==="IronPool"||k==="AriaPool"||k==="Polarka"?ipOrder():k==="NorthP2Pool"?ipOrder().filter(x=>x!=="pays"):ipOrder().filter(x=>x==="info"||x==="pool");
 const tsKeys=()=>{const ks=ptPools().map(P=>mnPoolName(P.name)),o=(S.layout.tsorder||[]).filter(k=>ks.includes(k)),r=o.slice();ks.forEach(k=>{if(!r.includes(k))r.push(k)});return r};
 const tsHolds=()=>{const pn=$("ironpanel");return!!(pn&&pn.parentElement&&pn.parentElement.id==="tscontent")};
-function tsRefresh(){const sec=$("testing");if(!sec||!sec.classList.contains("on"))return;tsRender()}
+function tsRefresh(){const sec=$("pools");if(!sec||!sec.classList.contains("on"))return;tsRender()}
 function tsRender(){
   const bar=$("tsbtns"),keys=tsKeys();if(!bar)return;
   if(TS.want&&keys.includes(TS.want.s)){TS.sel=TS.want.s;TS.sub=TS.want.b;TS.want=null}
