@@ -191,7 +191,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v175</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v176</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -2821,7 +2821,7 @@ function renderPoolsInto(el,IPO,ONLY){
     const siteN=SC.length,liveN=IRON?(LVB?3:2):0,partN=ISI?2:0,GS=(S.layout.ptgrp||{})[k]||{},hideC=!!GS.chain,hideS=!!GS.site&&siteN>0,hideL=!!GS.live&&liveN>0,hideP=!!GS.part&&partN>0;
     const scell=(sc,v)=>sc.k==="t"?`<td>${typeof v==="number"?(SPLIT?esc(fmtTsS(v).slice(0,10))+"<br>"+esc(fmtTsS(v).slice(11)):esc(fmtTsS(v))):"–"}</td>`:ptN(v,sc.k==="i"?I0:nf);
     const R2=' rowspan="2"';
-    const lk=(cell,kind,a)=>IPO?cell.replace(/^(<td[^>]*>)(.*)(<\/td>)$/s,(m,o,t,c)=>t==="\u2013"?m:`${o}<a href="#ironpool" data-ipgo="${kind}|${esc(a)}" title="Open the IronPool ${kind==="pays"?"Payments":"Blocks"} list for this address" style="color:var(--accent)">${t}</a>${c}`):cell;
+    const lk=(cell,kind,a)=>(IPO||ONLY==="AriaPool")?cell.replace(/^(<td[^>]*>)(.*)(<\/td>)$/s,(m,o,t,c)=>t==="\u2013"?m:`${o}<a href="#ironpool" data-ipgo="${kind}|${esc(a)}" title="Open the ${IPO?"IronPool":"AriaPool"} ${kind==="pays"?"Payments":"Blocks"} list for this address" style="color:var(--accent)">${t}</a>${c}`):cell;
     const CU={
       n:{h2:th("n","# of Payments<br>from Pool","n","Number of times the pool paid this address: payouts from the pool's main address and block rewards paid to it in a block's coinbase.",R2,cmv("chain","n")),b:(r,c)=>lk(ptN(r.n||undefined,I0),"pays",r.a),g:v=>ptN(v.n,I0),f:()=>ptN(np||undefined,I0)},
       paid:{h2:th("paid","Paid by<br>Pool","n","NORTH the pool paid to this address: payouts from the pool's main address and block rewards paid to it in a block's coinbase. Nothing else is counted.",R2,cmv("chain","paid")),tn:1,h3v:th("paid","Paid by Pool","n","NORTH the pool paid to this address: payouts from the pool's main address and block rewards paid to it in a block's coinbase. Nothing else is counted.","",cmv("chain","paid")),b:(r,c)=>ptN(c.paid,nf),g:v=>ptN(v.paid,nf),f:()=>ptN(fPaid,nf)},
@@ -2897,7 +2897,7 @@ PTL("click",async e=>{
   if(IS_OWNER){const t=e.target.closest("button");
     if(t&&t.dataset.ppm){const kk=t.dataset.ppk,pk=t.dataset.ppp||"",[key,dd]=t.dataset.ppm.split(":"),L=popLayout(kk,pk),o=L.order,i=o.indexOf(key),j=i+Number(dd);if(i>=0&&j>=0&&j<o.length){[o[i],o[j]]=[o[j],o[i]];popSet(kk,pk,{order:o,hide:L.hide});save();renderPoolsTab()}return}
     if(t&&t.dataset.ptdef){const m=t.parentElement.querySelector("#ppEditMsg");m.textContent="Saving\u2026";let r=await window.publishPop(popPub());if(!r){const q=await window.publishData(true);if(q&&q!=="Published \u2713")r=q}m.textContent=r||"Saved as the default for everyone \u2713";return}}
-  const ig=e.target.closest("[data-ipgo]");if(ig){e.preventDefault();ipGo(ig.dataset.ipgo);return}
+  const ig=e.target.closest("[data-ipgo]");if(ig){e.preventDefault();if(TS.sel==="AriaPool"&&!ig.closest("#ironpanel"))arGo(ig.dataset.ipgo);else ipGo(ig.dataset.ipgo);return}
   const fb=e.target.closest("[data-p2find]");if(fb){mnRender();$("mnpool").value="p2p:"+fb.dataset.p2find;mnRead();return}
   const gm=e.target.closest("[data-ptgm]");
   if(gm){const q=gm.dataset.ptgm.split("|"),d=Number(q.pop()),g=q.pop(),pk=q.join("|"),arr=(PTCU[pk+"|groups"]||[]).slice(),i=arr.indexOf(g),j=i+d;
@@ -2927,7 +2927,7 @@ PTL("click",async e=>{
 nickBind($("ptpanels"));nickBind($("ipptpanels"));nickBind($("tscontent"));
 /* ---- IronPool tab (owner only while it is being tested): the pool table plus our own copy of IronPool's blocks and payments ---- */
 /* ---- AriaPool: blocks and payments read from the chain, plus what the pool's site still lists ---- */
-const AR={bq:"",pq:"",bpg:1,ppg:1,bs:{k:"",d:0},ps:{k:"",d:0},xall:false,exp:new Set(),site:null,siteBusy:false,key:"",B:[],P:[],tagged:0};
+const AR={bq:"",pq:"",bpg:1,ppg:1,bs:{k:"",d:0},ps:{k:"",d:0},bst:"",xall:false,exp:new Set(),site:null,siteBusy:false,key:"",B:[],P:[],tagged:0};
 const ARRES=["Pending","Accepted","Orphaned"];
 const arMain=()=>{const P=ptPools().find(P=>mnPoolName(P.name)==="AriaPool");return P&&P.addr||""};
 async function arLoad(){if(AR.site!==null||AR.siteBusy)return;AR.siteBusy=true;try{const x=await fetch("data/aria-blocks.json?v="+Math.floor(Date.now()/600000));AR.site=x.ok?((await x.json()).items||[]):[]}catch(e){AR.site=[]}AR.siteBusy=false;if(TS.sel==="AriaPool")tsRender()}
@@ -2948,12 +2948,13 @@ function arNote(){
    +`Blocks and payments here come from the chain: blocks are the ones tagged /AriaPool/ in the coinbase (${AR.tagged?fmt(AR.tagged,0):"…"} found${found?`, while the pool reports ${fmt(found,0)} in all`:""}), payments are transactions sent from the pool's main address. `
    +`Who found a block, and orphaned or pending blocks, are only known from what the site listed after this tracker began saving it${old?` (${esc(fmtTsS(old*1000).slice(0,10))})`:""}; earlier blocks show no finder and no orphans. `
    +`Live miner data (status, hashrate) is read for miners paid in the last 7 days, up to 200 addresses; other miners show –.</small></div>`}
+function arGo(v){const i=v.indexOf("|"),k=v.slice(0,i),a=v.slice(i+1);if(k==="blocks"){AR.bq=a;AR.bst="1";AR.bpg=1;AR.bs={k:"",d:0};TS.sub="blocks"}else{AR.pq=a;AR.ppg=1;AR.ps={k:"",d:0};TS.sub="pays"}tsRender()}
 function arFinderMatch(f,q){if(!f)return false;f=f.toLowerCase();if(f.includes(q))return true;const m=/^(.*?)(?:…|\.\.\.)(.*)$/.exec(f);return!!(m&&q.length>m[1].length&&q.startsWith(m[1])&&q.endsWith(m[2]))}
 const arTh=(sk,k,l,cls)=>{const so=AR[sk];return `<th class="${cls}" data-arsort="${sk}|${k}" style="cursor:pointer" title="Click to sort">${l}${so.k===k?(so.d<0?" ▼":" ▲"):""}</th>`};
 function arShell(){
   const box=$("tscontent"),isB=TS.sub==="blocks",P=ptPools().find(P=>mnPoolName(P.name)==="AriaPool");
   arLoad();
-  box.innerHTML=`<h2 style="margin:0 0 6px">${P?poolNameLink(P.name,P.name):"AriaPool"}</h2><div style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><input id="arq" type="search" data-arq="${isB?"b":"p"}" value="${esc(isB?AR.bq:AR.pq)}" placeholder="${isB?"Address, Block Height, or Block Hash":"Address, Block Height, or Transaction ID"}" style="flex:1"></div><div id="arbody"></div>${arNote()}`;
+  box.innerHTML=`<h2 style="margin:0 0 6px">${P?poolNameLink(P.name,P.name):"AriaPool"}</h2><div class="row" style="gap:10px;align-items:flex-end;margin:0 0 8px"><label style="flex:1;min-width:240px">Search<input id="arq" type="search" data-arq="${isB?"b":"p"}" value="${esc(isB?AR.bq:AR.pq)}" placeholder="${isB?"Address, Block Height, or Block Hash":"Address, Block Height, or Transaction ID"}" autocomplete="off"></label>${isB?`<label>Result<select id="arst" data-arst="1"><option value=""${AR.bst===""?" selected":""}>All</option><option value="1"${AR.bst==="1"?" selected":""}>Accepted</option><option value="0"${AR.bst==="0"?" selected":""}>Pending</option><option value="2"${AR.bst==="2"?" selected":""}>Orphaned</option></select></label>`:""}<button class="ghost" type="button" data-arclr="1">Clear</button></div><div id="arbody"></div>${arNote()}`;
   arRender()}
 function arRender(){
   const el=$("arbody");if(!el||TS.sel!=="AriaPool")return;
@@ -2961,7 +2962,7 @@ function arRender(){
   const ps=S.layout.pagesize||50,base=explorerBase();
   if(TS.sub==="blocks"){
     const q=AR.bq.trim().toLowerCase(),qn=/^[\d,]+$/.test(q)?Number(q.replace(/,/g,"")):0;
-    const rows=AR.B.filter(r=>!q||(qn&&r.h===qn)||arFinderMatch(r.a,q)||(r.id||"").toLowerCase().includes(q));
+    const rows=AR.B.filter(r=>(AR.bst===""||String(r.st)===AR.bst)&&(!q||(qn&&r.h===qn)||arFinderMatch(r.a,q)||(r.id||"").toLowerCase().includes(q)));
     const so=AR.bs;if(so.k)rows.sort((x,y)=>so.d*((so.k==="h"?x.h-y.h:x.t-y.t))||y.h-x.h);
     const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,AR.bpg),pages),list=rows.slice((pg-1)*ps,pg*ps),pgr=pagerHtml("arb",pg,pages,ps,rows.length);
     el.innerHTML=rows.length?pgr+`<div class="scroll"><table class="dense"><thead><tr>${arTh("bs","h","Height","n")}${arTh("bs","t","Time","")}<th>Result</th><th>Mined By Address</th><th class="n">Reward</th></tr></thead><tbody>${list.map(r=>`<tr><td class="n">${xlink(base+"/block-height/"+r.h,fmt(r.h,0))}</td><td>${esc(fmtTsS(r.t*1000))}</td><td${r.st===2?' class="bad"':r.st===1?' class="ok"':""}>${ARRES[r.st]}</td><td><small>${r.a?esc(r.a):"–"}</small></td><td class="n">${r.rw?fmt(r.rw,2):"–"}</td></tr>`).join("")}</tbody></table></div>${pgr}`:'<p class="empty">No blocks match.</p>';return}
@@ -2993,9 +2994,10 @@ function tsRender(){
 }
 function tsLeave(){if(tsHolds()){$("ipholder").appendChild($("ironpanel"))}}
 $("tspanel").addEventListener("input",e=>{const q=e.target.closest&&e.target.closest("[data-arq]");if(!q)return;if(q.dataset.arq==="b"){AR.bq=q.value;AR.bpg=1}else{AR.pq=q.value;AR.ppg=1}arRender()});
-$("tspanel").addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-arxall]");if(c){AR.xall=c.checked;arRender()}});
+$("tspanel").addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-arxall]");if(c){AR.xall=c.checked;arRender();return}const st=e.target.closest&&e.target.closest("[data-arst]");if(st){AR.bst=st.value;AR.bpg=1;arRender()}});
 $("tspanel").addEventListener("click",e=>{
   const so=e.target.closest("[data-arsort]");if(so){const[sk,k]=so.dataset.arsort.split("|"),o=AR[sk];if(o.k===k)o.d=o.d<0?1:-1;else{o.k=k;o.d=-1}arRender();return}
+  const cl=e.target.closest("[data-arclr]");if(cl){if(TS.sub==="blocks"){AR.bq="";AR.bst="";AR.bpg=1}else{AR.pq="";AR.ppg=1}arShell();return}
   const xb=e.target.closest("[data-arx]");if(xb){const k=xb.dataset.arx;if(AR.exp.has(k))AR.exp.delete(k);else AR.exp.add(k);arRender();return}
   const sb=e.target.closest("[data-tssel]");if(sb){TS.sel=sb.dataset.tssel;TS.sub="info";tsRender();return}
   const ss=e.target.closest("[data-tssub]");if(ss){TS.sub=ss.dataset.tssub;tsRender();return}
