@@ -76,12 +76,24 @@ function mergeBlocks(dir, blocks, tipHash) {
   return mn;
 }
 
+// Two public servers read the same chain; the second one is only used when the first cannot be reached or fails.
+const SERVERS = ["wss://electrum.tnexplore.com", "wss://pool.polarka.org:50004"];
 async function main() {
   const args = process.argv.slice(2), opt = n => { const i = args.indexOf("--" + n); return i >= 0 ? args[i + 1] : undefined; };
-  const dir = opt("data") || "data", url = opt("url") || "wss://electrum.tnexplore.com";
+  const list = opt("url") ? [opt("url")] : SERVERS;
+  let last;
+  for (const url of list) {
+    try { await readFrom(url, opt); return; }
+    catch (e) { last = e; console.log("Server " + url + " failed: " + (e && e.message || e) + (url !== list[list.length - 1] ? "; trying the next server" : "")); }
+  }
+  throw last;
+}
+async function readFrom(url, opt) {
+  const dir = opt("data") || "data";
   const maxBlocks = Number(opt("max")) || 400, deadline = Date.now() + (Number(opt("minutes")) || 10) * 60000;
   const m = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"));
 
+  console.log("Reading from " + url);
   const c = await lib.connect(url, { client: "truenorth-tracker-updater" });
   try {
     const top = (await c.call("blockchain.headers.subscribe", [])).height;
