@@ -191,7 +191,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v173</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v174</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -2926,6 +2926,53 @@ PTL("click",async e=>{
   if(await ask('Remove '+(S.nicks[a]||a.slice(0,7)+"..."+a.slice(-6))+' from the '+pool+' list?'))ptRemove(pool,a)});
 nickBind($("ptpanels"));nickBind($("ipptpanels"));nickBind($("tscontent"));
 /* ---- IronPool tab (owner only while it is being tested): the pool table plus our own copy of IronPool's blocks and payments ---- */
+/* ---- AriaPool: blocks and payments read from the chain, plus what the pool's site still lists ---- */
+const AR={bq:"",pq:"",bpg:1,ppg:1,bs:{k:"",d:0},ps:{k:"",d:0},xall:false,exp:new Set(),site:null,siteBusy:false,key:"",B:[],P:[],tagged:0};
+const ARRES=["Pending","Accepted","Orphaned"];
+const arMain=()=>{const P=ptPools().find(P=>mnPoolName(P.name)==="AriaPool");return P&&P.addr||""};
+async function arLoad(){if(AR.site!==null||AR.siteBusy)return;AR.siteBusy=true;try{const x=await fetch("data/aria-blocks.json?v="+Math.floor(Date.now()/600000));AR.site=x.ok?((await x.json()).items||[]):[]}catch(e){AR.site=[]}AR.siteBusy=false;if(TS.sel==="AriaPool")tsRender()}
+function arBuild(){
+  if(!CH||!CHI||!CH.txs)return false;
+  const main=arMain(),key=CH.txs.length+"|"+main+"|"+(AR.site?AR.site.length:-1);if(AR.key===key)return true;
+  const site=new Map((AR.site||[]).map(b=>[b[0],b])),B=[],seen=new Set();let tagged=0;
+  for(const t of CH.txs){if(!t[3])continue;const tag=tagKnown(t[0])?CHT.tags[t[0]]:"";if(!/ariapool/i.test(tag||""))continue;tagged++;seen.add(t[0]);const s=site.get(t[0]);B.push({h:t[0],t:t[1],id:t[2],rw:t[5].reduce((a,x)=>a+x[1],0)/1e8,st:1,a:s?s[3]||"":""})}
+  (AR.site||[]).forEach(s=>{if(!seen.has(s[0]))B.push({h:s[0],t:s[1],id:"",rw:0,st:s[2]===2?2:s[2]===1?1:0,a:s[3]||""})});
+  B.sort((x,y)=>y.h-x.h||y.t-x.t);
+  const P=[],mi=CHI.aidx.get(main);
+  if(mi!==undefined)for(const p of CHI.atx[mi]){const t=CH.txs[p];if(t[3]||!t[4].some(x=>x[0]===mi))continue;const r=t[5].filter(x=>x[0]>=0&&x[0]!==mi).map(x=>[CH.addrs[x[0]],x[1]]);if(r.length)P.push({id:t[2],h:t[0],t:t[1],r})}
+  P.sort((x,y)=>y.t-x.t);
+  Object.assign(AR,{key,B,P,tagged});return true}
+function arNote(){
+  const st=AR.site||[],old=st.length?Math.min(...st.map(x=>x[1])):0,c=PSTAT&&PSTAT.ariapool&&PSTAT.ariapool.stats&&PSTAT.ariapool.stats.pool,found=c&&c.blocks_found;
+  return `<div class="card" style="border-color:#f59e0b;margin:8px 0 12px"><b>Gaps in AriaPool's data</b><br><small>AriaPool's website only lists its newest 100 blocks and newest 50 payments and cannot be paged back, so this tracker cannot read its full history from the site. `
+   +`Blocks and payments here come from the chain: blocks are the ones tagged /AriaPool/ in the coinbase (${AR.tagged?fmt(AR.tagged,0):"…"} found${found?`, while the pool reports ${fmt(found,0)} in all`:""}), payments are transactions sent from the pool's main address. `
+   +`Who found a block, and orphaned or pending blocks, are only known from what the site listed after this tracker began saving it${old?` (${esc(fmtTsS(old*1000).slice(0,10))})`:""}; earlier blocks show no finder and no orphans. `
+   +`Live miner data (status, hashrate) is read for miners paid in the last 7 days, up to 200 addresses; other miners show –.</small></div>`}
+function arFinderMatch(f,q){if(!f)return false;f=f.toLowerCase();if(f.includes(q))return true;const m=/^(.*?)(?:…|\.\.\.)(.*)$/.exec(f);return!!(m&&q.length>m[1].length&&q.startsWith(m[1])&&q.endsWith(m[2]))}
+const arTh=(sk,k,l,cls)=>{const so=AR[sk];return `<th class="${cls}" data-arsort="${sk}|${k}" style="cursor:pointer" title="Click to sort">${l}${so.k===k?(so.d<0?" ▼":" ▲"):""}</th>`};
+function arShell(){
+  const box=$("tscontent"),isB=TS.sub==="blocks",P=ptPools().find(P=>mnPoolName(P.name)==="AriaPool");
+  arLoad();
+  box.innerHTML=`<h2 style="margin:0 0 6px">${P?poolNameLink(P.name,P.name):"AriaPool"}</h2>${arNote()}<div style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><input id="arq" type="search" data-arq="${isB?"b":"p"}" value="${esc(isB?AR.bq:AR.pq)}" placeholder="${isB?"Address, Block Height, or Block Hash":"Address, Block Height, or Transaction ID"}" style="flex:1"></div><div id="arbody"></div>`;
+  arRender()}
+function arRender(){
+  const el=$("arbody");if(!el||TS.sel!=="AriaPool")return;
+  if(!arBuild()){el.innerHTML='<p class="empty">Loading the chain data…</p>';return}
+  const ps=S.layout.pagesize||50,base=explorerBase();
+  if(TS.sub==="blocks"){
+    const q=AR.bq.trim().toLowerCase(),qn=/^[\d,]+$/.test(q)?Number(q.replace(/,/g,"")):0;
+    const rows=AR.B.filter(r=>!q||(qn&&r.h===qn)||arFinderMatch(r.a,q)||(r.id||"").toLowerCase().includes(q));
+    const so=AR.bs;if(so.k)rows.sort((x,y)=>so.d*((so.k==="h"?x.h-y.h:x.t-y.t))||y.h-x.h);
+    const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,AR.bpg),pages),list=rows.slice((pg-1)*ps,pg*ps),pgr=pagerHtml("arb",pg,pages,ps,rows.length);
+    el.innerHTML=rows.length?pgr+`<div class="scroll"><table class="dense"><thead><tr>${arTh("bs","h","Height","n")}${arTh("bs","t","Time","")}<th>Result</th><th>Mined By Address</th><th class="n">Reward</th></tr></thead><tbody>${list.map(r=>`<tr><td class="n">${xlink(base+"/block-height/"+r.h,fmt(r.h,0))}</td><td>${esc(fmtTsS(r.t*1000))}</td><td${r.st===2?' class="bad"':r.st===1?' class="ok"':""}>${ARRES[r.st]}</td><td><small>${r.a?esc(r.a):"–"}</small></td><td class="n">${r.rw?fmt(r.rw,2):"–"}</td></tr>`).join("")}</tbody></table></div>${pgr}`:'<p class="empty">No blocks match.</p>';return}
+  const q=AR.pq.trim().toLowerCase(),qn=/^[\d,]+$/.test(q)?Number(q.replace(/,/g,"")):0;
+  const rows=AR.P.filter(r=>!q||r.id.toLowerCase().includes(q)||(qn&&r.h===qn)||r.r.some(x=>x[0].toLowerCase().includes(q)));
+  const so=AR.ps;if(so.k)rows.sort((x,y)=>so.d*((so.k==="h"?x.h-y.h:x.t-y.t))||y.t-x.t);
+  const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,AR.ppg),pages),list=rows.slice((pg-1)*ps,pg*ps),pgr=pagerHtml("arp",pg,pages,ps,rows.length);
+  el.innerHTML=rows.length?pgr+`<div class="scroll"><table class="dense"><thead><tr>${arTh("ps","h","Height","n")}${arTh("ps","t","Time","")}<th>Transaction</th><th style="text-align:center">Paid (#)</th><th class="n">Total</th><th>Paid To <label onclick="event.stopPropagation()" style="display:inline-flex;flex-direction:row;gap:4px;align-items:center;margin:0 0 0 8px;font-weight:400"><input type="checkbox" data-arxall="1" style="width:auto"${AR.xall?" checked":""}> Expand All</label></th></tr></thead><tbody>${list.map(r=>{
+    const tot=r.r.reduce((t,x)=>t+x[1],0)/1e8,rs=q?r.r.slice().sort((x,y)=>(y[0].toLowerCase().includes(q)?1:0)-(x[0].toLowerCase().includes(q)?1:0)):r.r,ln=x=>`<small>${addrLink(x[0])} ${fmt(x[1]/1e8,2)}</small>`,open=AR.xall||AR.exp.has(r.id)||(q&&r.r.some(x=>x[0].toLowerCase().includes(q)));
+    const to=rs.length<2?ln(rs[0]):`<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px"><div>${open?rs.map(ln).join("<br>"):`<small>${fmt(rs.length,0)} addresses total</small>`}</div><button class="ghost" type="button" data-arx="${esc(r.id)}" style="padding:0 8px;min-height:0;height:auto;line-height:1.3" aria-label="Show or hide the addresses">${open?"▾":"▸"}</button></div>`;
+    return `<tr><td class="n">${xlink(base+"/block-height/"+r.h,fmt(r.h,0))}</td><td>${esc(fmtTsS(r.t*1000))}</td><td><small>${xlink(base+"/tx/"+r.id,r.id.slice(0,12)+"…")}</small></td><td style="text-align:center">${fmt(rs.length,0)}</td><td class="n">${fmt(tot,2)}</td><td>${to}</td></tr>`}).join("")}</tbody></table></div>${pgr}`:'<p class="empty">No payments match.</p>'}
 /* ---- Testing: every pool in one section, a button for each ---- */
 const TS={sel:"",sub:"info"};
 const tsKeys=()=>{const ks=ptPools().map(P=>mnPoolName(P.name)),o=(S.layout.tsorder||[]).filter(k=>ks.includes(k)),r=o.slice();ks.forEach(k=>{if(!r.includes(k))r.push(k)});return r};
@@ -2935,18 +2982,24 @@ function tsRender(){
   const bar=$("tsbtns"),keys=tsKeys();if(!bar)return;
   if(!keys.includes(TS.sel))TS.sel=keys[0]||"";
   bar.innerHTML=keys.map(k=>`<button class="${k===TS.sel?"btn":"ghost"}" type="button" data-tssel="${esc(k)}">${esc(k)}</button><span class="lay owner-only"><button class="ghost" type="button" data-tsmv="${esc(k)}:-1" aria-label="Move left" style="padding:0 5px;min-height:0">‹</button><button class="ghost" type="button" data-tsmv="${esc(k)}:1" aria-label="Move right" style="padding:0 5px;min-height:0">›</button></span>`).join("");
-  const box=$("tscontent"),pn=$("ironpanel"),h=$("ipholder"),iron=TS.sel==="IronPool",sk=iron?ipOrder():ipOrder().filter(k=>k==="info"||k==="pool");
+  const box=$("tscontent"),pn=$("ironpanel"),h=$("ipholder"),iron=TS.sel==="IronPool",aria=TS.sel==="AriaPool",sk=(iron||aria)?ipOrder():ipOrder().filter(k=>k==="info"||k==="pool");
   if(!sk.includes(TS.sub))TS.sub=sk[0];
   $("tssubs").innerHTML=sk.map(k=>`<button class="${k===TS.sub?"btn":"ghost"}" type="button" data-tssub="${k}">${IPLBL[k]}</button><span class="lay owner-only"><button class="ghost" type="button" data-tsmvs="${k}:-1" aria-label="Move left" style="padding:0 5px;min-height:0">\u2039</button><button class="ghost" type="button" data-tsmvs="${k}:1" aria-label="Move right" style="padding:0 5px;min-height:0">\u203a</button></span>`).join("");
   try{const tb=$("topbar"),sticky=tb&&getComputedStyle(tb).position==="sticky",nv=document.querySelector("nav");$("tshead").style.top=(sticky?tb.offsetHeight:(nv?nv.offsetHeight:0))+"px"}catch(e){}
   if(iron){if(pn&&box&&pn.parentElement!==box){box.innerHTML="";box.appendChild(pn);renderPoolsTab()}ipSub(TS.sub)}
-  else{if(tsHolds())h.appendChild(pn);renderPoolsInto(box,false,TS.sel)}
+  else{if(tsHolds())h.appendChild(pn);
+    if(aria&&(TS.sub==="blocks"||TS.sub==="pays"))arShell();
+    else{renderPoolsInto(box,false,TS.sel);if(aria){arLoad();try{arBuild()}catch(e){}const h2=box.querySelector("h2");if(h2)h2.insertAdjacentHTML("afterend",arNote())}}}
 }
 function tsLeave(){if(tsHolds()){$("ipholder").appendChild($("ironpanel"))}}
+$("tspanel").addEventListener("input",e=>{const q=e.target.closest&&e.target.closest("[data-arq]");if(!q)return;if(q.dataset.arq==="b"){AR.bq=q.value;AR.bpg=1}else{AR.pq=q.value;AR.ppg=1}arRender()});
+$("tspanel").addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-arxall]");if(c){AR.xall=c.checked;arRender()}});
 $("tspanel").addEventListener("click",e=>{
+  const so=e.target.closest("[data-arsort]");if(so){const[sk,k]=so.dataset.arsort.split("|"),o=AR[sk];if(o.k===k)o.d=o.d<0?1:-1;else{o.k=k;o.d=-1}arRender();return}
+  const xb=e.target.closest("[data-arx]");if(xb){const k=xb.dataset.arx;if(AR.exp.has(k))AR.exp.delete(k);else AR.exp.add(k);arRender();return}
   const sb=e.target.closest("[data-tssel]");if(sb){TS.sel=sb.dataset.tssel;TS.sub="info";tsRender();return}
   const ss=e.target.closest("[data-tssub]");if(ss){TS.sub=ss.dataset.tssub;tsRender();return}
-  const ms=e.target.closest("[data-tsmvs]");if(ms){const[k,d]=ms.dataset.tsmvs.split(":"),vis=TS.sel==="IronPool"?ipOrder():ipOrder().filter(x=>x==="info"||x==="pool");if(ipMove(k,Number(d),vis))tsRender();return}
+  const ms=e.target.closest("[data-tsmvs]");if(ms){const[k,d]=ms.dataset.tsmvs.split(":"),vis=(TS.sel==="IronPool"||TS.sel==="AriaPool")?ipOrder():ipOrder().filter(x=>x==="info"||x==="pool");if(ipMove(k,Number(d),vis))tsRender();return}
   const mv=e.target.closest("[data-tsmv]");if(mv){const[k,d]=mv.dataset.tsmv.split(/:(?=-?1$)/),o=tsKeys(),i=o.indexOf(k),j=i+Number(d);if(i<0||j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.layout.tsorder=o;save();tsRender()}});
 const IPT={bs:{k:"",d:0},ps:{k:"",d:0},xall:false,exp:new Set(),sub:"pool",B:null,P:null,V:null,bq:"",bst:"",bpg:1,pq:"",ppg:1,err:"",busy:false};
 const IPRES=["Accepted","Pending","Orphaned","Stale"];
@@ -3497,7 +3550,7 @@ document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest
 function pagerHtml(k,page,pages,ps,total){
   const b=(a,t,dis)=>`<button class="ghost" type="button" data-pg="${a}" data-pk="${k}"${dis?" disabled":""}>${t}</button>`;
   return `<div class="pager" data-cur="${page}" data-max="${pages}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0">${b("first","\u00ab First",page<=1)}${b("prev","\u2039 Prev",page<=1)}<span style="display:inline-flex;align-items:center;gap:6px">Page <input type="number" min="1" max="${pages}" value="${page}" data-pgin="${k}" style="width:76px" aria-label="Go to page"> of ${fmt(pages,0)}</span>${b("go","Go",false)}${b("next","Next \u203a",page>=pages)}${b("last","Last \u00bb",page>=pages)}<label style="display:inline-flex;align-items:center;gap:6px;margin:0">Per page <select data-pgsize="${k}" style="width:auto">${[25,50,100].map(n=>`<option value="${n}"${n===ps?" selected":""}>${n}</option>`).join("")}</select></label><small>${fmt(total,0)} total</small></div>`}
-function pgGo(k,p){if(k==="blocks")blGoto(p);else if(k==="aa"){AA.page=p;aaRender()}else if(k==="ipb"){IPT.bpg=p;ipRender()}else if(k==="ipp"){IPT.ppg=p;ipRender()}else if(k.startsWith("pt|")){PTPG[k.slice(3)]=p;renderPoolsTab()}else txGo(p)}
+function pgGo(k,p){if(k==="blocks")blGoto(p);else if(k==="aa"){AA.page=p;aaRender()}else if(k==="arb"){AR.bpg=p;arRender()}else if(k==="arp"){AR.ppg=p;arRender()}else if(k==="ipb"){IPT.bpg=p;ipRender()}else if(k==="ipp"){IPT.ppg=p;ipRender()}else if(k.startsWith("pt|")){PTPG[k.slice(3)]=p;renderPoolsTab()}else txGo(p)}
 document.addEventListener("click",e=>{
   const b=e.target.closest&&e.target.closest("[data-pg]");if(!b||b.disabled)return;
   const box=b.closest(".pager"),cur=Number(box.dataset.cur)||1,max=Number(box.dataset.max)||1,inp=box.querySelector("[data-pgin]");

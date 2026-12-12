@@ -87,8 +87,9 @@ async function run(dir, f) {
   const rec = recent(dir, 3);
   const ariaMain = (old.mains && old.mains.ariapool) || top(rec.coin[Object.keys(rec.coin).find(k => k.includes("ariapool")) || ""]);
   out.mains = { polarka: POLARKA_MAIN, ariapool: ariaMain || null };
-  const list = (main, n) => main && rec.pay[main] ? [...rec.pay[main].entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]) : [];
-  const pol = list(POLARKA_MAIN, 30), ari = list(ariaMain, 30);
+  const list = (main, n, r = rec) => main && r.pay[main] ? [...r.pay[main].entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]) : [];
+  // AriaPool: everyone paid in the last 7 days (up to 200 addresses), not only the top 30 of the last 3 days
+  const pol = list(POLARKA_MAIN, 30), ari = list(ariaMain, 200, recent(dir, 7));
   const miners = { polarka: {}, ariapool: {} };
   const read = async (addrs, url, keep, dest, prev) => {
     for (let i = 0; i < addrs.length; i += 4) {
