@@ -191,7 +191,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v176</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v177</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -2949,6 +2949,15 @@ function arNote(){
    +`Who found a block, and orphaned or pending blocks, are only known from what the site listed after this tracker began saving it${old?` (${esc(fmtTsS(old*1000).slice(0,10))})`:""}; earlier blocks show no finder and no orphans. `
    +`Live miner data (status, hashrate) is read for miners paid in the last 7 days, up to 200 addresses; other miners show –.</small></div>`}
 function arGo(v){const i=v.indexOf("|"),k=v.slice(0,i),a=v.slice(i+1);if(k==="blocks"){AR.bq=a;AR.bst="1";AR.bpg=1;AR.bs={k:"",d:0};TS.sub="blocks"}else{AR.pq=a;AR.ppg=1;AR.ps={k:"",d:0};TS.sub="pays"}tsRender()}
+/* AriaPool lists a block's finder in short form (north1zf…rdrz8d); the full address is the one address on the chain that starts and ends the same way, when there is exactly one */
+const ARFIN=new Map();let ARFINN=-1;
+function arFull(f){
+  if(!f)return"";if(!CH||!CH.addrs)return"";
+  if(ARFINN!==CH.addrs.length){ARFIN.clear();ARFINN=CH.addrs.length}
+  if(ARFIN.has(f))return ARFIN.get(f);
+  let out="";const m=/^(.*?)(?:\u2026|\.\.\.)(.*)$/.exec(f);
+  if(m){let n=0,hit="";for(const a of CH.addrs){if(a.startsWith(m[1])&&a.endsWith(m[2])){n++;hit=a;if(n>1)break}}if(n===1)out=hit}else if(f.length>16)out=f;
+  ARFIN.set(f,out);return out}
 function arFinderMatch(f,q){if(!f)return false;f=f.toLowerCase();if(f.includes(q))return true;const m=/^(.*?)(?:…|\.\.\.)(.*)$/.exec(f);return!!(m&&q.length>m[1].length&&q.startsWith(m[1])&&q.endsWith(m[2]))}
 const arTh=(sk,k,l,cls)=>{const so=AR[sk];return `<th class="${cls}" data-arsort="${sk}|${k}" style="cursor:pointer" title="Click to sort">${l}${so.k===k?(so.d<0?" ▼":" ▲"):""}</th>`};
 function arShell(){
@@ -2965,7 +2974,7 @@ function arRender(){
     const rows=AR.B.filter(r=>(AR.bst===""||String(r.st)===AR.bst)&&(!q||(qn&&r.h===qn)||arFinderMatch(r.a,q)||(r.id||"").toLowerCase().includes(q)));
     const so=AR.bs;if(so.k)rows.sort((x,y)=>so.d*((so.k==="h"?x.h-y.h:x.t-y.t))||y.h-x.h);
     const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,AR.bpg),pages),list=rows.slice((pg-1)*ps,pg*ps),pgr=pagerHtml("arb",pg,pages,ps,rows.length);
-    el.innerHTML=rows.length?pgr+`<div class="scroll"><table class="dense"><thead><tr>${arTh("bs","h","Height","n")}${arTh("bs","t","Time","")}<th>Result</th><th>Mined By Address</th><th class="n">Reward</th></tr></thead><tbody>${list.map(r=>`<tr><td class="n">${xlink(base+"/block-height/"+r.h,fmt(r.h,0))}</td><td>${esc(fmtTsS(r.t*1000))}</td><td${r.st===2?' class="bad"':r.st===1?' class="ok"':""}>${ARRES[r.st]}</td><td><small>${r.a?esc(r.a):"–"}</small></td><td class="n">${r.rw?fmt(r.rw,2):"–"}</td></tr>`).join("")}</tbody></table></div>${pgr}`:'<p class="empty">No blocks match.</p>';return}
+    el.innerHTML=rows.length?pgr+`<div class="scroll"><table class="dense"><thead><tr>${arTh("bs","h","Height","n")}${arTh("bs","t","Time","")}<th>Result</th><th>Mined By Address</th><th class="n">Reward</th></tr></thead><tbody>${list.map(r=>`<tr><td class="n">${xlink(base+"/block-height/"+r.h,fmt(r.h,0))}</td><td>${esc(fmtTsS(r.t*1000))}</td><td${r.st===2?' class="bad"':r.st===1?' class="ok"':""}>${ARRES[r.st]}</td><td><small>${r.a?(arFull(r.a)?addrLink(arFull(r.a)):esc(r.a)):"–"}</small></td><td class="n">${r.rw?fmt(r.rw,2):"–"}</td></tr>`).join("")}</tbody></table></div>${pgr}`:'<p class="empty">No blocks match.</p>';return}
   const q=AR.pq.trim().toLowerCase(),qn=/^[\d,]+$/.test(q)?Number(q.replace(/,/g,"")):0;
   const rows=AR.P.filter(r=>!q||r.id.toLowerCase().includes(q)||(qn&&r.h===qn)||r.r.some(x=>x[0].toLowerCase().includes(q)));
   const so=AR.ps;if(so.k)rows.sort((x,y)=>so.d*((so.k==="h"?x.h-y.h:x.t-y.t))||y.t-x.t);
