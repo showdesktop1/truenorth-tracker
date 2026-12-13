@@ -192,7 +192,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v183</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v184</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -2716,7 +2716,7 @@ function ptAdd(pool,text,msg){
   if(added){save();renderPoolsTab()}return ok.length}
 function ptRemove(pool,a){const W=S.poolwatch[pool];if(W)S.poolwatch[pool]=W.filter(x=>x!==a);save();renderPoolsTab()}
 /* IronPool miners on the Pools tab: status with connection count and hashrate, read live from the pool site for the rows on screen. */
-const IPLIVE={},IPBUSY=new Set();let ipLiveT=0;
+const IPLIVE={},IPBUSY=new Set();let ipLiveT=0,IPLAST=[];
 const isIronPool=P=>!P.p2p&&/ironpool/i.test(String(P.name||""));
 function ipMini(r){
   if(!r)return null;if(r.err)return{err:r.err};
@@ -2724,10 +2724,13 @@ function ipMini(r){
   return{cm:typeof cm==="number"?cm:undefined,hr:typeof hr==="number"?hr:undefined,on:typeof cm==="number"?cm>0:typeof hr==="number"?hr>0:undefined}}
 function ipLiveLoad(addrs){
   const P=S.pool;if(!P||!P.url||!/\{address\}/.test(P.url))return;
-  const need=addrs.filter(a=>!IPBUSY.has(a)&&(!IPLIVE[a]||Date.now()-IPLIVE[a].at>120000));if(!need.length)return;
+  IPLAST=addrs;
+  const need=addrs.filter(a=>!IPBUSY.has(a)&&(!IPLIVE[a]||Date.now()-IPLIVE[a].at>(IPLIVE[a].r&&IPLIVE[a].r.err?30000:120000)));if(!need.length)return;
   need.forEach(a=>IPBUSY.add(a));let i=0;
-  const run=async()=>{while(i<need.length){const a=need[i++];try{const r=await getJson(P.url.split("{address}").join(encodeURIComponent(a)));IPLIVE[a]={at:Date.now(),r}}catch(e){IPLIVE[a]={at:Date.now(),r:{err:String(e&&e.message||e)}}}IPBUSY.delete(a);clearTimeout(ipLiveT);ipLiveT=setTimeout(()=>{try{renderPoolsTab()}catch(e){}},400)}};
+  const run=async()=>{while(i<need.length){const a=need[i++];let r;try{r=await getJson(P.url.split("{address}").join(encodeURIComponent(a)))}catch(e){r={err:String(e&&e.message||e)}}const pv=IPLIVE[a];if((!r||r.err)&&pv&&pv.r&&!pv.r.err){pv.at=Date.now()-90000}else IPLIVE[a]={at:Date.now(),r:r||{err:"No answer"}};IPBUSY.delete(a);clearTimeout(ipLiveT);ipLiveT=setTimeout(()=>{try{renderPoolsTab()}catch(e){}},400)}};
   Promise.all(Array.from({length:Math.min(6,need.length)},run))}
+/* a page left open for a long time: keep refreshing the IronPool miners that are on screen, and keep the last good reading when one refresh fails */
+setInterval(()=>{try{if(document.hidden||!$("pools").classList.contains("on")||!IPLAST.length)return;ipLiveLoad(IPLAST)}catch(e){}},30000);
 let IPK=null,IPB=null;
 const ipData=a=>{if(IPK==="ariapool")return psAria(a);const l=IPLIVE[a];if(l)return ipMini(l.r);const s=typeof poolRes!=="undefined"&&poolRes[a];return s&&!s.err?Object.assign(ipMini(s)||{},{saved:1}):null};
 /* AriaPool blocks credited to an address: counted from the block list the pool site shows. That list names the finder only in short form
