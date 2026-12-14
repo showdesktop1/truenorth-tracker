@@ -196,7 +196,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v185</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v186</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -822,7 +822,7 @@ const SUBSEL={},SUBTABS=["blocks","addresses"];
 function layoutStick(){const r=document.documentElement.style,nv=document.querySelector("nav"),b=document.querySelector("main > section.on > .subtabs");r.setProperty("--navh",(nv?nv.offsetHeight:0)+"px");r.setProperty("--subh",(b?b.offsetHeight:0)+"px")}
 function subBar(id){
   const sec=$(id);if(!sec||!SUBTABS.includes(id))return;
-  const all=[...sec.querySelectorAll(":scope > .panel")],ps=all.filter(p=>p.dataset.k&&(IS_OWNER||!p.classList.contains("pubhidden")));
+  const all=[...sec.querySelectorAll(":scope > .panel")],ps=all.filter(p=>p.dataset.k&&!(p.classList.contains("pubhidden")&&(!IS_OWNER||(NEWUSER&&!sec.classList.contains("unlocked")))));
   let bar=sec.querySelector(":scope > .subtabs");
   if(ps.length<2){if(bar)bar.remove();all.forEach(p=>p.classList.remove("subhid"));layoutStick();return}
   const names=ps.map(p=>p.dataset.k);if(!names.includes(SUBSEL[id]))SUBSEL[id]=names[0];
@@ -832,6 +832,8 @@ function subBar(id){
   layoutStick()}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-subsel]");if(!b)return;const id=b.parentElement.dataset.sub;SUBSEL[id]=b.dataset.subsel;try{uiSave()}catch(x){}subBar(id)});
 window.addEventListener("resize",()=>layoutStick());
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-ho]"))setTimeout(()=>SUBTABS.forEach(subBar),0)});
+try{const mo=new MutationObserver(()=>{try{SUBTABS.forEach(subBar)}catch(e){}});mo.observe(document.documentElement,{attributes:true,attributeFilter:["class"]});document.querySelectorAll("main > section").forEach(x=>mo.observe(x,{attributes:true,attributeFilter:["class"]}))}catch(e){}
 try{new ResizeObserver(()=>layoutStick()).observe(document.querySelector("nav"))}catch(e){}
 function showTab(id){
   TABS.forEach(([k])=>$(k).classList.toggle("on",k===id));
