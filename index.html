@@ -196,7 +196,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v193</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v194</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -3093,7 +3093,7 @@ function arRender(){
 const TS={sel:"",sub:"info",subs:{}};
 const tsSubs=k=>k==="IronPool"||k==="AriaPool"||k==="Polarka"||k==="Miners Haven"||k==="Miners Haven Solo"?ipOrder():k==="NorthP2Pool"?ipOrder().filter(x=>x!=="pays"):ipOrder().filter(x=>x==="info"||x==="pool");
 const mhSolo=()=>{try{return PSTAT.minershaven.solo||null}catch(e){return null}};
-const tsKeys=()=>{const ks=ptPools().map(P=>mnPoolName(P.name));{const i=ks.indexOf("Miners Haven");if(i>=0&&mhSolo())ks.splice(i+1,0,"Miners Haven Solo")}const o=(S.layout.tsorder||[]).filter(k=>ks.includes(k)),r=o.slice();ks.forEach(k=>{if(!r.includes(k))r.push(k)});return r};
+const tsKeys=()=>{const ks=ptPools().map(P=>mnPoolName(P.name));const o=(S.layout.tsorder||[]).filter(k=>ks.includes(k)),r=o.slice();ks.forEach(k=>{if(!r.includes(k))r.push(k)});return r};
 const tsHolds=()=>{const pn=$("ironpanel");return!!(pn&&pn.parentElement&&pn.parentElement.id==="tscontent")};
 function tsRefresh(){const sec=$("pools");if(!sec||!sec.classList.contains("on"))return;tsRender()}
 function mhSoloHtml(sub){
@@ -3108,15 +3108,19 @@ function mhSoloHtml(sub){
   return head+`<p><small>The SOLO pool of Miners Haven. Each miner is paid the whole block reward for a block they find.</small></p>`+siteTable(F,false,false)}
 function tsRender(){
   const bar=$("tsbtns"),keys=tsKeys();if(!bar)return;
+  if(TS.want&&TS.want.s==="Miners Haven Solo"&&keys.includes("Miners Haven")&&mhSolo()){TS.sel=TS.want.s;TS.sub=TS.want.b;TS.want=null}
   if(TS.want&&keys.includes(TS.want.s)){TS.sel=TS.want.s;TS.sub=TS.want.b;TS.want=null}
-  if(!keys.includes(TS.sel))TS.sel=keys[0]||"";
-  bar.innerHTML=keys.map(k=>`<button class="${k===TS.sel?"btn":"ghost"}" type="button" data-tssel="${esc(k)}">${esc(k)}</button><span class="lay owner-only"><button class="ghost" type="button" data-tsmv="${esc(k)}:-1" aria-label="Move left" style="padding:0 5px;min-height:0">‹</button><button class="ghost" type="button" data-tsmv="${esc(k)}:1" aria-label="Move right" style="padding:0 5px;min-height:0">›</button></span>`).join("");
+  if(TS.sel==="Miners Haven Solo"&&!(mhSolo()&&keys.includes("Miners Haven")))TS.sel="Miners Haven";
+  if(TS.sel!=="Miners Haven Solo"&&!keys.includes(TS.sel))TS.sel=keys[0]||"";
+  if(TS.sel==="Miners Haven"||TS.sel==="Miners Haven Solo")TS.mh=TS.sel;
+  bar.innerHTML=keys.map(k=>`<button class="${k===TS.sel||(k==="Miners Haven"&&TS.sel==="Miners Haven Solo")?"btn":"ghost"}" type="button" data-tssel="${esc(k)}">${esc(k)}</button><span class="lay owner-only"><button class="ghost" type="button" data-tsmv="${esc(k)}:-1" aria-label="Move left" style="padding:0 5px;min-height:0">‹</button><button class="ghost" type="button" data-tsmv="${esc(k)}:1" aria-label="Move right" style="padding:0 5px;min-height:0">›</button></span>`).join("");
   const box=$("tscontent"),pn=$("ironpanel"),h=$("ipholder"),iron=TS.sel==="IronPool",aria=arIs(TS.sel),sk=tsSubs(TS.sel);
   arUse();
   if(!sk.includes(TS.sub))TS.sub=sk[0];
   TS.subs[TS.sel]=TS.sub;
   if(!TS.want)uiSave();
-  $("tssubs").innerHTML=sk.map(k=>`<button class="${k===TS.sub?"btn":"ghost"}" type="button" data-tssub="${k}">${IPLBL[k]}</button><span class="lay owner-only"><button class="ghost" type="button" data-tsmvs="${k}:-1" aria-label="Move left" style="padding:0 5px;min-height:0">\u2039</button><button class="ghost" type="button" data-tsmvs="${k}:1" aria-label="Move right" style="padding:0 5px;min-height:0">\u203a</button></span>`).join("");
+  const mhTog=(TS.sel==="Miners Haven"||TS.sel==="Miners Haven Solo")&&mhSolo()?`<span style="display:inline-flex;gap:4px;margin-right:10px;padding-right:10px;border-right:1px solid var(--line,#8884)">${["Miners Haven","Miners Haven Solo"].map(k=>`<button class="${k===TS.sel?"btn":"ghost"}" type="button" data-tsmh="${k}">${k==="Miners Haven"?"PPLNS":"Solo"}</button>`).join("")}</span>`:"";
+  $("tssubs").innerHTML=mhTog+sk.map(k=>`<button class="${k===TS.sub?"btn":"ghost"}" type="button" data-tssub="${k}">${IPLBL[k]}</button><span class="lay owner-only"><button class="ghost" type="button" data-tsmvs="${k}:-1" aria-label="Move left" style="padding:0 5px;min-height:0">\u2039</button><button class="ghost" type="button" data-tsmvs="${k}:1" aria-label="Move right" style="padding:0 5px;min-height:0">\u203a</button></span>`).join("");
   if(iron){if(pn&&box&&pn.parentElement!==box){box.innerHTML="";box.appendChild(pn);renderPoolsTab()}ipSub(TS.sub)}
   else{if(tsHolds())h.appendChild(pn);
     if(aria&&(TS.sub==="blocks"||TS.sub==="pays"))arShell();
@@ -3130,7 +3134,8 @@ $("tspanel").addEventListener("click",e=>{
   const so=e.target.closest("[data-arsort]");if(so){const[sk,k]=so.dataset.arsort.split("|"),o=AR[sk];if(o.k===k)o.d=o.d<0?1:-1;else{o.k=k;o.d=-1}arRender();return}
   const cl=e.target.closest("[data-arclr]");if(cl){if(TS.sub==="blocks"){AR.bq="";AR.bst="";AR.bpg=1}else{AR.pq="";AR.ppg=1}arShell();return}
   const xb=e.target.closest("[data-arx]");if(xb){const k=xb.dataset.arx;if(AR.exp.has(k))AR.exp.delete(k);else AR.exp.add(k);arRender();return}
-  const sb=e.target.closest("[data-tssel]");if(sb){TS.want=null;TS.sel=sb.dataset.tssel;TS.sub=TS.subs[TS.sel]||"info";tsRender();return}
+  const mt=e.target.closest("[data-tsmh]");if(mt){TS.want=null;TS.sel=mt.dataset.tsmh;tsRender();return}
+  const sb=e.target.closest("[data-tssel]");if(sb){TS.want=null;TS.sel=sb.dataset.tssel;if(TS.sel==="Miners Haven"&&TS.mh==="Miners Haven Solo"&&mhSolo())TS.sel=TS.mh;TS.sub=TS.subs[TS.sel]||"info";tsRender();return}
   const ss=e.target.closest("[data-tssub]");if(ss){TS.want=null;TS.sub=ss.dataset.tssub;tsRender();return}
   const ms=e.target.closest("[data-tsmvs]");if(ms){const[k,d]=ms.dataset.tsmvs.split(":"),vis=tsSubs(TS.sel);if(ipMove(k,Number(d),vis))tsRender();return}
   const mv=e.target.closest("[data-tsmv]");if(mv){const[k,d]=mv.dataset.tsmv.split(/:(?=-?1$)/),o=tsKeys(),i=o.indexOf(k),j=i+Number(d);if(i<0||j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.layout.tsorder=o;save();tsRender()}});
