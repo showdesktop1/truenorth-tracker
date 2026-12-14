@@ -196,7 +196,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v189</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v190</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -340,7 +340,7 @@ dialog .row button{flex:1}
   <div class="panel" id="tagpanel">
     <h2>Block Tags</h2>
     <p><small>Every tag found in the coinbase of a block, whether or not it is one of your pools. The newest blocks are read as they are found, and Read Older Blocks goes back further when you want it to. Tags that sit between slashes are combined and keep their slashes, and text that looks random is hidden unless you ask for it. Tags are not always pools: a solo miner or a group can write any text into the blocks it finds.</small></p>
-    <div class="row" style="margin:0 0 8px;align-items:flex-end"><button class="ghost" type="button" id="tgnew">Read New Blocks</button><button class="ghost" type="button" id="tgold">Read Older Blocks</button><button class="ghost" type="button" id="tgstop" hidden>Stop</button><label style="flex-direction:row;gap:6px;align-items:center;margin:0 0 6px"><input type="checkbox" id="tgslash" style="width:auto"> Combine Tags Between Slashes</label><label style="flex-direction:row;gap:6px;align-items:center;margin:0 0 6px"><input type="checkbox" id="tgrand" style="width:auto"> Show Random-Looking Text</label><label style="margin:0">Min Blocks<input type="number" min="0" step="1" id="tgmin" placeholder="Min" style="width:90px"></label><label style="margin:0">Max Blocks<input type="number" min="0" step="1" id="tgmax" placeholder="Max" style="width:90px"></label><small id="tgstat"></small></div>
+    <div class="row" style="margin:0 0 8px;align-items:flex-end"><button class="ghost" type="button" id="tgnew">Read New Blocks</button><button class="ghost" type="button" id="tgold">Read Older Blocks</button><button class="ghost" type="button" id="tgstop" hidden>Stop</button><label style="flex-direction:row;gap:6px;align-items:center;margin:0 0 6px"><input type="checkbox" id="tgslash" style="width:auto"> Combine Tags Between Slashes</label><label style="margin:0">Min Blocks<input type="number" min="0" step="1" id="tgmin" placeholder="Min" style="width:90px"></label><label style="margin:0">Max Blocks<input type="number" min="0" step="1" id="tgmax" placeholder="Max" style="width:90px"></label><small id="tgstat"></small></div>
     <div id="tagbody"></div>
   </div>
 </section>
@@ -713,6 +713,7 @@ function norm(){S.settings=S.settings||{price:0,cur:"$",rate:0};S.sources=S.sour
     if(!S.p2pPools.some(p=>/northp2/i.test(p.name||"")))S.p2pPools.push({name:"NorthP2Pool",tag:"NorthP2Pool"});
     S.p2pPools.forEach(p=>{if(/northp2/i.test(p.name||"")&&!Array.isArray(p.aliases))p.aliases=["/P2Pool/"]});
     S.seed.northp2b=1}
+  if(!S.seed.mhaven){if(!S.p2pPools.some(p=>/miners ?haven/i.test(p.name||"")))S.p2pPools.push({name:"Miners Haven",tag:"Miners Haven",aliases:["MinersHaven"]});S.seed.mhaven=1}
   if(!S.seed.np2link){
     if(!S.links.some(l=>/ironfist-2000\/northp2pool/i.test(l.url||"")))S.links.push({id:Date.now()*1000+998,title:"NorthP2Pool",url:"https://gitlab.com/ironfist-2000/northp2pool",cat:"Pools"});
     S.seed.np2link=1}
@@ -774,7 +775,7 @@ function applySite(){
   if(IS_OWNER&&!NEWUSER)return; // the owner's own data sources, pools and pool info stay as they are
   if(Array.isArray(SITE.sources))S.sources=clone(SITE.sources);
   if(Array.isArray(SITE.pools))S.pools=clone(SITE.pools);
-  if(Array.isArray(SITE.p2pPools))S.p2pPools=clone(SITE.p2pPools);if(SITE.poolinfo&&typeof SITE.poolinfo==="object")S.poolinfo=clone(SITE.poolinfo);
+  if(Array.isArray(SITE.p2pPools)){S.p2pPools=clone(SITE.p2pPools);if(!S.p2pPools.some(p=>/miners ?haven/i.test(p.name||"")))S.p2pPools.push({name:"Miners Haven",tag:"Miners Haven",aliases:["MinersHaven"]})}if(SITE.poolinfo&&typeof SITE.poolinfo==="object")S.poolinfo=clone(SITE.poolinfo);
   if(SITE.scan){if(SITE.scan.base)S.scan.base=SITE.scan.base;if(SITE.scan.pool)S.scan.pool=SITE.scan.pool}}
 function migrate(){if(S.notesOrder!=="manual"){S.notes.reverse();S.notesOrder="manual"}S.sources=S.sources.filter(s=>s.url!=="https://tnexplore.com/api/blocks/tip"&&s.url!=="https://tnexplore.com/api/mining/hashrate"&&s.url!=="https://tnexplore.com/api/mining/miner-summary?since=1d"&&s.url!=="https://tnexplore.com/api/address/{address}");
   const rn={"Network hashrate":"Network Hashrate","Address balance":"Address Balance","Who found blocks (24h)":"Who Found Blocks (24h)"};
@@ -1968,7 +1969,7 @@ function chainCsvSafeTop(){return CH&&CHT&&CHI?Math.min(CH.tip-6,CHT.tip):-1}
 function chainCsv(from,to){
   const top=Math.min(to,chainCsvSafeTop());if(top<from)return"";
   chainBlock(top);const iron=(poolInfo("IronPool")||{}).addr||S.scan.pool||"";
-  const rule=t=>{t=(t||"").toLowerCase();return t.includes("p2pool")?"NorthP2Pool":t.includes("ironpool")?"IronPool":t.includes("ariapool")?"AriaPool":t.includes("polarka")?"Polarka":""};
+  const rule=t=>{t=(t||"").toLowerCase();return t.includes("p2pool")?"NorthP2Pool":t.includes("miners haven")?"Miners Haven":t.includes("ironpool")?"IronPool":t.includes("ariapool")?"AriaPool":t.includes("polarka")?"Polarka":""};
   const A=CH.addrs,out=[];
   for(let h=Math.max(0,from);h<=top;h++){
     const l=CHB.get(h);if(!l||!CH.txs[l[0]][3])continue;
@@ -2244,7 +2245,7 @@ function blAll(){
     if(first){BL.rows=[];BL.tip=-1}
     rows.forEach(r=>{if(r.h>t0){BL.rows.push(r);if(r.h>BL.tip)BL.tip=r.h}});BL.all=true})().finally(()=>{BLALL=null});
   return BLALL}
-const POOL_SITES={northp2pool:"https://gitlab.com/ironfist-2000/northp2pool",polarka:"https://polarka.org/",ironpool:"https://ironpoolmining.com/north.html",ariapool:"https://pool.ariabrain.com/north.html"};
+const POOL_SITES={"miners haven":"https://theminershaven.org/#/pool/truenorth-pplns",northp2pool:"https://gitlab.com/ironfist-2000/northp2pool",polarka:"https://polarka.org/",ironpool:"https://ironpoolmining.com/north.html",ariapool:"https://pool.ariabrain.com/north.html"};
 function poolSite(name){
   const pn=(name||"").toLowerCase().trim();if(!pn)return null;
   {const pi=(S.poolinfo||{})[pn];if(pi&&pi.web&&safeUrl(pi.web))return pi.web}
@@ -2477,13 +2478,13 @@ function tgGroup(d){
   grp.forEach(x=>{if(x.e.hs&&x.e.hs.size)x.e.n=x.e.hs.size});
   return[...grp.values()]}
 function renderTags(force){
-  const el=$("tagbody");if(!el)return;const d=tgData();if(!d){el.innerHTML='<p class="empty">Loading the saved chain…</p>';return}const key=d.lo+"|"+d.hi+"|"+Object.keys(d.m).length+"|"+(S.pools||[]).length+"|"+(S.p2pPools||[]).length+"|"+(S.layout.tgslash!==false?1:0)+"|"+(S.layout.tgrand?1:0)+"|"+S.layout.tgmin+"|"+S.layout.tgmax;$("tgslash").checked=S.layout.tgslash!==false;$("tgrand").checked=!!S.layout.tgrand;
+  const el=$("tagbody");if(!el)return;const d=tgData();if(!d){el.innerHTML='<p class="empty">Loading the saved chain…</p>';return}const key=d.lo+"|"+d.hi+"|"+Object.keys(d.m).length+"|"+(S.pools||[]).length+"|"+(S.p2pPools||[]).length+"|"+(S.layout.tgslash!==false?1:0)+"|"+S.layout.tgmin+"|"+S.layout.tgmax;$("tgslash").checked=S.layout.tgslash!==false;
   [["tgmin",S.layout.tgmin],["tgmax",S.layout.tgmax]].forEach(([i,v])=>{if(document.activeElement!==$(i))$(i).value=v==null?"":v});
   if(!force&&key===TG.k)return;TG.k=key;
   const pools=[...(S.pools||[]).map(p=>p.name),...(S.p2pPools||[]).flatMap(p=>[p.name,p.tag])].filter(x=>x&&String(x).length>=3),
     known=g=>{const l=g.toLowerCase();const p=(S.pools||[]).find(x=>x.name&&l.includes(String(x.name).toLowerCase()))||(S.p2pPools||[]).find(x=>[x.name,x.tag,...(x.aliases||[])].filter(Boolean).some(y=>l.includes(String(y).toLowerCase())));return p?p.name:""};
   const so=TG.sort&&TG.sort.k?TG.sort:null,val=(x,k)=>k==="g"?x.g.toLowerCase():k==="pool"?x.k.toLowerCase():k==="n"?x.e.n:k==="fh"?x.e.f[0]:k==="lh"?x.e.l[0]:k==="a"?(x.e.a||""):k==="ft"?(x.e.f[1]||0):(x.e.l[1]||0);
-  const mn=S.layout.tgmin,mx=S.layout.tgmax,list=tgGroup(d).map(x=>({...x,k:known(x.g)})).filter(x=>(S.layout.tgrand||tgLikely(x.g))&&(mn==null||x.e.n>=mn)&&(mx==null||x.e.n<=mx)).sort((x,y)=>{if(!so)return y.e.l[0]-x.e.l[0];const a=val(x,so.k),b=val(y,so.k),c=typeof a==="string"?-so.d*a.localeCompare(b):so.d*(a-b);return c||(y.e.l[0]-x.e.l[0])}),base=explorerBase();
+  const mn=S.layout.tgmin,mx=S.layout.tgmax,list=tgGroup(d).map(x=>({...x,k:known(x.g)})).filter(x=>(mn==null||x.e.n>=mn)&&(mx==null||x.e.n<=mx)).sort((x,y)=>{if(!so)return y.e.l[0]-x.e.l[0];const a=val(x,so.k),b=val(y,so.k),c=typeof a==="string"?-so.d*a.localeCompare(b):so.d*(a-b);return c||(y.e.l[0]-x.e.l[0])}),base=explorerBase();
   TG.grp=new Map(list.map(x=>[x.g,x.v]));TG.dm=d.m;
   const th=(k,l,cls)=>`<th class="${cls}" data-tgs="${k}" style="cursor:pointer" title="Click to sort.">${l}${so&&so.k===k?(so.d<0?" \u25bc":" \u25b2"):""}</th>`;
   const bl=r=>xlink(base+"/block-height/"+r[0],fmt(r[0],0)),tm=r=>r[1]?esc(fmtTsS(r[1])):"\u2013";
@@ -2495,7 +2496,6 @@ $("tagbody").addEventListener("click",e=>{const lk=e.target.closest("[data-tgblk
   const t=e.target.closest("[data-tgs]");if(!t)return;TG.sort=nextSort(TG.sort,t.dataset.tgs);renderTags(true)});
 ["tgmin","tgmax"].forEach(i=>{$(i).onchange=()=>{const v=$(i).value;S.layout[i]=v===""||isNaN(Number(v))?null:Number(v);save();renderTags(true)}});
 $("tgslash").onchange=()=>{S.layout.tgslash=$("tgslash").checked;save();renderTags(true)};
-$("tgrand").onchange=()=>{S.layout.tgrand=$("tgrand").checked;save();renderTags(true)};
 $("tgnew").onclick=()=>tgScan("new");$("tgold").onclick=()=>tgScan("old");$("tgstop").onclick=()=>{TG.stop=true};
 function blShow(){blPoolFill();try{renderTags();tgSoon()}catch(e){}const pool=$("blkpool").value,key=BLTAG?"tag:"+BLTAG.g:pool?"pool:"+pool:($("blkq").value||"").trim();if(!BL.busy&&(!BL.loaded||key!==BL.key||Date.now()-BL.at>60000))blRun()}
 function openBlocks(a){BLTAG=null;$("blkq").value=a;$("blkpool").value="";if(BL.busy)BL.again=true;showTab("blocks")}
@@ -3517,7 +3517,7 @@ async function loadPoolStats(){
 const psSiteKind=P=>P&&P.P2?"p2p":P&&!P.p2p?(/polarka/i.test(String(P.name||""))?"polarka":/ariapool/i.test(String(P.name||""))?"ariapool":/ironpool/i.test(String(P.name||""))?"ironpool":null):null;
 function siteTable(F,editing,wide){
   const V=psPoolRows(F),has=Object.values(V).some(x=>x!==undefined),k=psSiteKind(F);if(!k||(!has&&!editing))return"";
-  const cap=k==="p2p"?"Recent Activity":"From the Pool's Website",note=k==="p2p"?"Counted from the last 720 blocks of the chain. This pool has no website.":"Read from the pool's own website, not from the chain.";
+  const cap=k==="p2p"?"Recent Activity":"From the Pool's Website",note=k==="p2p"?"Counted from the last 720 blocks of the chain."+(/miners ?haven/i.test(String(F&&F.name||""))?" Its website does not give a public stats feed yet.":" This pool has no website."):"Read from the pool's own website, not from the chain.";
   return `<div style="flex:0 1 auto;max-width:100%"><p style="margin:0 0 2px;min-height:44px"><b>${cap}</b><br><small style="color:var(--muted)">${note}</small></p><table class="dense" style="width:auto;margin:0 0 10px"><tbody>${popRows("site",V,editing,pkOf(F))}</tbody></table></div>`}
 const pkOf=F=>String(F&&F.name||"").toLowerCase().trim();
 const sideBySide=(addr,a,b,editing,pk)=>{
