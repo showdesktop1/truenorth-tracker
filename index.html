@@ -16,7 +16,7 @@ button,input,select,textarea{font-family:inherit}
 header{background:var(--navy);color:#fff;padding:18px 20px}
 header h1{margin:0;font-size:1.3rem;font-weight:650}
 header p{margin:2px 0 0;color:#aebbd0;font-size:.9rem}
-nav{display:flex;gap:4px;flex-wrap:wrap;padding:10px 20px 0;border-bottom:1px solid var(--line);background:var(--surface)}
+nav{display:flex;gap:4px;flex-wrap:wrap;padding:10px 20px 0;border-bottom:1px solid var(--line);background:var(--surface);position:sticky;top:0;z-index:50}
 nav button{border:0;background:none;color:var(--muted);padding:10px 14px;font:inherit;cursor:pointer;border-bottom:3px solid transparent}
 nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
 main{width:100%;padding:20px}
@@ -62,6 +62,10 @@ h4{margin:10px 0 6px;font-size:.9rem;color:var(--muted);display:flex;justify-con
 .card{border:1px solid var(--line);border-radius:8px;padding:12px;margin:0 0 14px}
 .mv button{padding:1px 8px;margin-left:4px;font-size:.8rem}
 .panel.collapsed>:not(h2){display:none}
+.panel.subhid{display:none!important}
+.subtabs{position:sticky;top:var(--navh,0px);z-index:45;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0 8px;margin:0 0 8px;border-bottom:1px solid var(--line)}
+#blocks .pager,#txs .pager,#addresses .pager{position:sticky;top:calc(var(--navh,0px) + var(--subh,0px));z-index:30;background:var(--surface);padding:6px 0}
+#blocks>.panel>h2 .mv,#txs>.panel>h2 .mv,#addresses>.panel>h2 .mv{display:none}
 #tspanel>h2 .mv{display:none}
 dialog{border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:min(420px,90vw)}
 [hidden]{display:none!important}
@@ -140,7 +144,7 @@ h2>.mv,h3>.mv{display:inline-flex;flex:none}
 .ac .ud .ghost{min-height:1.3rem}
 .rted{min-height:90px;max-height:50vh;overflow:auto;resize:vertical;border:1px solid var(--line);border-radius:6px;padding:7px 9px;background:var(--bg);color:var(--ink)}
 .rtb{display:flex;gap:4px;margin:2px 0}.rtb button{min-width:32px;padding:2px 8px}.rt{margin:0 0 6px;overflow-wrap:anywhere}
-#topbar{position:sticky;top:0;z-index:50}#errbox{max-height:30vh;overflow:auto}
+#topbar{display:contents}#errbox{max-height:30vh;overflow:auto}
 .todo .ud{flex:none}.todo .ud .ghost{flex:1 1 0}
 .ud[data-dh]{display:flex;flex-direction:row;align-self:center;flex:none}
 .ud[data-dh]>button{display:none}
@@ -192,7 +196,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v184</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v185</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -288,7 +292,7 @@ dialog .row button{flex:1}
   </div>
   <div class="panel" id="tspanel">
     <h2>Pools</h2>
-    <div id="tshead" style="position:sticky;top:0;z-index:40;background:var(--surface);padding:6px 0 8px;margin:0 0 8px;border-bottom:1px solid var(--line)"><div id="tsbtns" class="row" style="gap:8px;align-items:center"></div><div id="tssubs" class="row" style="gap:8px;align-items:center;margin-top:8px"></div></div>
+    <div id="tshead" style="position:sticky;top:var(--navh,0px);z-index:40;background:var(--surface);padding:6px 0 8px;margin:0 0 8px;border-bottom:1px solid var(--line)"><div id="tsbtns" class="row" style="gap:8px;align-items:center"></div><div id="tssubs" class="row" style="gap:8px;align-items:center;margin-top:8px"></div></div>
     <div id="tscontent"></div>
   </div>
 </section>
@@ -814,10 +818,26 @@ const nf=n=>Number(n).toLocaleString(undefined,{minimumFractionDigits:8,maximumF
 const safeUrl=u=>/^https?:\/\//i.test(u)?u:"";
 
 const TABS=[["live","Live Data"],["earnings","Earnings"],["blocks","Blocks"],["txs","Transactions"],["pools","Pools"],["addresses","All Addresses"],["links","Links"],["notes","Notes"],["testing","Testing"],["backup","Backup"]];
+const SUBSEL={},SUBTABS=["blocks","addresses"];
+function layoutStick(){const r=document.documentElement.style,nv=document.querySelector("nav"),b=document.querySelector("main > section.on > .subtabs");r.setProperty("--navh",(nv?nv.offsetHeight:0)+"px");r.setProperty("--subh",(b?b.offsetHeight:0)+"px")}
+function subBar(id){
+  const sec=$(id);if(!sec||!SUBTABS.includes(id))return;
+  const all=[...sec.querySelectorAll(":scope > .panel")],ps=all.filter(p=>p.dataset.k&&(IS_OWNER||!p.classList.contains("pubhidden")));
+  let bar=sec.querySelector(":scope > .subtabs");
+  if(ps.length<2){if(bar)bar.remove();all.forEach(p=>p.classList.remove("subhid"));layoutStick();return}
+  const names=ps.map(p=>p.dataset.k);if(!names.includes(SUBSEL[id]))SUBSEL[id]=names[0];
+  if(!bar){bar=document.createElement("div");bar.className="subtabs";bar.dataset.sub=id;sec.insertBefore(bar,sec.firstChild)}
+  bar.innerHTML=names.map(n=>`<button type="button" class="${n===SUBSEL[id]?"btn":"ghost"}" data-subsel="${esc(n)}">${esc(n)}</button>`).join("");
+  all.forEach(p=>p.classList.toggle("subhid",ps.includes(p)&&p.dataset.k!==SUBSEL[id]));
+  layoutStick()}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-subsel]");if(!b)return;const id=b.parentElement.dataset.sub;SUBSEL[id]=b.dataset.subsel;try{uiSave()}catch(x){}subBar(id)});
+window.addEventListener("resize",()=>layoutStick());
+try{new ResizeObserver(()=>layoutStick()).observe(document.querySelector("nav"))}catch(e){}
 function showTab(id){
   TABS.forEach(([k])=>$(k).classList.toggle("on",k===id));
   [...$("tabs").children].forEach(b=>b.setAttribute("aria-selected",b.dataset.k===id));
   try{history.replaceState(null,"","#"+id)}catch(e){}
+  try{SUBTABS.forEach(subBar);layoutStick()}catch(e){}
   if(id==="live"){try{renderNP2();np2Soon();ipSoon()}catch(e){}}
   if(id==="live"&&!LB)loadLatest();
   if(id==="earnings"){calMeasure();if(!calBusy&&Date.now()-calLast>300000)calLoad()}
@@ -1454,7 +1474,7 @@ function setupMove(){
   secs.forEach(sec=>{
     [...new Set([...secPanels(sec),...[$("minerspanel")].filter(x=>x&&sec.contains(x))])].forEach(p=>{const h=p.querySelector("h2");if(!h||h.querySelector(":scope > .ud"))return;p.dataset.k=h.textContent.trim();p.dataset.home=sec.id;
       h.style.display="flex";h.style.justifyContent="flex-start";h.style.gap="8px";h.style.alignItems="center";
-      const hk="panel:"+sec.id+"|"+p.dataset.k,off=p.id!=="tspanel"&&!!S.layout.hide[hk];p.dataset.hk=hk;
+      const hk="panel:"+sec.id+"|"+p.dataset.k,off=p.id!=="tspanel"&&!["blocks","txs","addresses"].includes(sec.id)&&!!S.layout.hide[hk];p.dataset.hk=hk;
       h.insertAdjacentHTML("afterbegin",`<span class="ud owner-only lay"><button class="ghost" data-m="-1" aria-label="Move section up">▲</button><button class="ghost" data-m="1" aria-label="Move section down">▼</button></span><span class="lay owner-only"><button class="ghost" data-ho="${esc(hk)}" title="Hide this section from other people" aria-label="Hide this section from other people" aria-pressed="${!!(S.layout.pubhide||{})[hk]}">${(S.layout.pubhide||{})[hk]?"\u{1F648}":"\u{1F441}"}</button></span><span class="lay owner-only"><select data-pt="${esc(hk)}" aria-label="Move this section to another tab" style="width:auto;max-width:150px;padding:2px 4px;font-size:.8rem">${moveOpts(sec)}</select></span><span class="mv"><button class="ghost" data-t="${esc(hk)}" aria-label="Show or hide section">${off?"▸":"▾"}</button></span>`);
       if(off)p.classList.add("collapsed");if((S.layout.pubhide||{})[hk])p.classList.add("pubhidden")})});
   // sections moved to another tab
@@ -1468,7 +1488,7 @@ function setupMove(){
       const from=p.parentElement;dest.appendChild(p);
       S.layout.panelTab=S.layout.panelTab||{};if(to===p.dataset.home)delete S.layout.panelTab[p.dataset.hk];else S.layout.panelTab[p.dataset.hk]=to;
       [from,dest].forEach(x=>{S.layout.panels[x.id]=secPanels(x).map(q=>panelEntry(q,x))});
-      sl.innerHTML=moveOpts(dest);save();
+      sl.innerHTML=moveOpts(dest);save();try{SUBTABS.forEach(subBar)}catch(x){}
       try{coStartAll&&coStartAll()}catch(x){}
       p.scrollIntoView&&p.scrollIntoView({block:"nearest"})});
     sec.addEventListener("click",async e=>{
@@ -2148,6 +2168,7 @@ $("calroot").addEventListener("submit",e=>{
 $("caladd").onclick=()=>{S.cals.push({id:rigId(),name:"Calendar "+(S.cals.length+1),hidden:false,addrs:[],end:0,count:4,ss:"",se:""});save();renderCal()};
 $("calbtn").onclick=()=>calLoad();
 /* ---- Block List: blocks from the explorer with an address search ---- */
+let BLTAG=null;
 const BL={all:false,rows:[],tip:-1,latest:[],found:[],busy:false,loaded:false,q:"",at:0,shown:20,lowH:0,top:-1,pc:{},page:1};
 const pageSize=()=>S.layout.pagesize||50;
 function blkLink(a,t){return `<a href="#" data-blk="${esc(a)}" style="color:var(--accent)" title="Show the blocks this address found">${esc(t)}</a>`}
@@ -2238,7 +2259,7 @@ function blRender(){
   try{renderTags()}catch(e){}
   const el=$("blkbody");if(!el)return;
   const base=explorerBase(),q=BL.q,rows=q?BL.found:BL.latest,LIM=3000;
-  if(!rows.length){el.innerHTML=BL.loaded?`<p class="empty">${BL.pool?"No blocks found for that pool yet.":q?"No blocks found for that address.":"No blocks to show."}</p>`:"";return}
+  if(!rows.length){el.innerHTML=BL.loaded?`<p class="empty">${BL.pool?"No blocks found for that pool yet.":BLTAG?"No blocks found for that tag.":q?"No blocks found for that address.":"No blocks to show."}</p>`:"";return}
   const dash='<span style="color:var(--muted)">–</span>';
   BLP2.need=[];BLS.need=[];IPC.need=[];
   if(!BL.all&&!PTBLT){PTBLT=true;blAll().catch(()=>{}).then(()=>{try{blRender()}catch(e){}})}
@@ -2286,12 +2307,13 @@ function blRender(){
   if(IPC.need.length){const todo=[...new Set(IPC.need)];todo.forEach(h=>IPC.req.add(h));runPool(todo,4,async h=>{try{await ipFetch(h)}catch(e){IPC.fail.add(h)}}).then(()=>{try{blRender()}catch(e){}})}}
 async function blRun(){
   if(BL.busy)return;
-  const pool=$("blkpool").value,q=pool?pool:($("blkq").value||"").trim(),say=t=>{$("blkstat").textContent=t};
-  BL.busy=true;BL.q=q;BL.pool=pool;BL.key=pool?"pool:"+pool:q;BL.page=1;BL.asc=false;BL.allMode=false;
+  const tg=BLTAG,pool=tg?"":$("blkpool").value,q=tg?"tag "+tg.g:pool?pool:($("blkq").value||"").trim(),say=t=>{$("blkstat").textContent=t};
+  BL.busy=true;BL.q=q;BL.pool=pool;BL.key=tg?"tag:"+tg.g:pool?"pool:"+pool:q;BL.page=1;BL.asc=false;BL.allMode=false;
   let so=S.layout.blksort||{k:"",d:0};if(so.k&&so.k!=="h")so=S.layout.blksort={k:"",d:0};const sk=so.k;
   const sortFound=arr=>{if(sk==="h")arr.sort((x,y)=>so.d*(x.h-y.h));else if(sk==="m")arr.sort((x,y)=>-so.d*blMinerKey(x).localeCompare(blMinerKey(y))||y.h-x.h);return arr};
   try{
-    if(pool){say("Reading the full block list…");await blAll();try{await loadBlocks()}catch(e){}BL.found=sortFound(blPoolBlocks(pool));BL.shown=20}
+    if(tg){say("Reading the full block list…");await blAll();try{await loadBlocks()}catch(e){}BL.found=sortFound(BL.rows.filter(r=>tg.hs.has(r.h)));BL.shown=20}
+    else if(pool){say("Reading the full block list…");await blAll();try{await loadBlocks()}catch(e){}BL.found=sortFound(blPoolBlocks(pool));BL.shown=20}
     else if(!q&&sk==="m"){say("Reading the full block list…");await blAll();try{await loadBlocks()}catch(e){}BL.found=sortFound(BL.rows.slice());BL.q="All blocks";BL.allMode=true}
     else if(!q){say("Loading the latest blocks…");await blLatest();if(sk==="h"&&so.d>0){BL.asc=true;BL.latest=await blLoadPageAsc(1)}loadBlocks().then(()=>{if(!BL.q)blRender()}).catch(()=>{})}
     else{say("Reading the full block list…");await blAll();try{await loadBlocks()}catch(e){}BL.found=sortFound(blFind(q));BL.shown=20}
@@ -2412,20 +2434,24 @@ function renderTags(force){
     known=g=>{const l=g.toLowerCase();const p=(S.pools||[]).find(x=>x.name&&l.includes(String(x.name).toLowerCase()))||(S.p2pPools||[]).find(x=>[x.name,x.tag,...(x.aliases||[])].filter(Boolean).some(y=>l.includes(String(y).toLowerCase())));return p?p.name:""};
   const so=TG.sort&&TG.sort.k?TG.sort:null,val=(x,k)=>k==="g"?x.g.toLowerCase():k==="pool"?x.k.toLowerCase():k==="n"?x.e.n:k==="fh"?x.e.f[0]:k==="lh"?x.e.l[0]:k==="a"?(x.e.a||""):k==="ft"?(x.e.f[1]||0):(x.e.l[1]||0);
   const mn=S.layout.tgmin,mx=S.layout.tgmax,list=tgGroup(d).map(x=>({...x,k:known(x.g)})).filter(x=>(S.layout.tgrand||tgLikely(x.g))&&(mn==null||x.e.n>=mn)&&(mx==null||x.e.n<=mx)).sort((x,y)=>{if(!so)return y.e.l[0]-x.e.l[0];const a=val(x,so.k),b=val(y,so.k),c=typeof a==="string"?-so.d*a.localeCompare(b):so.d*(a-b);return c||(y.e.l[0]-x.e.l[0])}),base=explorerBase();
+  TG.grp=new Map(list.map(x=>[x.g,x.v]));
   const th=(k,l,cls)=>`<th class="${cls}" data-tgs="${k}" style="cursor:pointer" title="Click to sort.">${l}${so&&so.k===k?(so.d<0?" \u25bc":" \u25b2"):""}</th>`;
   const bl=r=>xlink(base+"/block-height/"+r[0],fmt(r[0],0)),tm=r=>r[1]?esc(fmtTsS(r[1])):"\u2013";
   const st=$("tgstat");if(st&&!TG.busy)st.textContent=d.hi==null?"No blocks read yet.":"Blocks read: "+fmt(d.hi-d.lo+1,0)+" ("+fmt(d.lo,0)+" to "+fmt(d.hi,0)+"). "+fmt(d.none||0,0)+" had no tag.";
-  el.innerHTML=list.length?`<div class="scroll"><table class="dense"><thead><tr>${th("g","Tag","")}${th("pool","Pool","")}${th("n","Blocks","n")}${th("fh","First Block","n")}${th("lh","Last Block","n")}${th("a","Last Paid Address","")}${th("ft","First Found","")}${th("lt","Last Found","")}</tr></thead><tbody>${list.map(({g,e,k,v})=>`<tr><td${v.length>1?` title="Combined from: ${esc(v.join(", "))}"`:""}>${esc(g)}${v.length>1?` <small style="color:var(--muted)">(${v.length})</small>`:""}</td><td>${k?viaName(k):'<small style="color:var(--muted)">Not in your pools</small>'}</td><td class="n">${fmt(e.n,0)}</td><td class="n">${bl(e.f)}</td><td class="n">${bl(e.l)}</td><td><small>${e.a?addrLink(e.a):"\u2013"}</small></td><td>${tm(e.f)}</td><td>${tm(e.l)}</td></tr>`).join("")}</tbody></table></div>`:(Object.keys(d.m).length?'<p class="empty">No tags match the Blocks filter.</p>':'<p class="empty">No tags read yet. Press Read New Blocks.</p>')}
-$("tagbody").addEventListener("click",e=>{const t=e.target.closest("[data-tgs]");if(!t)return;TG.sort=nextSort(TG.sort,t.dataset.tgs);renderTags(true)});
+  el.innerHTML=list.length?`<div class="scroll"><table class="dense"><thead><tr>${th("g","Tag","")}${th("pool","Pool","")}${th("n","Blocks","n")}${th("fh","First Block","n")}${th("lh","Last Block","n")}${th("a","Last Paid Address","")}${th("ft","First Found","")}${th("lt","Last Found","")}</tr></thead><tbody>${list.map(({g,e,k,v})=>`<tr><td${v.length>1?` title="Combined from: ${esc(v.join(", "))}"`:""}>${esc(g)}${v.length>1?` <small style="color:var(--muted)">(${v.length})</small>`:""}</td><td>${k?viaName(k):'<small style="color:var(--muted)">Not in your pools</small>'}</td><td class="n"><a href="#" data-tgblk="${esc(g)}" style="color:var(--accent)" title="Show every block with this tag in the Blocks area">${fmt(e.n,0)}</a></td><td class="n">${bl(e.f)}</td><td class="n">${bl(e.l)}</td><td><small>${e.a?addrLink(e.a):"\u2013"}</small></td><td>${tm(e.f)}</td><td>${tm(e.l)}</td></tr>`).join("")}</tbody></table></div>`:(Object.keys(d.m).length?'<p class="empty">No tags match the Blocks filter.</p>':'<p class="empty">No tags read yet. Press Read New Blocks.</p>')}
+/* Block Tags: the count opens the Blocks area with every block that carries that tag (read from the saved coinbase tags) */
+function tgBlocks(g){const vs=TG.grp&&TG.grp.get(g);if(!vs||!CHT||!CHT.tags)return null;const set=new Set(vs),hs=new Set();for(const h in CHT.tags){let t;try{t=tgDecode(tagHex(CHT.tags[h]))}catch(e){continue}if(t.some(x=>set.has(x)))hs.add(Number(h))}return hs}
+$("tagbody").addEventListener("click",e=>{const lk=e.target.closest("[data-tgblk]");if(lk){e.preventDefault();const g=lk.dataset.tgblk,hs=tgBlocks(g);if(!hs){const st=$("tgstat");if(st)st.textContent="The saved chain tags are still loading. Try again in a moment.";return}BLTAG={g,hs};$("blkq").value="";$("blkpool").value="";BL.key="";if(BL.busy)BL.again=true;SUBSEL.blocks="Blocks";showTab("blocks");subBar("blocks");return}
+  const t=e.target.closest("[data-tgs]");if(!t)return;TG.sort=nextSort(TG.sort,t.dataset.tgs);renderTags(true)});
 ["tgmin","tgmax"].forEach(i=>{$(i).onchange=()=>{const v=$(i).value;S.layout[i]=v===""||isNaN(Number(v))?null:Number(v);save();renderTags(true)}});
 $("tgslash").onchange=()=>{S.layout.tgslash=$("tgslash").checked;save();renderTags(true)};
 $("tgrand").onchange=()=>{S.layout.tgrand=$("tgrand").checked;save();renderTags(true)};
 $("tgnew").onclick=()=>tgScan("new");$("tgold").onclick=()=>tgScan("old");$("tgstop").onclick=()=>{TG.stop=true};
-function blShow(){blPoolFill();try{renderTags();tgSoon()}catch(e){}const pool=$("blkpool").value,key=pool?"pool:"+pool:($("blkq").value||"").trim();if(!BL.busy&&(!BL.loaded||key!==BL.key||Date.now()-BL.at>60000))blRun()}
-function openBlocks(a){$("blkq").value=a;$("blkpool").value="";if(BL.busy)BL.again=true;showTab("blocks")}
-$("blkform").onsubmit=e=>{e.preventDefault();$("blkpool").value="";blRun()};
-$("blkclear").onclick=()=>{$("blkq").value="";$("blkpool").value="";blRun()};
-$("blkpool").onchange=()=>{$("blkq").value="";blRun()};
+function blShow(){blPoolFill();try{renderTags();tgSoon()}catch(e){}const pool=$("blkpool").value,key=BLTAG?"tag:"+BLTAG.g:pool?"pool:"+pool:($("blkq").value||"").trim();if(!BL.busy&&(!BL.loaded||key!==BL.key||Date.now()-BL.at>60000))blRun()}
+function openBlocks(a){BLTAG=null;$("blkq").value=a;$("blkpool").value="";if(BL.busy)BL.again=true;showTab("blocks")}
+$("blkform").onsubmit=e=>{e.preventDefault();BLTAG=null;$("blkpool").value="";blRun()};
+$("blkclear").onclick=()=>{BLTAG=null;$("blkq").value="";$("blkpool").value="";blRun()};
+$("blkpool").onchange=()=>{BLTAG=null;$("blkq").value="";blRun()};
 $("blkbody").addEventListener("click",e=>{const t=e.target.closest("[data-blksort]");if(!t)return;S.layout.blksort=nextSort(S.layout.blksort,t.dataset.blksort);save();blRun()});
 document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("[data-blk]");if(!a)return;e.preventDefault();openBlocks(a.dataset.blk)});
 function openTxs(a){TX.over=null;$("txsearch").value=a;showTab("txs");if(!TX.busy)txApply()}
@@ -3021,7 +3047,6 @@ function tsRender(){
   TS.subs[TS.sel]=TS.sub;
   if(!TS.want)uiSave();
   $("tssubs").innerHTML=sk.map(k=>`<button class="${k===TS.sub?"btn":"ghost"}" type="button" data-tssub="${k}">${IPLBL[k]}</button><span class="lay owner-only"><button class="ghost" type="button" data-tsmvs="${k}:-1" aria-label="Move left" style="padding:0 5px;min-height:0">\u2039</button><button class="ghost" type="button" data-tsmvs="${k}:1" aria-label="Move right" style="padding:0 5px;min-height:0">\u203a</button></span>`).join("");
-  try{const tb=$("topbar"),sticky=tb&&getComputedStyle(tb).position==="sticky",nv=document.querySelector("nav");$("tshead").style.top=(sticky?tb.offsetHeight:(nv?nv.offsetHeight:0))+"px"}catch(e){}
   if(iron){if(pn&&box&&pn.parentElement!==box){box.innerHTML="";box.appendChild(pn);renderPoolsTab()}ipSub(TS.sub)}
   else{if(tsHolds())h.appendChild(pn);
     if(aria&&(TS.sub==="blocks"||TS.sub==="pays"))arShell();
@@ -3041,8 +3066,8 @@ $("tspanel").addEventListener("click",e=>{
 const IPT={bs:{k:"",d:0},ps:{k:"",d:0},xall:false,exp:new Set(),sub:"pool",B:null,P:null,V:null,bq:"",bst:"",bpg:1,pq:"",ppg:1,err:"",busy:false};
 /* remember which buttons were last chosen (this device only), so a refresh or a visit to another tab comes back to the same place */
 const UIK="truenorth-ui-v1";
-function uiSave(){try{localStorage.setItem(UIK,JSON.stringify({ts:TS.sel,tb:TS.sub,ip:IPT.sub,subs:TS.subs}))}catch(e){}}
-try{const u=JSON.parse(localStorage.getItem(UIK)||"null");if(u){if(typeof u.ts==="string"&&typeof u.tb==="string")TS.want={s:u.ts,b:u.tb};if(u.subs&&typeof u.subs==="object")TS.subs=u.subs;if(["pool","blocks","pays"].includes(u.ip))IPT.sub=u.ip}}catch(e){}
+function uiSave(){try{localStorage.setItem(UIK,JSON.stringify({ts:TS.sel,tb:TS.sub,ip:IPT.sub,subs:TS.subs,sub:SUBSEL}))}catch(e){}}
+try{const u=JSON.parse(localStorage.getItem(UIK)||"null");if(u){if(typeof u.ts==="string"&&typeof u.tb==="string")TS.want={s:u.ts,b:u.tb};if(u.subs&&typeof u.subs==="object")TS.subs=u.subs;if(u.sub&&typeof u.sub==="object")Object.assign(SUBSEL,u.sub);if(["pool","blocks","pays"].includes(u.ip))IPT.sub=u.ip}}catch(e){}
 const IPRES=["Accepted","Pending","Orphaned","Stale"];
 async function ipLoad(){
   if(IPT.busy||(IPT.B&&IPT.P))return;IPT.busy=true;
@@ -3398,7 +3423,7 @@ function poolTabs(name,o){
   if(site){const u=safeUrl(poolSite(F.name)||"");end=u?` <a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="tabl" title="Open the pool's website" aria-label="Open the pool's website">\u{1F517}</a>`:""}
   else if(h&&!F.P2)end=` <a href="${esc(safeUrl(explorerBase()+"/block-height/"+h))}" target="_blank" rel="noopener noreferrer" class="tabl" title="Open the pool's latest block on tnexplore" aria-label="Open the pool's latest block on tnexplore">\u{1F9ED}</a>`;
   return ` ${bl} ${tx}${end}${site||(o&&o.noweb)?"":web()}`}
-function poolBlocks(nm){blPoolFill();$("blkq").value="";$("blkpool").value=nm;if(BL.busy)BL.again=true;showTab("blocks")}
+function poolBlocks(nm){BLTAG=null;blPoolFill();$("blkq").value="";$("blkpool").value=nm;if(BL.busy)BL.again=true;showTab("blocks")}
 function poolTxs(nm){const F=poolFind(nm),D=F.P2?P2P.data[F.P2.name]:null,l=Object.keys((D&&D.m)||{});if(!l.length)return;TX.over=l;$("txsearch").value="";$("txgroup").value="";$("txaddr").value="";showTab("txs");if(!TX.busy){TX.loaded=false;txApply()}}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-ppblk],[data-pptx]");if(!t)return;e.preventDefault();aiClose();if(t.dataset.ppblk)poolBlocks(t.dataset.ppblk);else poolTxs(t.dataset.pptx)});
 function poolFind(name){
@@ -3825,7 +3850,7 @@ let started=false,loaded=true;
 function start(){if(started)return;started=true;
   const step=(n,f)=>{try{f()}catch(e){report(e,n)}};
   step("tab",()=>{const h=location.hash==="#cal"?"#earnings":location.hash==="#otherpools"?"#pools":location.hash;const gh=k=>tabHidden(k)&&(!IS_OWNER||NEWUSER),first=tabOrder().find(k=>!gh(k)&&((k!=="backup"&&k!=="notes")||IS_OWNER))||"live";showTab(TABS.some(([k])=>"#"+k===h&&((k!=="backup"&&k!=="notes")||IS_OWNER)&&!gh(k))?h.slice(1):first)});
-  step("theme",applyTheme);step("layout",setupMove);step("lock",ownerLock);step("render",renderAll);step("cols",()=>{coStart();teStart()})}
+  step("theme",applyTheme);step("layout",()=>{setupMove();SUBTABS.forEach(subBar)});step("lock",ownerLock);step("render",renderAll);step("cols",()=>{coStart();teStart()})}
 try{const d=loadBest();if(d)S=Object.assign(clone(DEFAULT),d)}catch(e){report(e,"saved data")}
 (function(){const ub=$("unlockbtn"),pb=$("pubAllBtn"),pm=$("pubAllMsg");if(ub&&pb&&NEWUSER){let on=false;ub.hidden=false;
   const apply=()=>{ub.textContent="Unlock Everything: "+(on?"On":"Off");ub.setAttribute("aria-pressed",String(on));pb.hidden=!on;if(!on)pm.textContent="";
