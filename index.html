@@ -196,7 +196,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v190</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v191</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -713,7 +713,9 @@ function norm(){S.settings=S.settings||{price:0,cur:"$",rate:0};S.sources=S.sour
     if(!S.p2pPools.some(p=>/northp2/i.test(p.name||"")))S.p2pPools.push({name:"NorthP2Pool",tag:"NorthP2Pool"});
     S.p2pPools.forEach(p=>{if(/northp2/i.test(p.name||"")&&!Array.isArray(p.aliases))p.aliases=["/P2Pool/"]});
     S.seed.northp2b=1}
-  if(!S.seed.mhaven){if(!S.p2pPools.some(p=>/miners ?haven/i.test(p.name||"")))S.p2pPools.push({name:"Miners Haven",tag:"Miners Haven",aliases:["MinersHaven"]});S.seed.mhaven=1}
+  if(!S.seed.mhaven2){S.p2pPools=S.p2pPools.filter(p=>!/miners ?haven/i.test(p.name||""));
+    if(!S.pools.some(p=>p.addr==="north1za3mvf9qjy27xcw6u20vg0e60akt7g7xcmyh5p2ge6q936dv3mezqey0s07"))S.pools.push({name:"Miners Haven",addr:"north1za3mvf9qjy27xcw6u20vg0e60akt7g7xcmyh5p2ge6q936dv3mezqey0s07",web:"https://theminershaven.org/#/pool/truenorth-pplns"});
+    S.seed.mhaven2=1}
   if(!S.seed.np2link){
     if(!S.links.some(l=>/ironfist-2000\/northp2pool/i.test(l.url||"")))S.links.push({id:Date.now()*1000+998,title:"NorthP2Pool",url:"https://gitlab.com/ironfist-2000/northp2pool",cat:"Pools"});
     S.seed.np2link=1}
@@ -775,7 +777,7 @@ function applySite(){
   if(IS_OWNER&&!NEWUSER)return; // the owner's own data sources, pools and pool info stay as they are
   if(Array.isArray(SITE.sources))S.sources=clone(SITE.sources);
   if(Array.isArray(SITE.pools))S.pools=clone(SITE.pools);
-  if(Array.isArray(SITE.p2pPools)){S.p2pPools=clone(SITE.p2pPools);if(!S.p2pPools.some(p=>/miners ?haven/i.test(p.name||"")))S.p2pPools.push({name:"Miners Haven",tag:"Miners Haven",aliases:["MinersHaven"]})}if(SITE.poolinfo&&typeof SITE.poolinfo==="object")S.poolinfo=clone(SITE.poolinfo);
+  if(Array.isArray(SITE.p2pPools))S.p2pPools=clone(SITE.p2pPools).filter(p=>!/miners ?haven/i.test(p.name||""));if(!S.pools.some(p=>p.addr==="north1za3mvf9qjy27xcw6u20vg0e60akt7g7xcmyh5p2ge6q936dv3mezqey0s07"))S.pools.push({name:"Miners Haven",addr:"north1za3mvf9qjy27xcw6u20vg0e60akt7g7xcmyh5p2ge6q936dv3mezqey0s07",web:"https://theminershaven.org/#/pool/truenorth-pplns"});if(SITE.poolinfo&&typeof SITE.poolinfo==="object")S.poolinfo=clone(SITE.poolinfo);
   if(SITE.scan){if(SITE.scan.base)S.scan.base=SITE.scan.base;if(SITE.scan.pool)S.scan.pool=SITE.scan.pool}}
 function migrate(){if(S.notesOrder!=="manual"){S.notes.reverse();S.notesOrder="manual"}S.sources=S.sources.filter(s=>s.url!=="https://tnexplore.com/api/blocks/tip"&&s.url!=="https://tnexplore.com/api/mining/hashrate"&&s.url!=="https://tnexplore.com/api/mining/miner-summary?since=1d"&&s.url!=="https://tnexplore.com/api/address/{address}");
   const rn={"Network hashrate":"Network Hashrate","Address balance":"Address Balance","Who found blocks (24h)":"Who Found Blocks (24h)"};
@@ -3517,7 +3519,7 @@ async function loadPoolStats(){
 const psSiteKind=P=>P&&P.P2?"p2p":P&&!P.p2p?(/polarka/i.test(String(P.name||""))?"polarka":/ariapool/i.test(String(P.name||""))?"ariapool":/ironpool/i.test(String(P.name||""))?"ironpool":null):null;
 function siteTable(F,editing,wide){
   const V=psPoolRows(F),has=Object.values(V).some(x=>x!==undefined),k=psSiteKind(F);if(!k||(!has&&!editing))return"";
-  const cap=k==="p2p"?"Recent Activity":"From the Pool's Website",note=k==="p2p"?"Counted from the last 720 blocks of the chain."+(/miners ?haven/i.test(String(F&&F.name||""))?" Its website does not give a public stats feed yet.":" This pool has no website."):"Read from the pool's own website, not from the chain.";
+  const cap=k==="p2p"?"Recent Activity":"From the Pool's Website",note=k==="p2p"?"Counted from the last 720 blocks of the chain. This pool has no website.":"Read from the pool's own website, not from the chain.";
   return `<div style="flex:0 1 auto;max-width:100%"><p style="margin:0 0 2px;min-height:44px"><b>${cap}</b><br><small style="color:var(--muted)">${note}</small></p><table class="dense" style="width:auto;margin:0 0 10px"><tbody>${popRows("site",V,editing,pkOf(F))}</tbody></table></div>`}
 const pkOf=F=>String(F&&F.name||"").toLowerCase().trim();
 const sideBySide=(addr,a,b,editing,pk)=>{
