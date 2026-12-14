@@ -196,7 +196,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v188</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v189</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -1692,7 +1692,7 @@ function loadChainObj(d,o,text){
   if(o.persist&&text)idb({w:1,k:"chain",v:text}).catch(e=>chainSay("It could not be kept in this browser ("+((e&&e.message)||e)+"), so import it again next time."))}
 // The shared chain files in the data folder next to this page: one small index plus one file per 5,000 blocks.
 async function loadShared(){
-  try{await loadSharedInner()}finally{chainWait=false;chainDone();try{aaRender()}catch(e){}}}
+  try{await loadSharedInner()}finally{chainWait=false;chainDone();try{aaRender()}catch(e){}try{renderTags(true)}catch(e){}}}
 // The saved chain trails the real tip by a few blocks. This reads just those newer blocks and adds them, so everything on the page is as current as the explorer.
 let gapBusy=false;
 async function gapOnce(){
@@ -2414,9 +2414,10 @@ function blPoolFill(){
   const sel=$("blkpool"),v=sel.value,names=[...new Set([...(S.pools||[]).map(p=>p.name),...(S.p2pPools||[]).map(p=>p.name)].filter(Boolean))];
   sel.innerHTML='<option value="">All Blocks</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("");
   sel.value=names.includes(v)?v:""}
-const TG={d:{m:{},lo:null,hi:null,none:0},busy:false,stop:false,at:0,t:0,k:""};
-idb({k:"blktags"}).then(x=>{if(x&&x.m)TG.d=x}).catch(()=>{}).then(()=>{try{renderTags(true)}catch(e){}});
-const tgSave=()=>{clearTimeout(TG.t);TG.t=setTimeout(()=>{idb({w:1,k:"blktags",v:TG.d}).catch(()=>{})},1500)};
+/* Block Tags: the saved chain (coinbase tags and block times) covers every block up to its newest; only blocks newer than that are read from the explorer, each counted once */
+const TG={d:{m:{},hi:null},busy:false,stop:false,at:0,t:0,k:"",ch:null};
+idb({k:"blktags2"}).then(x=>{if(x&&x.m)TG.d=x}).catch(()=>{}).then(()=>{try{renderTags(true)}catch(e){}});
+const tgSave=()=>{clearTimeout(TG.t);TG.t=setTimeout(()=>{idb({w:1,k:"blktags2",v:TG.d}).catch(()=>{})},1500)};
 function tgDecode(hex){const out=[];let cur="";const end=()=>{const t=cur.trim();if(t.length>=4&&/[A-Za-z]{3,}/.test(t))out.push(t);cur=""};
   for(let i=0;i+1<hex.length;i+=2){const c=parseInt(hex.substr(i,2),16);if(c>=32&&c<127)cur+=String.fromCharCode(c);else end()}end();return[...new Set(out)]}
 async function tgRead(h,base){
@@ -2425,20 +2426,36 @@ async function tgRead(h,base){
   if(typeof hex!=="string"){const list=b&&(b.tx||b.txids||b.transactions),f=list&&list[0],id=typeof f==="string"?f:f&&f.txid;if(!id)throw new Error("no coinbase listed");tx=await get(base+"/api/tx/"+encodeURIComponent(id));hex=tx&&tx.vin&&tx.vin[0]&&tx.vin[0].coinbase}
   if(typeof hex!=="string")return;
   const t=tms(b.time)||tms(b.timestamp)||0,o=((tx&&tx.vout)||[]).find(x=>x&&x.scriptPubKey&&x.scriptPubKey.address&&Number(x.value)>0),ad=o?o.scriptPubKey.address:"",tags=tgDecode(hex),d=TG.d;
-  if(!tags.length){d.none=(d.none||0)+1;return}
-  tags.forEach(g=>{const e=d.m[g]||(d.m[g]={n:0,f:[h,t],l:[h,t],a:""});e.n++;if(!CHT||h>CHT.tip){(e.x=e.x||[]);if(!e.x.includes(h))e.x.push(h)}if(h<e.f[0])e.f=[h,t];if(h>=e.l[0]){e.l=[h,t];if(ad)e.a=ad}})}
+  tags.forEach(g=>{const e=d.m[g]||(d.m[g]={x:[]});if(!e.x.some(r=>r[0]===h))e.x.push([h,t,ad])})}
 async function tgScan(mode){
-  if(TG.busy||MN.busy)return;TG.busy=true;TG.stop=false;TG.at=Date.now();
+  if(TG.busy||MN.busy)return;
+  if(mode==="old"){const e=$("tgstat");if(e)e.textContent="Older blocks are already included: they come from the saved chain.";return}
+  if(!CHT){const e=$("tgstat");if(e)e.textContent="The saved chain tags are still loading. Try again in a moment.";return}
+  TG.busy=true;TG.stop=false;TG.at=Date.now();
   const base=explorerBase(),d=TG.d,say=t=>{const e=$("tgstat");if(e)e.textContent=t};$("tgstop").hidden=false;
   try{
     const tip=Number((await jget(base+"/api/blocks/tip")).height);if(!Number.isFinite(tip))throw new Error("could not read the latest block height");
-    if(d.hi==null){d.lo=Math.max(0,tip-1500);d.hi=d.lo-1}
-    const run=async(hs,apply)=>{let bad=false;await Promise.all(hs.map(async h=>{try{await tgRead(h,base)}catch(e){bad=true}}));if(bad)throw new Error("the explorer did not answer for some blocks");apply(hs)};
-    for(let h=d.hi+1;h<=tip&&!TG.stop;h+=6){const hs=[];for(let x=h;x<=Math.min(h+5,tip);x++)hs.push(x);await run(hs,x=>{d.hi=x[x.length-1]});say("Reading block "+fmt(d.hi,0)+" of "+fmt(tip,0)+"\u2026");if((d.hi-d.lo)%60<6){tgSave();renderTags(true)}}
-    if(mode==="old")for(let h=d.lo-1;h>=0&&!TG.stop;h-=6){const hs=[];for(let x=h;x>Math.max(h-6,-1);x--)hs.push(x);await run(hs,x=>{d.lo=x[x.length-1]});say("Reading older blocks: "+fmt(d.lo,0)+" to go\u2026");if(d.lo%60<6){tgSave();renderTags(true)}}
+    const start=Math.max(CHT.tip,d.hi==null?0:d.hi)+1;
+    for(let h=start;h<=tip&&!TG.stop;h+=6){const hs=[];for(let x=h;x<=Math.min(h+5,tip);x++)hs.push(x);
+      let bad=false;await Promise.all(hs.map(async x=>{try{await tgRead(x,base)}catch(e){bad=true}}));if(bad)throw new Error("the explorer did not answer for some blocks");
+      d.hi=hs[hs.length-1];say("Reading block "+fmt(d.hi,0)+" of "+fmt(tip,0)+"\u2026");tgSave();renderTags(true)}
     say(TG.stop?"Stopped.":"")}
   catch(e){say("Could not read the blocks ("+((e&&e.message)||e)+"). Try again in a moment.")}
   finally{TG.busy=false;$("tgstop").hidden=true;tgSave();renderTags(true)}}
+/* every tag with its blocks: from the saved chain up to its newest block, then the few newer blocks read from the explorer */
+function tgData(){
+  if(!CH||!CH.txs||!CHT||!CHT.tags)return null;
+  const key=CH.txs.length+"|"+CHT.tip+"|"+CH.tip;
+  if(!TG.ch||TG.ch.key!==key){
+    const m={};let last=-1;
+    for(const t of CH.txs){if(!t[3]||t[0]>CHT.tip)continue;const h=t[0],tag=CHT.tags[h];if(!tag)continue;
+      const o=t[5].find(x=>x[0]>=0&&x[1]>0),ad=o?CH.addrs[o[0]]:"",tm=t[1]*1000;
+      tgDecode(tagHex(tag)).forEach(g=>{const e=m[g]||(m[g]={n:0,f:[h,tm],l:[h,tm],a:"",hs:[]});e.n++;e.hs.push(h);if(h<e.f[0])e.f=[h,tm];if(h>=e.l[0]){e.l=[h,tm];if(ad)e.a=ad}})}
+    TG.ch={key,m}}
+  const m={};Object.entries(TG.ch.m).forEach(([g,e])=>{m[g]={n:e.n,f:e.f.slice(),l:e.l.slice(),a:e.a,hs:e.hs.slice()}});
+  let hi=CHT.tip;
+  Object.entries(TG.d.m||{}).forEach(([g,e])=>{(e.x||[]).forEach(([h,t,ad])=>{if(h<=CHT.tip)return;const x=m[g]||(m[g]={n:0,f:[h,t],l:[h,t],a:"",hs:[]});x.n++;x.hs.push(h);if(h<x.f[0])x.f=[h,t];if(h>=x.l[0]){x.l=[h,t];if(ad)x.a=ad}if(h>hi)hi=h})});
+  return{m,lo:0,hi}}
 const tgSoon=()=>{if(!TG.busy&&Date.now()-TG.at>120000)tgScan("new")};
 /* a tag between two slashes keeps them ("/Miners Haven/"); text outside the slashes is ignored so variants combine */
 const tgLong=a=>a.reduce((x,y)=>y.length>x.length?y:x);
@@ -2454,25 +2471,26 @@ function tgGroup(d){
   const sl=S.layout.tgslash!==false,grp=new Map(),bare=t=>t.toLowerCase().replace(/^\/+|\/+$/g,"").trim();
   const pa=(S.p2pPools||[]).map(p=>({n:p.name,k:new Set(p2Names(p).map(bare))})),poolOf=t=>{const l=bare(t),h=pa.find(p=>p.k.has(l));return h?h.n:""};
   Object.entries(d.m).forEach(([g0,e0])=>{const pn=sl?(poolOf(tgNorm(g0))||poolOf(g0)):"",g=pn||(sl?tgNorm(g0):g0),key=pn?"pool:"+pn.toLowerCase():(sl?g.toLowerCase():g0),x=grp.get(key);
-    if(!x){grp.set(key,{g,v:[g0],c:{[g]:e0.n+(g0===g?1e9:0)},e:{n:e0.n,f:e0.f.slice(),l:e0.l.slice(),a:e0.a||""}});return}
-    const e=x.e;x.v.push(g0);x.c[g]=(x.c[g]||0)+e0.n+(g0===g?1e9:0);if(x.c[g]>(x.c[x.g]||0))x.g=g;e.n+=e0.n;if(e0.f[0]<e.f[0])e.f=e0.f.slice();
+    if(!x){grp.set(key,{g,v:[g0],c:{[g]:e0.n+(g0===g?1e9:0)},e:{n:e0.n,f:e0.f.slice(),l:e0.l.slice(),a:e0.a||"",hs:new Set(e0.hs||[])}});return}
+    const e=x.e;x.v.push(g0);x.c[g]=(x.c[g]||0)+e0.n+(g0===g?1e9:0);if(x.c[g]>(x.c[x.g]||0))x.g=g;e.n+=e0.n;(e0.hs||[]).forEach(h=>e.hs.add(h));if(e0.f[0]<e.f[0])e.f=e0.f.slice();
     if(e0.l[0]>=e.l[0]){e.l=e0.l.slice();if(e0.a)e.a=e0.a}else if(!e.a&&e0.a)e.a=e0.a});
+  grp.forEach(x=>{if(x.e.hs&&x.e.hs.size)x.e.n=x.e.hs.size});
   return[...grp.values()]}
 function renderTags(force){
-  const el=$("tagbody");if(!el)return;const d=TG.d,key=d.lo+"|"+d.hi+"|"+Object.keys(d.m).length+"|"+(S.pools||[]).length+"|"+(S.p2pPools||[]).length+"|"+(S.layout.tgslash!==false?1:0)+"|"+(S.layout.tgrand?1:0)+"|"+S.layout.tgmin+"|"+S.layout.tgmax;$("tgslash").checked=S.layout.tgslash!==false;$("tgrand").checked=!!S.layout.tgrand;
+  const el=$("tagbody");if(!el)return;const d=tgData();if(!d){el.innerHTML='<p class="empty">Loading the saved chain…</p>';return}const key=d.lo+"|"+d.hi+"|"+Object.keys(d.m).length+"|"+(S.pools||[]).length+"|"+(S.p2pPools||[]).length+"|"+(S.layout.tgslash!==false?1:0)+"|"+(S.layout.tgrand?1:0)+"|"+S.layout.tgmin+"|"+S.layout.tgmax;$("tgslash").checked=S.layout.tgslash!==false;$("tgrand").checked=!!S.layout.tgrand;
   [["tgmin",S.layout.tgmin],["tgmax",S.layout.tgmax]].forEach(([i,v])=>{if(document.activeElement!==$(i))$(i).value=v==null?"":v});
   if(!force&&key===TG.k)return;TG.k=key;
   const pools=[...(S.pools||[]).map(p=>p.name),...(S.p2pPools||[]).flatMap(p=>[p.name,p.tag])].filter(x=>x&&String(x).length>=3),
     known=g=>{const l=g.toLowerCase();const p=(S.pools||[]).find(x=>x.name&&l.includes(String(x.name).toLowerCase()))||(S.p2pPools||[]).find(x=>[x.name,x.tag,...(x.aliases||[])].filter(Boolean).some(y=>l.includes(String(y).toLowerCase())));return p?p.name:""};
   const so=TG.sort&&TG.sort.k?TG.sort:null,val=(x,k)=>k==="g"?x.g.toLowerCase():k==="pool"?x.k.toLowerCase():k==="n"?x.e.n:k==="fh"?x.e.f[0]:k==="lh"?x.e.l[0]:k==="a"?(x.e.a||""):k==="ft"?(x.e.f[1]||0):(x.e.l[1]||0);
   const mn=S.layout.tgmin,mx=S.layout.tgmax,list=tgGroup(d).map(x=>({...x,k:known(x.g)})).filter(x=>(S.layout.tgrand||tgLikely(x.g))&&(mn==null||x.e.n>=mn)&&(mx==null||x.e.n<=mx)).sort((x,y)=>{if(!so)return y.e.l[0]-x.e.l[0];const a=val(x,so.k),b=val(y,so.k),c=typeof a==="string"?-so.d*a.localeCompare(b):so.d*(a-b);return c||(y.e.l[0]-x.e.l[0])}),base=explorerBase();
-  TG.grp=new Map(list.map(x=>[x.g,x.v]));
+  TG.grp=new Map(list.map(x=>[x.g,x.v]));TG.dm=d.m;
   const th=(k,l,cls)=>`<th class="${cls}" data-tgs="${k}" style="cursor:pointer" title="Click to sort.">${l}${so&&so.k===k?(so.d<0?" \u25bc":" \u25b2"):""}</th>`;
   const bl=r=>xlink(base+"/block-height/"+r[0],fmt(r[0],0)),tm=r=>r[1]?esc(fmtTsS(r[1])):"\u2013";
-  const st=$("tgstat");if(st&&!TG.busy)st.textContent=d.hi==null?"No blocks read yet.":"Blocks read: "+fmt(d.hi-d.lo+1,0)+" ("+fmt(d.lo,0)+" to "+fmt(d.hi,0)+"). "+fmt(d.none||0,0)+" had no tag.";
-  el.innerHTML=list.length?`<div class="scroll"><table class="dense"><thead><tr>${th("g","Tag","")}${th("pool","Pool","")}${th("n","Blocks","n")}${th("fh","First Block","n")}${th("lh","Last Block","n")}${th("a","Last Paid Address","")}${th("ft","First Found","")}${th("lt","Last Found","")}</tr></thead><tbody>${list.map(({g,e,k,v})=>`<tr><td${v.length>1?` title="Combined from: ${esc(v.join(", "))}"`:""}>${esc(g)}${v.length>1?` <small style="color:var(--muted)">(${v.length})</small>`:""}</td><td>${k?viaName(k):'<small style="color:var(--muted)">Not in your pools</small>'}</td><td class="n"><a href="#" data-tgblk="${esc(g)}" data-n="${e.n}" style="color:var(--accent)" title="Show every block with this tag in the Blocks area">${fmt(e.n,0)}</a></td><td class="n">${bl(e.f)}</td><td class="n">${bl(e.l)}</td><td><small>${e.a?addrLink(e.a):"\u2013"}</small></td><td>${tm(e.f)}</td><td>${tm(e.l)}</td></tr>`).join("")}</tbody></table></div>`:(Object.keys(d.m).length?'<p class="empty">No tags match the Blocks filter.</p>':'<p class="empty">No tags read yet. Press Read New Blocks.</p>')}
+  const st=$("tgstat");if(st&&!TG.busy)st.textContent="Blocks covered: "+fmt(d.hi-d.lo+1,0)+" ("+fmt(d.lo,0)+" to "+fmt(d.hi,0)+"), from the saved chain plus the newest read from the explorer.";
+  el.innerHTML=list.length?`<div class="scroll"><table class="dense"><thead><tr>${th("g","Tag","")}${th("pool","Pool","")}${th("n","Blocks","n")}${th("fh","First Block","n")}${th("lh","Last Block","n")}${th("a","Last Paid Address","")}${th("ft","First Found","")}${th("lt","Last Found","")}</tr></thead><tbody>${list.map(({g,e,k,v})=>`<tr><td${v.length>1?` title="Combined from: ${esc(v.join(", "))}"`:""}>${esc(g)}${v.length>1?` <small style="color:var(--muted)">(${v.length})</small>`:""}</td><td>${k?viaName(k):'<small style="color:var(--muted)">Not in your pools</small>'}</td><td class="n"><a href="#" data-tgblk="${esc(g)}" data-n="${e.n}" style="color:var(--accent)" title="Show every block with this tag in the Blocks area">${fmt(e.n,0)}</a></td><td class="n">${bl(e.f)}</td><td class="n">${bl(e.l)}</td><td><small>${e.a?addrLink(e.a):"\u2013"}</small></td><td>${tm(e.f)}</td><td>${tm(e.l)}</td></tr>`).join("")}</tbody></table></div>`:(Object.keys(d.m).length?'<p class="empty">No tags match the Blocks filter.</p>':'<p class="empty">No tags found.</p>')}
 /* Block Tags: the count opens the Blocks area with every block that carries that tag (read from the saved coinbase tags) */
-function tgBlocks(g){const vs=TG.grp&&TG.grp.get(g);if(!vs||!CHT||!CHT.tags)return null;const set=new Set(vs),hs=new Set(),d=TG.d,lo=d.lo==null?0:d.lo,hi=d.hi==null?Infinity:d.hi;for(const h in CHT.tags){const n=Number(h);if(n<lo||n>hi)continue;let t;try{t=tgDecode(tagHex(CHT.tags[h]))}catch(e){continue}if(t.some(x=>set.has(x)))hs.add(n)}vs.forEach(v=>{const e=d.m[v];if(e&&e.x)e.x.forEach(h=>hs.add(h))});return hs}
+function tgBlocks(g){const vs=TG.grp&&TG.grp.get(g);if(!vs||!TG.dm)return null;const hs=new Set();vs.forEach(v=>{const e=TG.dm[v];if(e&&e.hs)e.hs.forEach(h=>hs.add(h))});return hs}
 $("tagbody").addEventListener("click",e=>{const lk=e.target.closest("[data-tgblk]");if(lk){e.preventDefault();const g=lk.dataset.tgblk,hs=tgBlocks(g),cnt=Number(lk.dataset.n)||0;if(!hs){const st=$("tgstat");if(st)st.textContent="The saved chain tags are still loading. Try again in a moment.";return}BLTAG={g,hs,n:cnt};$("blkq").value="";$("blkpool").value="";BL.key="";if(BL.busy)BL.again=true;SUBSEL.blocks="Blocks";showTab("blocks");subBar("blocks");return}
   const t=e.target.closest("[data-tgs]");if(!t)return;TG.sort=nextSort(TG.sort,t.dataset.tgs);renderTags(true)});
 ["tgmin","tgmax"].forEach(i=>{$(i).onchange=()=>{const v=$(i).value;S.layout[i]=v===""||isNaN(Number(v))?null:Number(v);save();renderTags(true)}});
