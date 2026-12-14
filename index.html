@@ -196,7 +196,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v186</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v187</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -820,6 +820,36 @@ const safeUrl=u=>/^https?:\/\//i.test(u)?u:"";
 const TABS=[["live","Live Data"],["earnings","Earnings"],["blocks","Blocks"],["txs","Transactions"],["pools","Pools"],["addresses","All Addresses"],["links","Links"],["notes","Notes"],["testing","Testing"],["backup","Backup"]];
 const SUBSEL={},SUBTABS=["blocks","addresses"];
 function layoutStick(){const r=document.documentElement.style,nv=document.querySelector("nav"),b=document.querySelector("main > section.on > .subtabs");r.setProperty("--navh",(nv?nv.offsetHeight:0)+"px");r.setProperty("--subh",(b?b.offsetHeight:0)+"px")}
+/* Table headers stay in view while the page scrolls: the real header is copied into a fixed strip under the other fixed bars */
+const FH={q:false,mo:null};
+function fhUpdate(){
+  FH.q=false;
+  const sec=document.querySelector("main > section.on");
+  document.querySelectorAll(".fhead").forEach(c=>{if(!c._t||!c._t.isConnected||!sec||!sec.contains(c._t))c.remove()});
+  if(!sec)return;
+  const nav=document.querySelector("nav");let y0=nav?nav.getBoundingClientRect().bottom:0;if(y0<0)y0=0;
+  const chain=[sec.querySelector(":scope > .subtabs"),sec.id==="pools"?$("tshead"):null];
+  chain.forEach(e=>{if(!e)return;const r=e.getBoundingClientRect();if(r.top<=y0+3&&r.bottom>y0)y0=r.bottom});
+  sec.querySelectorAll(".scroll > table").forEach(t=>{
+    const sc=t.parentElement,box=sc.parentElement;let c=t._fh;
+    const th=t.tHead;if(!th||!t.offsetWidth){if(c)c.style.display="none";return}
+    let y=y0;const pg=box&&box.querySelector(":scope > .pager");if(pg){const r=pg.getBoundingClientRect();if(r.top<=y+3&&r.bottom>y&&getComputedStyle(pg).position==="sticky")y=r.bottom}
+    const tr=t.getBoundingClientRect(),hr=th.getBoundingClientRect(),hh=hr.height;
+    if(!(hr.top<y&&tr.bottom-hh>y)){if(c)c.style.display="none";return}
+    if(!c||!c.isConnected){c=document.createElement("div");c.className="fhead";c._t=t;t._fh=c;box.insertBefore(c,sc.nextSibling)}
+    const sr=sc.getBoundingClientRect(),W=t.offsetWidth,sig=th.innerHTML+"|"+W+"|"+t.className;
+    if(c._sig!==sig){
+      c._sig=sig;c.innerHTML="";const ct=document.createElement("table");ct.className=t.className;ct.style.cssText="table-layout:fixed;width:"+W+"px;min-width:0;margin:0";
+      const span=r=>r?[...r.cells].reduce((n,x)=>n+(x.colSpan||1),0):0,nc=span(th.rows[0]),br=t.tBodies[0]&&t.tBodies[0].rows[0];
+      if(br&&span(br)===nc&&br.cells.length===nc){const cg=document.createElement("colgroup");[...br.cells].forEach(td=>{const k=document.createElement("col");k.style.width=td.getBoundingClientRect().width+"px";cg.appendChild(k)});ct.appendChild(cg)}else ct.style.tableLayout="auto";
+      const h2=th.cloneNode(true);h2.querySelectorAll("[id]").forEach(e=>e.removeAttribute("id"));ct.appendChild(h2);c.appendChild(ct)}
+    c.style.cssText="position:fixed;z-index:25;overflow:hidden;background:var(--surface);border-bottom:2px solid var(--line);display:block;top:"+y+"px;left:"+sr.left+"px;width:"+sr.width+"px";
+    const ct=c.firstChild;ct.style.marginLeft=(-sc.scrollLeft)+"px";
+    const f=ct.querySelector("thead tr:first-child th:first-child");if(f){f.style.position="relative";f.style.left=sc.scrollLeft+"px";f.style.background="var(--surface)"}});
+  }
+function fhSoon(){if(FH.q)return;FH.q=true;requestAnimationFrame(()=>{if(FH.mo)FH.mo.disconnect();try{fhUpdate()}catch(e){}if(FH.mo)FH.mo.observe(document.querySelector("main"),{childList:true,subtree:true})})}
+window.addEventListener("scroll",fhSoon,{passive:true});window.addEventListener("resize",fhSoon);document.addEventListener("scroll",fhSoon,{capture:true,passive:true});
+try{FH.mo=new MutationObserver(fhSoon);FH.mo.observe(document.querySelector("main"),{childList:true,subtree:true})}catch(e){}
 function subBar(id){
   const sec=$(id);if(!sec||!SUBTABS.includes(id))return;
   const all=[...sec.querySelectorAll(":scope > .panel")],ps=all.filter(p=>p.dataset.k&&!(p.classList.contains("pubhidden")&&(!IS_OWNER||(NEWUSER&&!sec.classList.contains("unlocked")))));
