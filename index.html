@@ -196,7 +196,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v191</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v192</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -2810,7 +2810,7 @@ function ipLiveLoad(addrs){
 /* a page left open for a long time: keep refreshing the IronPool miners that are on screen, and keep the last good reading when one refresh fails */
 setInterval(()=>{try{if(document.hidden||!$("pools").classList.contains("on")||!IPLAST.length)return;ipLiveLoad(IPLAST)}catch(e){}},30000);
 let IPK=null,IPB=null;
-const ipData=a=>{if(IPK==="ariapool")return psAria(a);const l=IPLIVE[a];if(l)return ipMini(l.r);const s=typeof poolRes!=="undefined"&&poolRes[a];return s&&!s.err?Object.assign(ipMini(s)||{},{saved:1}):null};
+const ipData=a=>{if(IPK==="ariapool")return psAria(a);if(IPK==="minershaven")return psMH(a);const l=IPLIVE[a];if(l)return ipMini(l.r);const s=typeof poolRes!=="undefined"&&poolRes[a];return s&&!s.err?Object.assign(ipMini(s)||{},{saved:1}):null};
 /* AriaPool blocks credited to an address: counted from the block list the pool site shows. That list names the finder only in short form
    (first 8 and last 6 characters), so an address is matched on those. data/aria-blocks.json keeps every block read so far. */
 let ARB=null,ARBat=0,IPAB=null,IPH=false,ARBM={src:null,m:{}};
@@ -2822,9 +2822,9 @@ function ariaBlockMap(){
   if(ARBM.src!==src){const m={};src.forEach(b=>{if(b[2]===2)return;const f=ARB?b[3]:b[4];if(f)m[f]=(m[f]||0)+1});ARBM={src,m}}
   return ARBM.m}
 const ariaBlocksOf=a=>(ariaBlockMap()[String(a).slice(0,8)+"\u2026"+String(a).slice(-6)])||0;
-function ipParts(a){const d=ipData(a),live=IPK==="ariapool"?!!d:IPLIVE[a]&&!IPLIVE[a].r.err,pc=IPH?" pubhidden":"";
-  const bl=IPK==="ariapool"?(IPAB?`<td class="n${pc}">${fmt(ariaBlocksOf(a),0)}</td>`:""):(IPB?`<td class="n${pc}">${fmt(((IPB[a]||{}).a)||0,0)}</td>`:"");
-  if(IPK==="ariapool"&&!d)return{cm:`<td class="${pc}" style="text-align:center"><span class="sbox na" title="Not among the miners this pool paid in the last 3 days">\u2013</span></td>`,hr:`<td class="n${pc}">\u2013</td>`,ib:bl};
+function ipParts(a){const d=ipData(a),SK=IPK==="ariapool"||IPK==="minershaven",live=SK?!!d:IPLIVE[a]&&!IPLIVE[a].r.err,pc=IPH?" pubhidden":"";
+  const bl=SK?(IPAB?`<td class="n${pc}">${fmt(IPK==="ariapool"?ariaBlocksOf(a):(IPAB[a]||0),0)}</td>`:""):(IPB?`<td class="n${pc}">${fmt(((IPB[a]||{}).a)||0,0)}</td>`:"");
+  if(SK&&!d)return{cm:`<td class="${pc}" style="text-align:center"><span class="sbox na" title="${IPK==="minershaven"?"Not among the miners the pool site lists":"Not among the miners this pool paid in the last 3 days"}">\u2013</span></td>`,hr:`<td class="n${pc}">\u2013</td>`,ib:bl};
   const st=d&&!d.saved?rigStatus(d):'<span class="sbox na" title="Reading from the pool site\u2026" aria-label="Reading from the pool site">\u2026</span>';
   const hr=d&&typeof d.hr==="number"?(d.on===false&&live?"- H/s":hrTxt(d.hr)):"\u2013";
   return{cm:`<td class="${pc}" style="text-align:center">${st}</td>`,hr:`<td class="n${pc}">${esc(hr)}</td>`,ib:bl}}
@@ -2856,7 +2856,7 @@ function renderPoolsInto(el,IPO,ONLY){
       return`<td>${id?`<a href="${esc(safeUrl(base+"/tx/"+id))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">${inner}</a>`:inner}</td>`};
   const FK=ptFull(),cards=pools.map((P,pi)=>{
     const k=keys[pi],ps=(S.layout.ptpage||{})[k]||pageSize(),h=(S.layout.pthide||{})[k]||{},collapsed=ONLY?false:!!(S.layout.ptcol||{})[k],sl=msList((S.layout.ptsort||{})[k]);
-    IPK=psKind(P)==="ariapool"?"ariapool":null;IPB=isIronPool(P)?blockStats():null;IPAB=IPK==="ariapool"?ariaBlockMap():null;IPH=!!(S.layout.pubhide||{})["panel:pools|pool:"+k+"|live"];const LVB=!!(IPB||IPAB),pcl2=IPH?" pubhidden":"";const ibOf=a=>IPB?((IPB[a]||{}).a||0):IPAB?ariaBlocksOf(a):0;const PSK=psKind(P),IRON=isIronPool(P)||PSK==="ariapool",list=ptList(P),D=P.p2p?P2P.data[P.name]:MN.data[P.addr],M=ADB[P.addr]||{},mv=v=>typeof v==="number"?esc(nf(v)):"\u2013";
+    IPK=psKind(P)==="ariapool"||psKind(P)==="minershaven"?psKind(P):null;IPB=isIronPool(P)?blockStats():null;IPAB=IPK==="ariapool"?ariaBlockMap():IPK==="minershaven"?mhBlockMap():null;IPH=!!(S.layout.pubhide||{})["panel:pools|pool:"+k+"|live"];const LVB=!!(IPB||IPAB),pcl2=IPH?" pubhidden":"";const ibOf=a=>IPB?((IPB[a]||{}).a||0):IPAB?(IPK==="minershaven"?(IPAB[a]||0):ariaBlocksOf(a)):0;const PSK=psKind(P),IRON=isIronPool(P)||PSK==="ariapool"||PSK==="minershaven",list=ptList(P),D=P.p2p?P2P.data[P.name]:MN.data[P.addr],M=ADB[P.addr]||{},mv=v=>typeof v==="number"?esc(nf(v)):"\u2013";
     const calc=r=>{const bal=adv(r.a,"bal"),rcv=adv(r.a,"recv"),ib=SM?(SM.get(r.a)||0):undefined,indn=typeof ib==="number"?Math.trunc(ib*512):undefined,paid=typeof r.total==="number"?r.total:undefined;return{bal,ib,indn,paid,bvp:pcOf(paid,rcv)}};
     const CK={indb:"ib",indn:"indn",paid:"paid",bvp:"bvp"};
     const PHK="panel:pools|pool:"+k+"|part",ISI=isIronPool(P);
@@ -3010,6 +3010,7 @@ nickBind($("ipptpanels"));nickBind($("tscontent"));
 const ARCFG={
   AriaPool:{tag:/ariapool/i,pays:true,finder:true,list:false},
   Polarka:{tag:/polarka/i,pays:true,finder:false,list:false},
+  "Miners Haven":{tag:/miners ?haven/i,pays:true,finder:true,list:false},
   NorthP2Pool:{tag:/northp2pool/i,pays:false,finder:false,list:true}};
 const arIs=k=>!!ARCFG[k];
 const arNew=()=>({bq:"",pq:"",bpg:1,ppg:1,bs:{k:"",d:0},ps:{k:"",d:0},bst:"",xall:false,exp:new Set(),key:"",B:[],P:[],tagged:0});
@@ -3018,7 +3019,7 @@ function arUse(){AR=ARS[TS.sel]||(ARS[TS.sel]=arNew())}
 const ARRES=["Pending","Accepted","Orphaned"];
 const arPool=()=>ptPools().find(P=>mnPoolName(P.name)===TS.sel);
 const arMain=()=>{const P=arPool();return P&&P.addr||""};
-const arSiteItems=()=>{if(TS.sel==="AriaPool")return ARSITE||[];if(TS.sel==="Polarka"){try{return((PSTAT.polarka||{}).blocks||[]).map(b=>[b[0],b[1],b[2],""])}catch(e){return[]}}return[]};
+const arSiteItems=()=>{if(TS.sel==="AriaPool")return ARSITE||[];if(TS.sel==="Miners Haven"){try{return PSTAT.minershaven.blocks||[]}catch(e){return[]}}if(TS.sel==="Polarka"){try{return((PSTAT.polarka||{}).blocks||[]).map(b=>[b[0],b[1],b[2],""])}catch(e){return[]}}return[]};
 async function arLoad(){if(TS.sel!=="AriaPool"||ARSITE!==null||ARSITEBUSY)return;ARSITEBUSY=true;try{const x=await fetch("data/aria-blocks.json?v="+Math.floor(Date.now()/600000));ARSITE=x.ok?((await x.json()).items||[]):[]}catch(e){ARSITE=[]}ARSITEBUSY=false;if(TS.sel==="AriaPool")tsRender()}
 function arBuild(){
   if(!CH||!CHI||!CH.txs)return false;
@@ -3034,10 +3035,11 @@ function arBuild(){
   Object.assign(AR,{key,B,P,tagged});return true}
 function arNote(){
   const k=TS.sel,si=arSiteItems(),old=k==="AriaPool"&&si.length?Math.min(...si.map(x=>x[1])):0;
-  let c,found;try{c=k==="AriaPool"?PSTAT.ariapool.stats.pool:k==="Polarka"?PSTAT.polarka.stats.pool:null;found=c&&c.blocks_found}catch(e){}
+  let c,found;try{c=k==="AriaPool"?PSTAT.ariapool.stats.pool:k==="Polarka"?PSTAT.polarka.stats.pool:k==="Miners Haven"?{blocks_found:PSTAT.minershaven.pool.blocks}:null;found=c&&c.blocks_found}catch(e){}
   const n=`${AR.tagged?fmt(AR.tagged,0):"…"} found${found?`, while the pool reports ${fmt(found,0)} in all`:""}`;
   let t;
   if(k==="AriaPool")t=`AriaPool's website only lists its newest 100 blocks and newest 50 payments and cannot be paged back, so this tracker cannot read its full history from the site. Blocks and payments here come from the chain: blocks are the ones tagged /AriaPool/ in the coinbase (${n}), payments are transactions sent from the pool's main address. Who found a block, and orphaned or pending blocks, are only known from what the site listed after this tracker began saving it${old?` (${esc(fmtTsS(old*1000).slice(0,10))})`:""}; earlier blocks show no finder and no orphans. Live miner data (status, hashrate) is read for miners paid in the last 7 days, up to 200 addresses; other miners show –.`;
+  else if(k==="Miners Haven")t=`Miners Haven's website lists every block it found and every payment it made, so the Blocks and Payments here are complete for the pool. Blocks are the ones the site lists plus any tagged /Miners Haven/ in the coinbase (${n}); payments are transactions sent from the pool's main address. The site gives who found each block and whether it is pending or orphaned. Live miner data (status, hashrate, pending balance) is read for every address the pool has paid or credited a block to, up to 200.`;
   else if(k==="Polarka")t=`Polarka's website lists only its newest 50 blocks and does not say who found them, and it has no payment list. Blocks and payments here come from the chain: blocks are the ones tagged /Polarka/ in the coinbase (${n}), payments are transactions sent from the pool's main address. Orphaned and pending blocks are only known for the 50 newest the site lists, since the chain does not keep them. Live miner data is read for the 30 miners paid the most in the last 3 days; other miners show –.`;
   else t=`NorthP2Pool has no central payout and no website of its own to read: miners are paid directly in each block's coinbase. Blocks here are the ones tagged /NorthP2Pool/ in the coinbase (${AR.tagged?fmt(AR.tagged,0):"…"} found), and Paid To is that coinbase. Blocks that were orphaned never reach the chain, so they are not listed.`;
   return `<div class="card" style="border-color:#f59e0b;margin:12px 0 8px"><b>Gaps in ${esc(k)}'s data</b><br><small>${t}</small></div>`}
@@ -3084,7 +3086,7 @@ function arRender(){
     return `<tr><td class="n">${xlink(base+"/block-height/"+r.h,fmt(r.h,0))}</td><td>${esc(fmtTsS(r.t*1000))}</td><td><small>${xlink(base+"/tx/"+r.id,r.id.slice(0,12)+"…")}</small></td><td style="text-align:center">${fmt(r.r.length,0)}</td><td class="n">${fmt(tot,2)}</td><td>${arPaidTo(r.r,r.id,q)}</td></tr>`}).join("")}</tbody></table></div>${pgr}`:'<p class="empty">No payments match.</p>'}
 /* ---- Testing: every pool in one section, a button for each ---- */
 const TS={sel:"",sub:"info",subs:{}};
-const tsSubs=k=>k==="IronPool"||k==="AriaPool"||k==="Polarka"?ipOrder():k==="NorthP2Pool"?ipOrder().filter(x=>x!=="pays"):ipOrder().filter(x=>x==="info"||x==="pool");
+const tsSubs=k=>k==="IronPool"||k==="AriaPool"||k==="Polarka"||k==="Miners Haven"?ipOrder():k==="NorthP2Pool"?ipOrder().filter(x=>x!=="pays"):ipOrder().filter(x=>x==="info"||x==="pool");
 const tsKeys=()=>{const ks=ptPools().map(P=>mnPoolName(P.name)),o=(S.layout.tsorder||[]).filter(k=>ks.includes(k)),r=o.slice();ks.forEach(k=>{if(!r.includes(k))r.push(k)});return r};
 const tsHolds=()=>{const pn=$("ironpanel");return!!(pn&&pn.parentElement&&pn.parentElement.id==="tscontent")};
 function tsRefresh(){const sec=$("pools");if(!sec||!sec.classList.contains("on"))return;tsRender()}
@@ -3516,7 +3518,7 @@ let PSTAT=null;
 async function loadPoolStats(){
   try{const x=await fetch("data/poolstats.json?t="+Math.floor(Date.now()/60000));if(!x.ok)return;const d=await x.json();if(PSTAT&&PSTAT.generated===d.generated)return;PSTAT=d;
     try{renderPoolsTab()}catch(e){}}catch(e){}}
-const psSiteKind=P=>P&&P.P2?"p2p":P&&!P.p2p?(/polarka/i.test(String(P.name||""))?"polarka":/ariapool/i.test(String(P.name||""))?"ariapool":/ironpool/i.test(String(P.name||""))?"ironpool":null):null;
+const psSiteKind=P=>P&&P.P2?"p2p":P&&!P.p2p?(/miners ?haven/i.test(String(P.name||""))?"minershaven":/polarka/i.test(String(P.name||""))?"polarka":/ariapool/i.test(String(P.name||""))?"ariapool":/ironpool/i.test(String(P.name||""))?"ironpool":null):null;
 function siteTable(F,editing,wide){
   const V=psPoolRows(F),has=Object.values(V).some(x=>x!==undefined),k=psSiteKind(F);if(!k||(!has&&!editing))return"";
   const cap=k==="p2p"?"Recent Activity":"From the Pool's Website",note=k==="p2p"?"Counted from the last 720 blocks of the chain. This pool has no website.":"Read from the pool's own website, not from the chain.";
@@ -3527,9 +3529,10 @@ const sideBySide=(addr,a,b,editing,pk)=>{
   const bar=k=>editing?`<div class="owner-only" style="display:flex;gap:6px;align-items:center;margin:0 0 4px"><button class="ghost" type="button" data-ppk="tbl" data-ppp="${esc(pk||"")}" data-ppm="${k}:-1" aria-label="Move this table earlier" style="padding:0 8px;min-height:0">\u25c0</button><button class="ghost" type="button" data-ppk="tbl" data-ppp="${esc(pk||"")}" data-ppm="${k}:1" aria-label="Move this table later" style="padding:0 8px;min-height:0">\u25b6</button><label style="margin:0;flex-direction:row;gap:4px;align-items:center"><input type="checkbox" data-ppk="tbl" data-ppp="${esc(pk||"")}" data-pph="${k}"${L.hide[k]?"":" checked"} style="width:auto"> Show</label></div>`:"";
   const h=L.order.map(k=>{if(!blk[k]||(L.hide[k]&&!editing))return"";return `<div style="flex:0 1 auto;max-width:100%${L.hide[k]?";opacity:.55":""}">${bar(k)}${blk[k]}</div>`}).join("");
   return `<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;margin:6px 0 10px">${h}</div>`};
-const psKind=P=>P&&!P.p2p?(/polarka/i.test(String(P.name||""))?"polarka":/ariapool/i.test(String(P.name||""))?"ariapool":null):null;
+const psKind=P=>P&&!P.p2p?(/miners ?haven/i.test(String(P.name||""))?"minershaven":/polarka/i.test(String(P.name||""))?"polarka":/ariapool/i.test(String(P.name||""))?"ariapool":null):null;
 const psMiner=(kind,a)=>PSTAT&&PSTAT.miners&&PSTAT.miners[kind]?PSTAT.miners[kind][a]:undefined;
 function psAmt(kind,a){const m=psMiner(kind,a);if(!m)return{};
+  if(kind==="minershaven"){const n=x=>typeof x==="number"?x:undefined;return{paid:n(m.paid),owed:n(m.pend)}}
   if(kind==="polarka"){const n=x=>{const v=parseFloat(x);return isFinite(v)?v:undefined};return{paid:n(m.paid),owed:n(m.owed)}}
   const n=x=>typeof x==="number"?x/1e8:undefined;return{paid:n(m.total_paid),owed:n(m.balance)}}
 function ipSite(a){const w=WAL&&WAL.wallets&&WAL.wallets[a];
@@ -3559,6 +3562,14 @@ function siteCols(P){
     {c:"s_ls",l:"Last Share",t:"When the pool site last saw a share from this address.",k:"t",f:m("last_share_at",sec)},
     {c:"s_lpt",l:"Last Paid",t:"When the pool site says it last paid this address.",k:"t",f:m("last_paid_at",sec)},
     {c:"s_lpa",l:"Last Paid<br>Amount",t:"NORTH in the last payment the pool site shows for this address.",k:"a",f:m("last_paid_amount",at)}]}
+  if(kind==="minershaven"){const m=(q,c)=>a=>{const x=psMiner("minershaven",a);return x?c(x[q]):undefined};return[
+    {c:"s_pend",l:"Pending",t:"NORTH the pool site says it is holding for this address and has not paid yet.",k:"a",f:m("pend",num)},
+    {c:"s_paid",l:"Total Paid",t:"Total the pool's own website says it paid this address. Kept apart from Paid by Pool, which is counted from the chain.",k:"a",f:m("paid",num)},
+    {c:"s_today",l:"Paid<br>Today",t:"NORTH the pool site says it paid this address today.",k:"a",f:m("today",num)},
+    {c:"s_blk",l:"Blocks<br>Found",t:"Blocks the pool site says this address found.",k:"i",f:m("blocks",num)},
+    {c:"s_sh",l:"Pending<br>Shares",t:"Shares the pool site is holding for this address in the current round.",k:"i",f:m("shares",num)},
+    {c:"s_eff",l:"Effort",t:"Share of the current round's work the pool site credits to this address (1 is a whole block's worth).",k:"i",f:m("effort",x=>typeof x==="number"?Math.round(x*1000)/1000:undefined)},
+    {c:"s_lpt",l:"Last Paid",t:"When the pool site says it last paid this address.",k:"t",f:m("lastPay",sec)}]}
   if(kind==="polarka"){const pf=x=>{const v=parseFloat(x);return isFinite(v)?v:undefined},m=(q,c)=>a=>{const x=psMiner("polarka",a);return x?c(x[q]):undefined};return[
     {c:"s_sh",l:"Shares",t:"Shares the pool site counts for this address.",k:"i",f:m("shares",num)},
     {c:"s_earn",l:"Earned",t:"NORTH the pool site says this address has earned.",k:"a",f:m("earned",pf)},
@@ -3569,6 +3580,8 @@ function siteCols(P){
   return[]}
 function psAria(a){const m=psMiner("ariapool",a);if(!m)return null;const w=typeof m.active_workers==="number"?m.active_workers:undefined;
   return{cm:w,hr:typeof m.hashrate==="number"?m.hashrate:undefined,on:w===undefined?undefined:w>0}}
+function psMH(a){const m=psMiner("minershaven",a);if(!m)return null;return{cm:typeof m.workers==="number"?m.workers:undefined,hr:typeof m.hr==="number"?m.hr:undefined,on:typeof m.workers==="number"?m.workers>0:undefined}}
+function mhBlockMap(){const b=(PSTAT&&PSTAT.minershaven&&PSTAT.minershaven.blocks)||[];if(mhBlockMap.src!==b){const m={};b.forEach(x=>{if(x[2]!==2&&x[3])m[x[3]]=(m[x[3]]||0)+1});mhBlockMap.src=b;mhBlockMap.m=m}return mhBlockMap.m}
 function psPoolRows(F){
   if(F&&F.P2){ // NorthP2Pool has no website: its own activity over the last 720 blocks, from the chain
     const tip=CH&&CH.tip,W=720;if(typeof tip!=="number"||!BL.all)return{};
@@ -3585,6 +3598,15 @@ function psPoolRows(F){
       psMaturing:typeof st.maturing_blocks==="number"?`${fmt(st.maturing_blocks,0)}${typeof st.next_maturity_blocks==="number"?` <small>(next in ${fmt(st.next_maturity_blocks,0)} blocks)</small>`:""}`:undefined,
       psPaid:typeof D.total_paid==="number"?esc(nf(D.total_paid)):undefined,psAddrs:typeof D.paid_addresses==="number"?fmt(D.paid_addresses,0):undefined,
       psFee:typeof st.pool_fee_percent==="number"?`${fmtH2(st.pool_fee_percent)}%`:undefined}}
+  if(kind==="minershaven"){const po=D.pool;if(!po)return{};const nn=x=>typeof x==="number"&&isFinite(x);
+    return{psHash:nn(po.hashrate)?esc(hrTxt(po.hashrate)):undefined,psMiners:nn(po.miners)?fmt(po.miners,0):undefined,
+      psConn:nn(po.sps)?`${fmtH2(po.sps)} <small>shares per second</small>`:undefined,
+      psBlocks:nn(po.blocks)?`${fmt(po.blocks,0)}<br><small>${fmt(po.confirmed||0,0)} confirmed, ${fmt(po.pending||0,0)} pending</small>`:undefined,
+      psLast:(D.blocks&&D.blocks[0])?blk(D.blocks[0][0],D.blocks[0][1]):undefined,
+      psPaid:nn(po.paid)?esc(nf(po.paid)):undefined,psAddrs:D.pays?fmt(new Set(D.pays.map(x=>x[2])).size,0):undefined,
+      psOrph:D.blocks?fmt(D.blocks.filter(x=>x[2]===2).length,0):undefined,
+      psLuck:nn(po.effort)?`current round ${fmtH2(po.effort*100)}%`:undefined,
+      psFee:nn(po.fee)?`${fmtH2(po.fee)}%`:undefined,psScheme:po.scheme?esc(po.scheme)+(nn(po.factor)?` <small>(factor ${fmtH2(po.factor)})</small>`:""):undefined,psMin:nn(po.min)?esc(nf(po.min)):undefined}}
   if(kind==="polarka"){const st=D.stats&&D.stats.pool,po=D.pool;if(!st||!po)return{};const lb=st.last_block||{};
     return{psHash:`${esc(hrTxt(st.hashrate))} <small>(1 hour)</small><br>${esc(hrTxt(st.hashrate_10m))} <small>(10 min)</small><br>${esc(hrTxt(st.hashrate_24h))} <small>(24 hours)</small>`,
       psMiners:`${fmt(st.miners,0)} <small>(24 hours: ${fmt(st.miners_24h,0)})</small>`,

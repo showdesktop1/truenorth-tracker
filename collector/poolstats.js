@@ -9,6 +9,7 @@ const path = require("path");
 const POLARKA = "https://pool.polarka.org/v1/";
 const ARIA = "https://pool.ariabrain.com/north-api/";
 const IRON = "https://ironpoolmining.com/";
+const MHAVEN = "https://theminershaven.org/api/", MHID = "truenorth-pplns";
 const POLARKA_MAIN = "north1z69c9luhsqcglz5w7lhv8szt6wr47z4crczdzmkc0k0qdw4k5hpjq4efs28";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -53,7 +54,7 @@ const top = o => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).map(x => x[
 
 async function run(dir, f) {
   const now = Math.floor(Date.now() / 1000), file = path.join(dir, "poolstats.json"), old = load(file) || {};
-  const out = { v: 1, generated: now, polarka: old.polarka || null, ariapool: old.ariapool || null, ironpool: old.ironpool || null, miners: old.miners || { polarka: {}, ariapool: {} } };
+  const out = { v: 1, generated: now, polarka: old.polarka || null, ariapool: old.ariapool || null, ironpool: old.ironpool || null, minershaven: old.minershaven || null, miners: old.miners || { polarka: {}, ariapool: {} } };
 
   const [ps, pp, pb] = await Promise.all([get(POLARKA + "stats", f), get(POLARKA + "pool", f), get(POLARKA + "blocks", f)]);
   if (ps && pp) out.polarka = { stats: ps, pool: pp, blocks: ((pb && pb.blocks) || []).slice(0, 50).map(b => [b.height, b.time, b.accepted ? 1 : 0, (b.hash || "").slice(0, 8)]) };
@@ -83,6 +84,28 @@ async function run(dir, f) {
   if (is) out.ironpool = { stats: is, total_paid: ip && typeof ip.total_paid === "number" ? ip.total_paid : (old.ironpool && old.ironpool.total_paid), paid_addresses: Array.isArray(ia) ? ia.length : (old.ironpool && old.ironpool.paid_addresses) };
   else console.log("ironpool: could not be read, keeping the old copy");
 
+  // Miners Haven (Miningcore pool software): the pool, every block it found and every payment it made (the site lists them all)
+  const pageAll = async what => {
+    const all = [];
+    for (let pg = 0; pg < 20; pg++) {
+      const r = await get(MHAVEN + "pools/" + MHID + "/" + what + "?page=" + pg + "&pageSize=1000", f);
+      if (!Array.isArray(r)) return pg ? all : null;
+      all.push(...r); if (r.length < 1000) break;
+    }
+    return all;
+  };
+  const [mpools, mblocks, mpays] = await Promise.all([get(MHAVEN + "pools", f), pageAll("blocks"), pageAll("payments")]);
+  const mp = mpools && (mpools.pools || []).find(x => x.id === MHID);
+  const sec = t => t ? Math.floor(Date.parse(t) / 1000) : 0;
+  if (mp) {
+    const ps = mp.poolStats || {}, ns = mp.networkStats || {}, pc = mp.paymentProcessing || {};
+    out.minershaven = {
+      pool: { address: mp.address, fee: mp.poolFeePercent, scheme: pc.payoutScheme, min: pc.minimumPayment, factor: (pc.payoutSchemeConfig || {}).factor, paid: mp.totalPaid, blocks: mp.totalBlocks, confirmed: mp.totalConfirmedBlocks, pending: mp.totalPendingBlocks, effort: mp.poolEffort, lastBlock: sec(mp.lastPoolBlockTime), reward: mp.blockReward, hashrate: ps.poolHashrate, miners: ps.connectedMiners, sps: ps.sharesPerSecond, netHashrate: ns.networkHashrate, netDifficulty: ns.networkDifficulty, height: ns.blockHeight, peers: ns.connectedPeers, ports: Object.entries(mp.ports || {}).map(([n, v]) => [n, v.name]) },
+      blocks: (mblocks || (old.minershaven && old.minershaven.blocks) || []).map(b => Array.isArray(b) ? b : [b.blockHeight, sec(b.created), b.status === "confirmed" ? 1 : b.status === "orphaned" ? 2 : 0, b.miner || "", b.reward, b.effort]),
+      pays: (mpays || (old.minershaven && old.minershaven.pays) || []).map(x => Array.isArray(x) ? x : [x.transactionConfirmationData, sec(x.created), x.address, x.amount])
+    };
+  } else console.log("minershaven: could not be read, keeping the old copy");
+
   // the miners each pool has paid in the last 3 days (their own pages would need an address typed in)
   const rec = recent(dir, 3);
   const ariaMain = (old.mains && old.mains.ariapool) || top(rec.coin[Object.keys(rec.coin).find(k => k.includes("ariapool")) || ""]);
@@ -103,11 +126,30 @@ async function run(dir, f) {
   };
   await read(pol, POLARKA + "account?address=", ["shares", "earned", "paid", "on_the_way", "owed", "pays_from"], miners.polarka, out.miners.polarka);
   await read(ari, ARIA + "wallet/", ["active_workers", "hashrate", "balance", "immature", "total_paid", "payments", "last_share_at", "last_paid_at", "last_paid_amount", "shares_24h", "work_24h"], miners.ariapool, out.miners.ariapool);
+  // Miners Haven: every address it has paid or credited a block to, and whoever is mining on it now
+  miners.minershaven = {};
+  if (out.minershaven) {
+    const act = await get(MHAVEN + "pools/" + MHID + "/miners?page=0&pageSize=100", f);
+    const set = new Set([...(out.minershaven.pays || []).map(x => x[2]), ...(out.minershaven.blocks || []).map(x => x[3]), ...(Array.isArray(act) ? act.map(x => x.address) : [])].filter(Boolean));
+    const addrs = [...set].slice(0, 200), prev = (old.miners && old.miners.minershaven) || {};
+    for (let i = 0; i < addrs.length; i += 4) {
+      await Promise.all(addrs.slice(i, i + 4).map(async a => {
+        const j = await get(MHAVEN + "pools/" + MHID + "/miners/" + encodeURIComponent(a) + "?perfMode=Day", f);
+        if (!j || typeof j !== "object") { if (prev[a]) miners.minershaven[a] = prev[a]; return; }
+        const smp = Array.isArray(j.performanceSamples) ? j.performanceSamples : [], last = smp[smp.length - 1];
+        const ws = last && last.workers ? Object.values(last.workers) : [];
+        const fresh = last && sec(last.created) > now - 900;
+        const live = Array.isArray(act) ? act.find(x => x.address === a) : null;
+        miners.minershaven[a] = { at: now, pend: j.pendingBalance, paid: j.totalPaid, today: j.todayPaid, shares: j.pendingShares, effort: j.minerEffort, lastPay: sec(j.lastPayment), blocks: j.totalConfirmedBlocks, workers: fresh ? ws.length : (live ? 1 : 0), hr: fresh ? ws.reduce((t, w) => t + (w.hashrate || 0), 0) : (live ? live.hashrate : 0) };
+      }));
+      await sleep(120);
+    }
+  }
   out.miners = miners;
 
   const same = JSON.stringify(Object.assign({}, out, { generated: 0 })) === JSON.stringify(Object.assign({}, old, { generated: 0 }));
   if (!same) fs.writeFileSync(file, JSON.stringify(out));
-  console.log("pool sites: polarka " + (out.polarka ? "ok" : "none") + ", ariapool " + (out.ariapool ? "ok" : "none") + ", miners " + Object.keys(miners.polarka).length + "+" + Object.keys(miners.ariapool).length);
+  console.log("pool sites: polarka " + (out.polarka ? "ok" : "none") + ", ariapool " + (out.ariapool ? "ok" : "none") + ", minershaven " + (out.minershaven ? "ok" : "none") + ", miners " + Object.keys(miners.polarka).length + "+" + Object.keys(miners.ariapool).length);
 }
 
 module.exports = { run };
