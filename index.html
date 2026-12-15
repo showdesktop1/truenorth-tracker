@@ -196,7 +196,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v194</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v195</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -221,10 +221,9 @@ dialog .row button{flex:1}
   <div class="panel">
     <h2>Transactions</h2>
     <form id="txform" class="row" style="gap:10px;align-items:flex-end">
-      <label title="Type or paste any address to see all of its transactions. This replaces the Group and Address choices.">Search an Address<input id="txsearch" placeholder="north1z..." autocomplete="off" spellcheck="false" style="min-width:280px"></label>
-      <label>Group<select id="txgroup"></select></label>
-      <label>Address<select id="txaddr"></select></label>
-      <label>Direction<select id="txdir"><option value="">All</option><option value="in">Received</option><option value="out">Sent</option><option value="move">Moved Between My Addresses</option></select></label>
+      <label title="Type or paste any address to see all of its transactions.">Search an Address<input id="txsearch" placeholder="north1z..." autocomplete="off" spellcheck="false" style="min-width:280px"></label>
+      <label>Type<select id="txtype"><option value="">All</option><option value="reward">Block Rewards</option><option value="transfer">Transfers</option></select></label>
+      <label>Direction<select id="txdir"><option value="">All</option><option value="in">Received</option><option value="out">Sent</option></select></label>
       <label>From<input type="date" id="txfrom"></label>
       <label>To<input type="date" id="txto"></label>
       <label>Min Value<input type="number" step="any" min="0" id="txmin" placeholder="Min" style="width:110px"></label>
@@ -243,6 +242,7 @@ dialog .row button{flex:1}
     <form id="aaform" class="row" style="gap:10px;align-items:flex-end">
       <label style="flex:1;min-width:260px">Search<input id="aaq" placeholder="Address or nickname" autocomplete="off" spellcheck="false"></label>
       <button class="btn" type="button" id="aafind" title="Reads the chain block by block and collects every address in it. It shares its progress with the Scan Blocks button on the Pools tab.">Find All Addresses</button>
+      <button class="ghost" type="button" id="aareset" title="Clear every Hide Zero tick and every Min and Max box on the columns">Reset Column Filters</button>
       <button class="ghost" type="button" id="aarefresh" title="Read the addresses on this page again">Refresh Page</button>
       <button class="ghost" type="button" id="aastop" hidden>Stop</button>
     </form>
@@ -3359,6 +3359,7 @@ $("aabody").addEventListener("change",e=>{const c=e.target.closest("[data-aahz]"
   if(c){S.layout.aahz=S.layout.aahz||{};S.layout.aahz[c.dataset.aahz]=c.checked}
   else{const[k,b]=f.dataset.aaf.split(":");S.layout.aaf=S.layout.aaf||{};const o=S.layout.aaf[k]=S.layout.aaf[k]||{};o[b]=f.value===""||isNaN(Number(f.value))?null:Number(f.value)}
   AA.page=1;save();AA.force=true;aaRender();if(aaHzDet())aaLiteAll()});
+$("aareset").onclick=()=>{S.layout.aahz={};S.layout.aaf={};AA.page=1;save();AA.force=true;aaRender()};
 $("aastop").onclick=()=>{AA.stop=true;MN.stop=true};
 $("aafind").onclick=()=>mnBlocks();
 $("aaq").oninput=()=>{AA.page=1;aaRender()};
@@ -3500,7 +3501,7 @@ function poolTabs(name,o){
   else if(h&&!F.P2)end=` <a href="${esc(safeUrl(explorerBase()+"/block-height/"+h))}" target="_blank" rel="noopener noreferrer" class="tabl" title="Open the pool's latest block on tnexplore" aria-label="Open the pool's latest block on tnexplore">\u{1F9ED}</a>`;
   return ` ${bl} ${tx}${end}${site||(o&&o.noweb)?"":web()}`}
 function poolBlocks(nm){BLTAG=null;blPoolFill();$("blkq").value="";$("blkpool").value=nm;if(BL.busy)BL.again=true;showTab("blocks")}
-function poolTxs(nm){const F=poolFind(nm),D=F.P2?P2P.data[F.P2.name]:null,l=Object.keys((D&&D.m)||{});if(!l.length)return;TX.over=l;$("txsearch").value="";$("txgroup").value="";$("txaddr").value="";showTab("txs");if(!TX.busy){TX.loaded=false;txApply()}}
+function poolTxs(nm){const F=poolFind(nm),D=F.P2?P2P.data[F.P2.name]:null,l=Object.keys((D&&D.m)||{});if(!l.length)return;TX.over=l;$("txsearch").value="";showTab("txs");if(!TX.busy){TX.loaded=false;txApply()}}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-ppblk],[data-pptx]");if(!t)return;e.preventDefault();aiClose();if(t.dataset.ppblk)poolBlocks(t.dataset.ppblk);else poolTxs(t.dataset.pptx)});
 function poolFind(name){
   const k=String(name||"").toLowerCase(),P2=p2pPools().find(p=>[p.name,p.tag,...(p.aliases||[])].filter(Boolean).some(x=>String(x).toLowerCase()===k));
@@ -3738,23 +3739,8 @@ async function runPool(items,n,fn){let i=0;await Promise.all(Array.from({length:
 const txSay=t=>{const el=$("txstat");if(el)el.textContent=t};
 const txIndexAddrs=()=>[...new Set([...txAllAddrs(),...mnPools().map(p=>p.addr)])];
 function txAllAddrs(){return[...new Set([...S.addresses.map(a=>a.addr),...S.wgroups.flatMap(g=>g.addrs)].filter(Boolean))]}
-function txScope(){
-  const g=$("txgroup").value,a=$("txaddr").value,all=txAllAddrs();
-  if(a)return[a];
-  if(TX.over&&!g)return TX.over;
-  if(g==="_mine")return all;
-  if(g==="_pools")return mnPools().map(p=>p.addr);
-  if(g==="_none"){const gr=new Set(S.wgroups.flatMap(x=>x.addrs));return all.filter(x=>!gr.has(x))}
-  if(g){const G=S.wgroups.find(x=>x.id===g);return G?[...new Set(G.addrs)]:[]}
-  return[]}
-function txFill(){
-  const gs=$("txgroup"),as=$("txaddr"),gv=gs.value,av=as.value;
-  const ungrouped=txAllAddrs().filter(a=>!S.wgroups.some(g=>g.addrs.includes(a))).length;
-  gs.innerHTML='<option value="">Whole Chain</option>'+(txAllAddrs().length?'<option value="_mine">My Addresses</option>':"")+S.wgroups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join("")+(ungrouped?'<option value="_none">Ungrouped</option>':"")+(mnPools().length?'<option value="_pools">Pool Main Addresses</option>':"");
-  if([...gs.options].some(o=>o.value===gv))gs.value=gv;
-  const gsel=gs.value,list=gsel?(()=>{const sv=$("txaddr").value;$("txaddr").value="";const r=txScope();$("txaddr").value=sv;return r})():txAllAddrs();
-  as.innerHTML='<option value="">Any Address</option>'+list.map(a=>`<option value="${esc(a)}">${esc(S.nicks[a]?S.nicks[a]+" ("+a.slice(0,7)+"..."+a.slice(-6)+")":a.slice(0,7)+"..."+a.slice(-6))}</option>`).join("");
-  if([...as.options].some(o=>o.value===av))as.value=av}
+function txScope(){return TX.over||[]}
+function txFill(){}
 async function txGet(id){
   if(TXD[id])return TXD[id];if(TXM[id])return TXM[id];
   const p=CHI&&CHI.tidx.get(id);if(p===undefined)throw new Error("not in the chain data");
@@ -3822,13 +3808,15 @@ async function txApply(){
     const typed=($("txsearch").value||"").trim();
     if(typed&&!/^north1[a-z0-9]{20,}$/i.test(typed)){TX.view=[];TX.warn="";$("txbody").innerHTML="";txSay("That does not look like an address. Paste the whole address, starting with north1.");return}
     if(typed&&!TX.by[typed])await txFetchAddr(typed);
-    TX.every=!typed&&!$("txgroup").value&&!$("txaddr").value&&!TX.over;
+    if(typed)TX.over=null;
+    TX.every=!typed&&!TX.over;
     const scope=TX.every?[]:typed?[typed]:txScope();TX.scope=new Set(scope);
     scope.forEach(a=>{if(!TX.by[a])TX.by[a]=txChainList(a)});
     let lst=TX.every?txAllIds():txMerge(scope);
-    const fv=$("txfrom").value,tv=$("txto").value,dir=$("txdir").value;
+    const fv=$("txfrom").value,tv=$("txto").value,dir=$("txdir").value,typ=$("txtype").value;
     const from=fv?new Date(fv+"T00:00:00").getTime():undefined,to=tv?new Date(tv+"T23:59:59.999").getTime():undefined;
     if(from!==undefined||to!==undefined){txSay("Finding the date range\u2026");lst=await txDateSlice(lst,from,to)}
+    if(typ)lst=lst.filter(id=>{const cb=!!txRaw(id)[3];return typ==="reward"?cb:!cb});
     let note="";
     const vn=$("txmin").value,vx=$("txmax").value,vmin=vn===""||isNaN(Number(vn))?null:Number(vn),vmax=vx===""||isNaN(Number(vx))?null:Number(vx);
     if(TX.every){
@@ -3923,8 +3911,8 @@ async function txRender(){
 function txGo(p){TX.page=p;txRender();try{$("txs").scrollIntoView({block:"start"})}catch(e){}}
 function txShow(){fillGap();txFill();if(TX.busy)return;if(!TX.loaded||TX.sig!==txSig()||Date.now()-TX.at>600000){TX.loaded=false;txApply()}}
 $("txform").onsubmit=e=>{e.preventDefault();txApply()};
-$("txgroup").onchange=()=>{TX.over=null;$("txaddr").value="";txFill()};
-$("txreset").onclick=()=>{TX.over=null;$("txsearch").value="";$("txgroup").value="";txFill();$("txaddr").value="";$("txdir").value="";$("txfrom").value="";$("txto").value="";$("txmin").value="";$("txmax").value="";txApply()};
+$("txtype").onchange=()=>txApply();
+$("txreset").onclick=()=>{TX.over=null;$("txsearch").value="";$("txtype").value="";$("txdir").value="";$("txfrom").value="";$("txto").value="";$("txmin").value="";$("txmax").value="";txApply()};
 $("txrefresh").onclick=async()=>{if(TX.busy)return;await fillGap();TX.loaded=false;txApply()};
 $("txbody").addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-txxall]");if(!c)return;TX.xall=TX.xall||{};TX.xall[c.dataset.txxall]=c.checked;txRender()});
 $("txbody").addEventListener("click",async e=>{
