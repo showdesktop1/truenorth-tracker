@@ -196,7 +196,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v198</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v199</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -3946,21 +3946,34 @@ function blMine(r,list,i){
   if(nb&&nb.h===r.h-1&&typeof nb.t==="number")return(r.t-nb.t)/1000;
   try{const b=chainBlock(r.h-1);if(b&&typeof b.time!=="undefined"){const t=tms(b.time);if(typeof t==="number")return(r.t-t)/1000}}catch(e){}
   return undefined}
-const NET={rank:"24h",hr:null,rows:null,at:0,busy:false,err:""},NR={rows:null,at:0,busy:false,err:""};
+const NET={rank:"24h",hr:null,rows:null,diff:{},at:0,busy:false,err:""},NR={rows:null,at:0,busy:false,err:""};
 const NETW={"24h":864e5,"7d":6048e5},NETL={"24h":"24 Hours","7d":"7 Days"};
+/* Difficulty of each block. The chain data does not hold it and it cannot be worked out from the blocks (it moves with every block), so it is read from the explorer once and kept in this browser. */
+async function netDiff(rows){
+  if(!NET.dl){NET.dl=true;try{const x=await idb({k:"netdiff"});if(x&&typeof x==="object")Object.assign(NET.diff,x)}catch(e){}}
+  const now=Date.now(),sel=rows.filter(r=>typeof r.t==="number"&&r.t>=now-NETW["7d"]);if(!sel.length)return;
+  const lo=sel[0].h,hi=sel[sel.length-1].h,miss=[];for(let h=lo;h<=hi;h++)if(NET.diff[h]===undefined)miss.push(h);
+  if(!miss.length)return;
+  try{for(let a=miss[0];a<=miss[miss.length-1];a+=2000){const t=await csvBlocksNet(a,Math.min(miss[miss.length-1],a+1999));
+      t.split(/\r?\n/).forEach(l=>{const f=l.split(",");if(f.length>=9&&/^\d+$/.test(f[0])){const d=Number(f[8]);if(isFinite(d))NET.diff[Number(f[0])]=d}})}
+    Object.keys(NET.diff).forEach(h=>{if(Number(h)<lo-500)delete NET.diff[h]});
+    idb({w:1,k:"netdiff",v:NET.diff}).catch(()=>{})}
+  catch(e){NET.derr=(e&&e.message)||String(e)}}
 async function netLoad(){
   if(NET.busy)return;NET.busy=true;$("nethr-stat").textContent="Reading…";
   try{await chainReady;if(!CH||!CHI)throw new Error("the chain data has not loaded yet");
     const rows=await chainMinerRows();let hr=null;try{hr=await jget(explorerBase()+"/api/mining/hashrate")}catch(e){}
-    if(!LB)try{await loadLatest()}catch(e){}
-    NET.rows=rows;NET.hr=hr;NET.at=Date.now();NET.err=""}
+    NET.rows=rows;await netDiff(rows);NET.hr=hr;NET.at=Date.now();NET.err=""}
   catch(e){NET.err=(e&&e.message)||String(e)}
   NET.busy=false;$("nethr-stat").textContent=NET.err?"Could not read the blocks ("+NET.err+").":"";netRender()}
 function netCalc(){
-  const rows=NET.rows||[],now=Date.now(),out={};
-  Object.keys(NETW).forEach(w=>{const st=now-NETW[w],sel=rows.filter(r=>typeof r.t==="number"&&r.t>=st),by={},pool={};
-    sel.forEach(r=>{if(r.type==="pool")pool[r.who]=(pool[r.who]||0)+1;else by[r.who]=(by[r.who]||0)+1});
-    out[w]={n:sel.length,by,pool,h0:sel.length?sel[0].h:null,span:sel.length>1?(sel[sel.length-1].t-sel[0].t)/(sel.length-1)/1000:NaN}});
+  const rows=NET.rows||[],now=Date.now(),out={},K=4294967296;
+  Object.keys(NETW).forEach(w=>{const st=now-NETW[w],sel=rows.filter(r=>typeof r.t==="number"&&r.t>=st),by={},pool={},byH={},poolH={};
+    let hs=0,have=0;
+    sel.forEach((r,i)=>{const d=NET.diff[r.h],dd=i>0&&typeof d==="number"?d*K:0;if(i>0&&typeof d==="number"){hs+=dd;have++}
+      if(r.type==="pool"){pool[r.who]=(pool[r.who]||0)+1;poolH[r.who]=(poolH[r.who]||0)+dd}else{by[r.who]=(by[r.who]||0)+1;byH[r.who]=(byH[r.who]||0)+dd}});
+    const el=sel.length>1?(sel[sel.length-1].t-sel[0].t)/1000:NaN,ok=sel.length>1&&have>=0.95*(sel.length-1)&&el>0;
+    out[w]={n:sel.length,by,pool,byH,poolH,h0:sel.length?sel[0].h:null,span:sel.length>1?el/(sel.length-1):NaN,hr:ok?hs*(sel.length-1)/have/el:undefined,el,ok,dif:have?hs/K/have:undefined}});
   return out}
 const netHr=w=>{const o=nsGet(NET.hr,w==="24h"?"1Day":"7Day");return o&&typeof o.raw==="number"?o.raw:undefined};
 function netGrowth(addrs,C){
@@ -3974,24 +3987,24 @@ function netRender(){
   const el=$("nhbody");if(!el)return;
   if(!NET.rows){el.innerHTML=`<p class="empty">${NET.err?esc(NET.err):"Loading…"}</p>`;return}
   const C=netCalc(),W=Object.keys(NETW),pc=(b,t)=>t?(b/t*100).toFixed(1)+"%":"–",cls=v=>Math.round(v*1e8)>0?"clr-g":Math.round(v*1e8)<0?"clr-r":"";
-  const est=(b,w)=>{const h=netHr(w);return h&&C[w].n?hrTxt(h*b/C[w].n):"–"};
-  const dif=LB&&typeof LB.difficulty==="number"?LB.difficulty:null;
+  const est=(hh,b,w)=>{const el=C[w].el;return C[w].ok&&hh>0?`${esc(hrTxt(hh/el))} <small>±${Math.round(100/Math.sqrt(Math.max(1,b)))}%</small>`:"–"};
   const net=`<div class="scroll"><table class="dense"><thead><tr><th></th>${W.map(w=>`<th class="n">${NETL[w]}</th>`).join("")}</tr></thead><tbody>
-    <tr><td>Hash Rate Reported By The Explorer</td>${W.map(w=>`<td class="n">${netHr(w)?esc(hrTxt(netHr(w))):"–"}</td>`).join("")}</tr>
-    <tr><td title="Latest block difficulty × 2³², divided by the average time to mine">Hash Rate Estimated From Blocks</td>${W.map(w=>`<td class="n">${dif&&C[w].span>0?esc(hrTxt(dif*4294967296/C[w].span)):"–"}</td>`).join("")}</tr>
+    <tr><td title="Added up difficulty of the blocks × 2³², divided by the time from the first block to the last">Hash Rate (Our Calculation)</td>${W.map(w=>`<td class="n">${C[w].ok?esc(hrTxt(C[w].hr)):"–"}</td>`).join("")}</tr>
+    <tr style="color:var(--muted)"><td>For Comparison: Reported By The Explorer</td>${W.map(w=>`<td class="n">${netHr(w)?esc(hrTxt(netHr(w))):"–"}</td>`).join("")}</tr>
+    <tr><td>Average Difficulty</td>${W.map(w=>`<td class="n">${typeof C[w].dif==="number"?esc(C[w].dif.toPrecision(4)):"–"}</td>`).join("")}</tr>
     <tr><td>Blocks Found</td>${W.map(w=>`<td class="n">${fmt(C[w].n,0)}</td>`).join("")}</tr>
     <tr><td>Average Time To Mine</td>${W.map(w=>`<td class="n">${esc(fmtDur(C[w].span))}</td>`).join("")}</tr></tbody></table></div>`;
   const all=new Set([...Object.keys(C["24h"].by),...Object.keys(C["7d"].by)]),rk=NET.rank,ot=rk==="24h"?"7d":"24h";
   const top=[...all].sort((a,b)=>(C[rk].by[b]||0)-(C[rk].by[a]||0)||(C[ot].by[b]||0)-(C[ot].by[a]||0)).slice(0,5);
   const G=netGrowth(top,C);
   const bal=a=>{const i=CHI.aidx.get(a);return i===undefined?undefined:(CHI.recv[i]-CHI.sent[i])/1e8};
-  const trs=top.map((a,i)=>`<tr><td class="n">${i+1}</td><td><small>${addrLink(a)}</small></td><td class="n">${typeof bal(a)==="number"?esc(nf(bal(a))):"–"}</td>${W.map(w=>{const b=C[w].by[a]||0;return`<td class="n">${est(b,w)}</td><td class="n">${fmt(b,0)} <small>(${pc(b,C[w].n)})</small></td><td class="n ${cls(G[a][w])}">${esc(nfS(G[a][w]))}</td>`}).join("")}</tr>`).join("");
+  const trs=top.map((a,i)=>`<tr><td class="n">${i+1}</td><td><small>${addrLink(a)}</small></td><td class="n">${typeof bal(a)==="number"?esc(nf(bal(a))):"–"}</td>${W.map(w=>{const b=C[w].by[a]||0;return`<td class="n">${est(C[w].byH[a]||0,b,w)}</td><td class="n">${fmt(b,0)} <small>(${pc(b,C[w].n)})</small></td><td class="n ${cls(G[a][w])}">${esc(nfS(G[a][w]))}</td>`}).join("")}</tr>`).join("");
   const topT=`<h3 style="margin:14px 0 6px">Top 5 Addresses</h3><div class="row" style="margin:0 0 6px"><span>Ranked by blocks found in the last</span>${W.map(w=>`<button type="button" class="${w===rk?"btn":"ghost"}" data-netrank="${w}">${NETL[w]}</button>`).join("")}</div>
     <div class="scroll"><table class="dense"><thead><tr><th rowspan="2" class="n">#</th><th rowspan="2">Address</th><th rowspan="2" class="n">Current Balance</th>${W.map(w=>`<th colspan="3" class="n">${NETL[w]}</th>`).join("")}</tr><tr>${W.map(()=>'<th class="n">Hash Rate (Estimate)</th><th class="n">Blocks</th><th class="n">Balance Growth</th>').join("")}</tr></thead><tbody>${trs||'<tr><td colspan="9" class="empty">No blocks found by single addresses in this time.</td></tr>'}</tbody></table></div>
-    <p><small>Only blocks found straight to an address are counted here; blocks found through a pool are listed under that pool below. An address's hash rate is its share of the blocks times the network hash rate, so it is only a rough guess when an address has found few blocks. Balance growth is what the address received minus what it sent in that time.</small></p>`;
+    <p><small>Only blocks found straight to an address are counted here; blocks found through a pool are listed under that pool below. An address's hash rate is the difficulty of the blocks it found × 2³² divided by the time covered. The ± shows the usual luck error, which is large when an address found only a few blocks. Balance growth is what the address received minus what it sent in that time.</small></p>`;
   const pn=[...new Set([...Object.keys(C["24h"].pool),...Object.keys(C["7d"].pool)])].sort((a,b)=>(C["24h"].pool[b]||0)-(C["24h"].pool[a]||0)||(C["7d"].pool[b]||0)-(C["7d"].pool[a]||0));
-  const poolT=`<h3 style="margin:14px 0 6px">Pools</h3><div class="scroll"><table class="dense"><thead><tr><th rowspan="2">Pool</th>${W.map(w=>`<th colspan="2" class="n">${NETL[w]}</th>`).join("")}</tr><tr>${W.map(()=>'<th class="n">Hash Rate (Estimate)</th><th class="n">Blocks</th>').join("")}</tr></thead><tbody>${pn.map(p=>`<tr><td><b>${esc(p)}</b></td>${W.map(w=>{const b=C[w].pool[p]||0;return`<td class="n">${est(b,w)}</td><td class="n">${fmt(b,0)} <small>(${pc(b,C[w].n)})</small></td>`}).join("")}</tr>`).join("")||'<tr><td colspan="5" class="empty">No pool blocks.</td></tr>'}</tbody></table></div>`;
-  el.innerHTML=`<p><small>Blocks are counted from the shared chain data up to ${fmt(CH.tip-6,0)} (the newest 6 blocks are left out until they are settled). The hash rate is the one the explorer reports for the same time.</small></p>`+net+topT+poolT}
+  const poolT=`<h3 style="margin:14px 0 6px">Pools</h3><div class="scroll"><table class="dense"><thead><tr><th rowspan="2">Pool</th>${W.map(w=>`<th colspan="2" class="n">${NETL[w]}</th>`).join("")}</tr><tr>${W.map(()=>'<th class="n">Hash Rate (Estimate)</th><th class="n">Blocks</th>').join("")}</tr></thead><tbody>${pn.map(p=>`<tr><td><b>${esc(p)}</b></td>${W.map(w=>{const b=C[w].pool[p]||0;return`<td class="n">${est(C[w].poolH[p]||0,b,w)}</td><td class="n">${fmt(b,0)} <small>(${pc(b,C[w].n)})</small></td>`}).join("")}</tr>`).join("")||'<tr><td colspan="5" class="empty">No pool blocks.</td></tr>'}</tbody></table></div>`;
+  el.innerHTML=`<p><small>Blocks are counted from the shared chain data up to ${fmt(CH.tip-6,0)} (the newest 6 blocks are left out until they are settled). Block times are the time stamps the miners put in the blocks. The difficulty of each block is the one thing not in the chain data; it is read from the explorer once and kept in this browser.</small></p>`+net+topT+poolT}
 async function netRecent(){
   if(NR.busy)return;NR.busy=true;$("netrb-stat").textContent="Reading…";
   try{const tip=Number((await jget(explorerBase()+"/api/blocks/tip")).height);if(!Number.isFinite(tip))throw new Error("no tip");
