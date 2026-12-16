@@ -196,7 +196,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v195</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v196</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -226,8 +226,6 @@ dialog .row button{flex:1}
       <label>Direction<select id="txdir"><option value="">All</option><option value="in">Received</option><option value="out">Sent</option></select></label>
       <label>From<input type="date" id="txfrom"></label>
       <label>To<input type="date" id="txto"></label>
-      <label>Min Value<input type="number" step="any" min="0" id="txmin" placeholder="Min" style="width:110px"></label>
-      <label>Max Value<input type="number" step="any" min="0" id="txmax" placeholder="Max" style="width:110px"></label>
       <button class="btn" type="submit">Apply</button>
       <button class="ghost" type="button" id="txreset">Reset</button>
       <button class="ghost" type="button" id="txrefresh">Refresh</button>
@@ -242,8 +240,8 @@ dialog .row button{flex:1}
     <form id="aaform" class="row" style="gap:10px;align-items:flex-end">
       <label style="flex:1;min-width:260px">Search<input id="aaq" placeholder="Address or nickname" autocomplete="off" spellcheck="false"></label>
       <button class="btn" type="button" id="aafind" title="Reads the chain block by block and collects every address in it. It shares its progress with the Scan Blocks button on the Pools tab.">Find All Addresses</button>
-      <button class="ghost" type="button" id="aareset" title="Clear every Hide Zero tick and every Min and Max box on the columns">Reset Column Filters</button>
-      <button class="ghost" type="button" id="aarefresh" title="Read the addresses on this page again">Refresh Page</button>
+      <button class="ghost" type="button" id="aareset" title="Clear every Hide Zero tick and every Min and Max box on the columns">Reset</button>
+      <button class="ghost" type="button" id="aarefresh" title="Read the addresses on this page again">Refresh</button>
       <button class="ghost" type="button" id="aastop" hidden>Stop</button>
     </form>
     <div id="aastat" class="calstat"></div>
@@ -3818,7 +3816,7 @@ async function txApply(){
     if(from!==undefined||to!==undefined){txSay("Finding the date range\u2026");lst=await txDateSlice(lst,from,to)}
     if(typ)lst=lst.filter(id=>{const cb=!!txRaw(id)[3];return typ==="reward"?cb:!cb});
     let note="";
-    const vn=$("txmin").value,vx=$("txmax").value,vmin=vn===""||isNaN(Number(vn))?null:Number(vn),vmax=vx===""||isNaN(Number(vx))?null:Number(vx);
+    const vn=TX.fmin||"",vx=TX.fmax||"",vmin=vn===""||isNaN(Number(vn))?null:Number(vn),vmax=vx===""||isNaN(Number(vx))?null:Number(vx);
     if(TX.every){
       if(dir)note=" Direction applies to an address or group, so it was not applied.";
       if(vmin!==null||vmax!==null)lst=lst.filter(id=>{const v=txOutSum(id)/1e8;return(vmin===null||v>=vmin-1e-9)&&(vmax===null||v<=vmax+1e-9)})}
@@ -3875,7 +3873,7 @@ async function txRender(){
   if(!TX.loaded){el.innerHTML="";return}
   const rid=++TX.rid,ps=pageSize(),total=TX.view.length,pages=Math.max(1,Math.ceil(total/ps));
   TX.page=Math.min(Math.max(1,TX.page),pages);
-  if(!total){el.innerHTML='<p class="empty">No transactions match.</p>';return}
+  if(!total){el.innerHTML='<p class="empty">No transactions match.'+((TX.fmin||TX.fmax)?' <button class="ghost" type="button" data-txfclr>Clear Amount Filter</button>':'')+'</p>';return}
   const tso=S.layout.txsort||{k:"",d:0};TX.sortNote="";
   const order=tso.k?await txSortedView(tso,rid):TX.view;if(rid!==TX.rid)return;
   const ids=order.slice((TX.page-1)*ps,TX.page*ps);
@@ -3899,6 +3897,8 @@ async function txRender(){
     const ac=c.dir==="in"?"clr-g":c.dir==="out"?"clr-r":"";
     return `<tr><td>${tlink}</td><td class="n">${blk}</td><td>${DIR[c.dir]}</td><td>${mine}</td><td class="n ${ac}">${esc(nfS(c.amt))}</td><td class="n">${c.dir==="in"?"\u2013":esc(nf(c.fee))}</td><td>${cp}</td><td class="n">${conf}</td></tr>`}).join("");
   const pgr=pagerHtml("txs",TX.page,pages,ps,total);
+  const frow=ci=>{const nb=(k,ph)=>`<input type="number" step="any" min="0" data-txf="${k}" placeholder="${ph}" aria-label="${ph}imum amount" value="${esc(TX[k==="min"?"fmin":"fmax"]||"")}" style="width:74px;padding:2px 4px">`;
+    return`<tr>${[0,1,2,3,4,5,6,7].slice(0,ci).map(()=>"<th></th>").join("")}<th class="n"><div style="display:flex;gap:4px;justify-content:flex-end">${nb("min","Min")}${nb("max","Max")}</div></th></tr>`};
   if(TX.every){
     const ul=l=>[...new Set(l.map(x=>x[0]).filter(Boolean))],lst=(a,id,w)=>a.length?txXcell(a.map(x=>`<small>${addrLink(x)}</small>`),id,w):"\u2013";
     const rowsE=ids.map(id=>{const d=TXD[id]||TXM[id],h=H(id);
@@ -3906,17 +3906,19 @@ async function txRender(){
       const blk=h===undefined?"":xlink(base+"/block-height/"+h,fmt(h,0)),conf=h===undefined?"0":TX.tip?fmt(Math.max(1,TX.tip-h+1),0):"\u2013",amt=d.o.reduce((q,x)=>q+x[1],0);
       return `<tr><td>${xlink(base+"/tx/"+id,typeof d.t==="number"?fmtTsS(d.t):"Unconfirmed")}</td><td class="n">${blk}</td><td>${d.cb?"Block Reward":"Transfer"}</td><td>${d.cb?"\u2013":lst(ul(d.i),id,"a")}</td><td>${lst(ul(d.o),id,"b")}</td><td class="n">${esc(nf(amt))}</td><td class="n">${d.cb?"\u2013":esc(nf(d.f))}</td><td class="n">${conf}</td></tr>`}).join("");
     const th=(k,l,c,x)=>k?txTh(k,l,c,x):`<th class="${c||""}">${l}${x||""}</th>`;
-    el.innerHTML=`<p><small>${fmt(total,0)} transaction${total===1?"":"s"} on the chain</small></p>`+pgr+`<div class="scroll"><table class="dense"><thead><tr>${th("time","Time","")}${th("block","Block","n")}${th("typ","Type","")}${th("","From","",txXall("a"))}${th("","To","",txXall("b"))}${th("amt","Amount","n")}${th("fee","Fee","n")}${th("conf","Confirmations","n")}</tr></thead><tbody>${rowsE}</tbody></table></div>`+pgr;return}
-  el.innerHTML=sum+pgr+`<div class="scroll"><table class="dense"><thead><tr>${txTh("time","Time","")}${txTh("block","Block","n")}${txTh("dir","Direction","")}${txTh("addr","Address","",txXall("a"))}${txTh("amt","Amount","n")}${txTh("fee","Fee","n")}${txTh("cp","From or To","",txXall("b"))}${txTh("conf","Confirmations","n")}</tr></thead><tbody>${rows}</tbody></table></div>`+pgr}
+    el.innerHTML=`<p><small>${fmt(total,0)} transaction${total===1?"":"s"} on the chain</small></p>`+pgr+`<div class="scroll"><table class="dense"><thead><tr>${th("time","Time","")}${th("block","Block","n")}${th("typ","Type","")}${th("","From","",txXall("a"))}${th("","To","",txXall("b"))}${th("amt","Amount","n")}${th("fee","Fee","n")}${th("conf","Confirmations","n")}</tr>${frow(5)}</thead><tbody>${rowsE}</tbody></table></div>`+pgr;return}
+  el.innerHTML=sum+pgr+`<div class="scroll"><table class="dense"><thead><tr>${txTh("time","Time","")}${txTh("block","Block","n")}${txTh("dir","Direction","")}${txTh("addr","Address","",txXall("a"))}${txTh("amt","Amount","n")}${txTh("fee","Fee","n")}${txTh("cp","From or To","",txXall("b"))}${txTh("conf","Confirmations","n")}</tr>${frow(4)}</thead><tbody>${rows}</tbody></table></div>`+pgr}
 function txGo(p){TX.page=p;txRender();try{$("txs").scrollIntoView({block:"start"})}catch(e){}}
 function txShow(){fillGap();txFill();if(TX.busy)return;if(!TX.loaded||TX.sig!==txSig()||Date.now()-TX.at>600000){TX.loaded=false;txApply()}}
 $("txform").onsubmit=e=>{e.preventDefault();txApply()};
 $("txtype").onchange=()=>txApply();
-$("txreset").onclick=()=>{TX.over=null;$("txsearch").value="";$("txtype").value="";$("txdir").value="";$("txfrom").value="";$("txto").value="";$("txmin").value="";$("txmax").value="";txApply()};
+$("txreset").onclick=()=>{TX.over=null;$("txsearch").value="";$("txtype").value="";$("txdir").value="";$("txfrom").value="";$("txto").value="";TX.fmin="";TX.fmax="";txApply()};
 $("txrefresh").onclick=async()=>{if(TX.busy)return;await fillGap();TX.loaded=false;txApply()};
-$("txbody").addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-txxall]");if(!c)return;TX.xall=TX.xall||{};TX.xall[c.dataset.txxall]=c.checked;txRender()});
+$("txbody").addEventListener("change",e=>{const fi=e.target.closest&&e.target.closest("[data-txf]");if(fi){TX[fi.dataset.txf==="min"?"fmin":"fmax"]=fi.value;txApply();return}
+  const c=e.target.closest&&e.target.closest("[data-txxall]");if(!c)return;TX.xall=TX.xall||{};TX.xall[c.dataset.txxall]=c.checked;txRender()});
 $("txbody").addEventListener("click",async e=>{
   const xb=e.target.closest("[data-txx]");if(xb){TX.exp=TX.exp||new Set();const k=xb.dataset.txx;if(TX.exp.has(k))TX.exp.delete(k);else TX.exp.add(k);txRender();return}
+  if(e.target.closest("[data-txfclr]")){TX.fmin="";TX.fmax="";txApply();return}
   const st=e.target.closest("[data-txsort]");
   if(st){S.layout.txsort=nextSort(S.layout.txsort,st.dataset.txsort);TX.page=1;save();txRender();return}
 });
