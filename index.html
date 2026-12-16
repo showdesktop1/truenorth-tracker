@@ -196,7 +196,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v203</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v204</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -3947,12 +3947,13 @@ function blMine(r,list,i){
   try{const b=chainBlock(r.h-1);if(b&&typeof b.time!=="undefined"){const t=tms(b.time);if(typeof t==="number")return(r.t-t)/1000}}catch(e){}
   return undefined}
 const NET={rank:"24h",hr:null,rows:null,diff:{},at:0,busy:false,err:""};
-const NETW={"24h":864e5,"7d":6048e5},NETL={"24h":"24 Hours","7d":"7 Days"};
+const NETW={"24h":864e5,"7d":6048e5},NETL={"24h":"24 Hours","7d":"7 Days","30d":"30 Days","90d":"90 Days","365d":"365 Days","life":"Lifetime"};
+const NETA={"24h":864e5,"7d":6048e5,"30d":2592e6,"90d":7776e6,"365d":31536e6,"life":Infinity};
 /* Difficulty of each block. The chain data does not hold it and it cannot be worked out from the blocks (it moves with every block), so it is read from the explorer once and kept in this browser. */
 async function netDiff(rows){
   if(!NET.dl){NET.dl=true;try{const x=await idb({k:"netdiff"});if(x&&typeof x==="object")Object.assign(NET.diff,x)}catch(e){}}
   if(!NET.own){NET.own=true;try{const x=await fetch("data/difficulty.json?t="+Math.floor(Date.now()/60000));if(x.ok){const j=await x.json();if(j&&Array.isArray(j.d)){j.d.forEach((v,i)=>{NET.diff[j.h0+i]=v});if(j.reward>0)NET.reward=j.reward}}}catch(e){}}
-  const now=Date.now(),sel=rows.filter(r=>typeof r.t==="number"&&r.t>=now-NETW["7d"]);if(!sel.length)return;
+  const sel=rows.filter(r=>typeof r.t==="number");if(!sel.length)return;
   const lo=sel[0].h,hi=sel[sel.length-1].h,miss=[];for(let h=lo;h<=hi;h++)if(NET.diff[h]===undefined)miss.push(h);
   if(!miss.length)return;
   try{for(let a=miss[0];a<=miss[miss.length-1];a+=2000){const t=await csvBlocksNet(a,Math.min(miss[miss.length-1],a+1999));
@@ -3969,25 +3970,26 @@ async function netLoad(){
   NET.busy=false;$("nethr-stat").textContent=NET.err?"Could not read the blocks ("+NET.err+").":"";netRender()}
 function netCalc(){
   const rows=NET.rows||[],now=Date.now(),out={},K=4294967296;
-  Object.keys(NETW).forEach(w=>{const st=now-NETW[w],sel=rows.filter(r=>typeof r.t==="number"&&r.t>=st),by={},pool={},byH={},poolH={};
+  Object.keys(NETA).forEach(w=>{const st=now-NETA[w],sel=rows.filter(r=>typeof r.t==="number"&&r.t>=st),by={},pool={},byH={},poolH={};
     let hs=0,have=0;
     sel.forEach((r,i)=>{const d=NET.diff[r.h],dd=i>0&&typeof d==="number"?d*K:0;if(i>0&&typeof d==="number"){hs+=dd;have++}
       if(r.type==="pool"){pool[r.who]=(pool[r.who]||0)+1;poolH[r.who]=(poolH[r.who]||0)+dd}else{by[r.who]=(by[r.who]||0)+1;byH[r.who]=(byH[r.who]||0)+dd}});
     const el=sel.length>1?(sel[sel.length-1].t-sel[0].t)/1000:NaN,ok=sel.length>1&&have>=0.95*(sel.length-1)&&el>0;
-    out[w]={n:sel.length,by,pool,byH,poolH,h0:sel.length?sel[0].h:null,span:sel.length>1?el/(sel.length-1):NaN,hr:ok?hs*(sel.length-1)/have/el:undefined,el,ok,dif:have?hs/K/have:undefined}});
+    out[w]={n:sel.length,by,pool,byH,poolH,ob:Object.values(by).reduce((a,b)=>a+b,0),oh:Object.values(byH).reduce((a,b)=>a+b,0),h0:sel.length?sel[0].h:null,span:sel.length>1?el/(sel.length-1):NaN,hr:ok?hs*(sel.length-1)/have/el:undefined,el,ok,dif:have?hs/K/have:undefined}});
   return out}
 function netRender(){
   const el=$("nhbody"),tp=$("nttop");if(!el||!tp)return;
   if(!NET.rows){const m=`<p class="empty">${NET.err?esc(NET.err):"Loading…"}</p>`;el.innerHTML=m;tp.innerHTML=m;return}
-  const C=netCalc(),W=Object.keys(NETW),pc=(b,t)=>t?(b/t*100).toFixed(1)+"%":"–";
+  const C=netCalc(),W=Object.keys(NETW),WA=Object.keys(NETA),pc=(b,t)=>t?(b/t*100).toFixed(1)+"%":"–";
   const est=(hh,b,w)=>{const el=C[w].el;return C[w].ok&&hh>0?`${esc(hrTxt(hh/el))} <small>±${Math.round(100/Math.sqrt(Math.max(1,b)))}%</small>`:"–"};
   const HR='Hash Rate<br>(Estimate)',BL='Blocks<br>(Net. %)';
-  const pn=[...new Set([...Object.keys(C["24h"].pool),...Object.keys(C["7d"].pool)])].sort((a,b)=>(C["24h"].pool[b]||0)-(C["24h"].pool[a]||0)||(C["7d"].pool[b]||0)-(C["7d"].pool[a]||0));
-  const hrT=`<div class="scroll"><table class="dense"><thead><tr><th rowspan="2"></th>${W.map(w=>`<th colspan="2" class="n">${NETL[w]}</th>`).join("")}</tr><tr>${W.map(()=>`<th class="n">${HR}</th><th class="n">${BL}</th>`).join("")}</tr></thead><tbody>
-    <tr><td title="Added up difficulty of the blocks × 2³², divided by the time from the first block to the last"><b>Network</b></td>${W.map(w=>`<td class="n">${C[w].ok?esc(hrTxt(C[w].hr)):"–"}</td><td class="n">${fmt(C[w].n,0)}</td>`).join("")}</tr>
-    <tr><td>Average Difficulty</td>${W.map(w=>`<td class="n" colspan="2">${typeof C[w].dif==="number"?esc(C[w].dif.toPrecision(4)):"–"}</td>`).join("")}</tr>
-    <tr><td>Average Time To Mine</td>${W.map(w=>`<td class="n" colspan="2">${esc(fmtDur(C[w].span))}</td>`).join("")}</tr>
-    ${pn.map(p=>`<tr><td><b>${esc(p)}</b></td>${W.map(w=>{const b=C[w].pool[p]||0;return`<td class="n">${est(C[w].poolH[p]||0,b,w)}</td><td class="n">${fmt(b,0)} <small>(${pc(b,C[w].n)})</small></td>`}).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const pn=[...new Set(NET.rows.filter(r=>r.type==="pool").map(r=>r.who))].sort((a,b)=>WA.reduce((v,w)=>v||(C[w].pool[b]||0)-(C[w].pool[a]||0),0));
+  const hrT=`<div class="scroll"><table class="dense"><thead><tr><th rowspan="2"></th>${WA.map(w=>`<th colspan="2" class="n">${NETL[w]}</th>`).join("")}</tr><tr>${WA.map(()=>`<th class="n">${HR}</th><th class="n">${BL}</th>`).join("")}</tr></thead><tbody>
+    <tr><td title="Added up difficulty of the blocks × 2³², divided by the time from the first block to the last"><b>Network</b></td>${WA.map(w=>`<td class="n">${C[w].ok?esc(hrTxt(C[w].hr)):"–"}</td><td class="n">${fmt(C[w].n,0)}</td>`).join("")}</tr>
+    <tr><td>Average Difficulty</td>${WA.map(w=>`<td class="n" colspan="2">${typeof C[w].dif==="number"?esc(C[w].dif.toPrecision(4)):"–"}</td>`).join("")}</tr>
+    <tr><td>Average Time To Mine</td>${WA.map(w=>`<td class="n" colspan="2">${esc(fmtDur(C[w].span))}</td>`).join("")}</tr>
+    ${pn.map(p=>`<tr><td><b>${esc(p)}</b></td>${WA.map(w=>{const b=C[w].pool[p]||0;return`<td class="n">${est(C[w].poolH[p]||0,b,w)}</td><td class="n">${fmt(b,0)} <small>(${pc(b,C[w].n)})</small></td>`}).join("")}</tr>`).join("")}
+    <tr><td title="Blocks found straight to an address, not through a pool"><b>Other</b></td>${WA.map(w=>`<td class="n">${est(C[w].oh,C[w].ob,w)}</td><td class="n">${fmt(C[w].ob,0)} <small>(${pc(C[w].ob,C[w].n)})</small></td>`).join("")}</tr></tbody></table></div>`;
   el.innerHTML=`<p><small>Blocks are counted from the shared chain data up to ${fmt(CH.tip-6,0)} (the newest 6 blocks are left out until they are settled).<br>Hash Rate estimate is calculated as added up difficulty of the blocks × 2³², divided by the time from the first block to the last.</small></p>`+hrT;
   const known=new Set((S.pools||[]).map(p=>p.addr).filter(Boolean)),rk=NET.rank,ot=rk==="24h"?"7d":"24h";
   const all=new Set([...Object.keys(C["24h"].by),...Object.keys(C["7d"].by)].filter(a=>!known.has(a)));
