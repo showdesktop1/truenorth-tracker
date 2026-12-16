@@ -196,7 +196,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v202</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v203</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -385,10 +385,8 @@ dialog .row button{flex:1}
   </div>
   <div class="panel">
     <h2>Recent Blocks</h2>
-    <div class="row" style="margin:0 0 8px"><button class="ghost" type="button" id="netrb-refresh">Refresh</button><span id="netrb-stat" class="calstat"></span></div>
+    <div class="row" style="margin:0 0 8px"><button class="ghost" type="button" id="netrb-refresh">Refresh</button></div>
     <div id="nttop"></div>
-    <h3 style="margin:14px 0 6px">Latest Blocks</h3>
-    <div id="nrbody"></div>
   </div>
 </section>
 
@@ -3948,7 +3946,7 @@ function blMine(r,list,i){
   if(nb&&nb.h===r.h-1&&typeof nb.t==="number")return(r.t-nb.t)/1000;
   try{const b=chainBlock(r.h-1);if(b&&typeof b.time!=="undefined"){const t=tms(b.time);if(typeof t==="number")return(r.t-t)/1000}}catch(e){}
   return undefined}
-const NET={rank:"24h",hr:null,rows:null,diff:{},at:0,busy:false,err:""},NR={rows:null,at:0,busy:false,err:""};
+const NET={rank:"24h",hr:null,rows:null,diff:{},at:0,busy:false,err:""};
 const NETW={"24h":864e5,"7d":6048e5},NETL={"24h":"24 Hours","7d":"7 Days"};
 /* Difficulty of each block. The chain data does not hold it and it cannot be worked out from the blocks (it moves with every block), so it is read from the explorer once and kept in this browser. */
 async function netDiff(rows){
@@ -3999,19 +3997,8 @@ function netRender(){
   tp.innerHTML=`<h3 style="margin:0 0 4px">Top 10 Independent Addresses</h3><div class="row" style="margin:0 0 6px"><span>Ranked by blocks found in the last</span>${W.map(w=>`<button type="button" class="${w===rk?"btn":"ghost"}" data-netrank="${w}">${NETL[w]}</button>`).join("")}</div>
     <div class="scroll"><table class="dense"><thead><tr><th rowspan="2" class="n">#</th><th rowspan="2">Address</th><th rowspan="2" class="n">Current Balance</th>${W.map(w=>`<th colspan="3" class="n">${NETL[w]}</th>`).join("")}</tr><tr>${W.map(()=>`<th class="n">${HR}</th><th class="n">${BL}</th><th class="n">~ Balance<br>Growth</th>`).join("")}</tr></thead><tbody>${trs||'<tr><td colspan="9" class="empty">No blocks found by single addresses in this time.</td></tr>'}</tbody></table></div>
     <p><small>Only blocks found straight to an address that is not a known pool are counted. Each address's hash rate is the difficulty of the blocks it found × 2³² divided by the time covered, and the ± is the usual luck error, which is large when an address found only a few blocks. ~ Balance Growth is the blocks found × the block reward (${fmt(rw,0)}).</small></p>`}
-async function netRecent(){
-  if(NR.busy)return;NR.busy=true;$("netrb-stat").textContent="Reading…";
-  try{const tip=Number((await jget(explorerBase()+"/api/blocks/tip")).height);if(!Number.isFinite(tip))throw new Error("no tip");
-    const t=await csvBlocksNet(Math.max(0,tip-30),tip);
-    NR.rows=t.split(/\r?\n/).map(l=>l.split(",")).filter(f=>f.length>=9&&/^\d+$/.test(f[0])).map(f=>({h:Number(f[0]),t:csvTime(f[1]),who:(f[2]||"").trim(),type:(f[3]||"").trim(),n:Number(f[4]),diff:Number(f[8])})).sort((a,b)=>b.h-a.h);NR.err=""}
-  catch(e){NR.err=(e&&e.message)||String(e)}
-  NR.at=Date.now();NR.busy=false;$("netrb-stat").textContent=NR.err?"Could not read the blocks ("+NR.err+").":"";netRecentRender()}
-function netRecentRender(){
-  const el=$("nrbody");if(!el)return;if(!NR.rows){el.innerHTML=`<p class="empty">${NR.err?esc(NR.err):"Loading…"}</p>`;return}
-  const base=explorerBase(),rows=NR.rows.slice(0,-1);
-  el.innerHTML=`<div class="scroll"><table class="dense"><thead><tr><th class="n">Height</th><th>Time</th><th class="n" title="Time since the block before it, from the miners' own time stamps">Time to Mine</th><th>Miner</th><th class="n">Transactions</th><th class="n" title="Difficulty the network required for this block">Difficulty</th></tr></thead><tbody>${rows.map((r,i)=>{const p=NR.rows[i+1];return`<tr><td class="n">${xlink(base+"/block-height/"+r.h,fmt(r.h,0))}</td><td>${typeof r.t==="number"?esc(fmtTsS(r.t)):"–"}</td><td class="n">${esc(fmtDur(p&&typeof p.t==="number"&&typeof r.t==="number"?(r.t-p.t)/1000:undefined))}</td><td>${r.type==="pool"?`<b>${esc(r.who)}</b>`:`<small>${addrLink(r.who)}</small>`}</td><td class="n">${fmt(r.n,0)}</td><td class="n">${isFinite(r.diff)?esc(r.diff.toPrecision(4)):"–"}</td></tr>`}).join("")}</tbody></table></div>`}
-function netShow(){if(!NET.busy&&(!NET.rows||Date.now()-NET.at>120000))netLoad();if(!NR.busy&&(!NR.rows||Date.now()-NR.at>60000))netRecent()}
-$("nethr-refresh").onclick=()=>netLoad();$("netrb-refresh").onclick=()=>{netRecent();netLoad()};
+function netShow(){if(!NET.busy&&(!NET.rows||Date.now()-NET.at>120000))netLoad();}
+$("nethr-refresh").onclick=()=>netLoad();$("netrb-refresh").onclick=()=>netLoad();
 $("nttop").addEventListener("click",e=>{const b=e.target.closest("[data-netrank]");if(b){NET.rank=b.dataset.netrank;netRender()}});
 /* ---- My Rigs: machines sorted into address groups ---- */
 let RIGDB={};
