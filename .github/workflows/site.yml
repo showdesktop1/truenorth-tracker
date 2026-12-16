@@ -52,6 +52,9 @@ jobs:
         run: echo "h=$(node collector/dirhash.js data)" >> "$GITHUB_OUTPUT"
       - name: Read new blocks
         run: node collector/update.js --data data --max 400 --minutes 3
+      - name: Keep the block difficulty
+        continue-on-error: true
+        run: node collector/difficulty.js --data data
       - name: Check whether the pool websites are due
         id: due
         run: echo "pools=$(node collector/pools-due.js data 600)" >> "$GITHUB_OUTPUT"
