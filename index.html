@@ -197,9 +197,9 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v205</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v206</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
-  <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
+  <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><button type="button" id="nuresetbtn" hidden title="Throw away what this view saved and start again from what is published">Reset To Published</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
 <pre id="errbox" hidden style="margin:0;padding:10px 20px;background:#fde8e6;color:#8a1f17;white-space:pre-wrap;font-size:.85rem"></pre>
 <nav role="tablist" id="tabs"></nav></div>
@@ -758,7 +758,14 @@ function siteEff(){
   if(SITE2&&Array.isArray(SITE2.taborder))L.taborder=SITE2.taborder;
   if(SITE2&&SITE2.tabhide)L.tabhide=SITE2.tabhide;
   return E}
-function applySite(){
+/* The New User View keeps its own saved copy of the layout and the shared data (sources, pools, links), apart from the owner's own view.
+   It starts from what is published; Publish Everything sends it back out, and Reset To Published throws it away. */
+const NUK="truenorth-nu-v1",NUKEYS=["layout","sources","pools","p2pPools","poolinfo","scan","links","live"];
+function nuOverlay(){if(!NEWUSER)return;try{const nu=JSON.parse(localStorage.getItem(NUK)||"null");if(nu&&typeof nu==="object")NUKEYS.forEach(k=>{if(nu[k]!==undefined)S[k]=clone(nu[k])})}catch(e){}}
+let nuTimer=0;
+function nuSave(){setSave("Saving…","saving");clearTimeout(nuTimer);nuTimer=setTimeout(()=>{try{const o={};NUKEYS.forEach(k=>{if(S[k]!==undefined)o[k]=S[k]});localStorage.setItem(NUK,JSON.stringify(o));setSave("New user view saved","saved")}catch(e){setSave("Could not save: "+((e&&e.message)||e),"err")}},600)}
+function applySite(){applySite0();nuOverlay()}
+function applySite0(){
   const SITE=siteEff();
   renamePoolsKeys(S.layout);if(SITE&&SITE.layout)renamePoolsKeys(SITE.layout);
   if((!IS_OWNER||NEWUSER)&&LINKSITE&&LINKSITE.v===1&&Array.isArray(LINKSITE.links)){S.links=clone(LINKSITE.links);S.layout.lcats=clone(LINKSITE.lcats||[])}
@@ -771,7 +778,7 @@ function applySite(){
   if(!SITE||SITE.v!==1)return;
   const L=SITE.layout||{};
   // The published layout is only the starting point for a new profile. A profile that already has saved data keeps its own layout, so later changes to the default never reach it.
-  const fresh=NEWUSER||IS_OWNER||(!S.layoutBase&&!S.savedAt); // the owner's own view always follows the published layout
+  const fresh=NEWUSER||(!IS_OWNER&&!S.layoutBase&&!S.savedAt); // the owner's own view keeps its own saved layout; the New User View keeps its own too (see nuOverlay)
   if(fresh){
   S.layout.hide=Object.assign(clone(L.hide||{}),S.layout.hide||{}); // collapsing is each person's own; the published state is where they start
   S.layout.panels=clone(L.panels||{});S.layout.blocks=clone(L.blocks||[]);S.layout.statorder=clone(L.statorder||[]);S.layout.ptorder=clone(L.ptorder||[]);S.layout.taborder=clone(L.taborder||[]);S.layout.tabhide=clone(L.tabhide||{});S.layout.pubhide=clone(L.pubhide||{});S.layout.colorder=clone(L.colorder||{});S.layout.textedit=clone(L.textedit||{});try{teFull()}catch(e){};S.layout.panelTab=clone(L.panelTab||{});
@@ -781,8 +788,7 @@ function applySite(){
     else if(d&&g&&typeof d==="object"&&typeof g==="object"&&!Array.isArray(d)&&!Array.isArray(g)&&!("k" in d))S.layout[k]=Object.assign(clone(d),g)});
   S.layout.hcols=Object.assign({},S.layout.hcols,clone(L.hcols||{}));
   if(!NEWUSER&&!IS_OWNER)S.layoutBase=clone(S.layout)}
-  else if(S.layoutBase)S.layout=clone(S.layoutBase);
-  else S.layoutBase=clone(S.layout);
+  else if(!IS_OWNER){if(S.layoutBase)S.layout=clone(S.layoutBase);else S.layoutBase=clone(S.layout)}
 
   if(!IS_OWNER||NEWUSER)S.layout.tabhide=clone(L.tabhide||{}); // which tabs are shown applies to everyone, whatever layout they started with
   if(S.layout.livecfg&&typeof S.layout.livecfg==="object")S.live=Object.assign({auto:true,mins:5},S.live||{},S.layout.livecfg); // the published refresh setting is where everyone starts
@@ -821,7 +827,7 @@ function slim(o){
   if(y&&y.seed){c=c===o?Object.assign({},c):c;c.pays=Object.assign({},y);["tx","days","addrs","seed","synced"].forEach(k=>delete c.pays[k])}
   if(o.scan&&(o.scan.addrs||o.scan.nodeAddrs||o.scan.feeAddrs)){c=c===o?Object.assign({},c):c;c.scan=Object.assign({},o.scan);["addrs","nodeAddrs","feeAddrs","complete","top","nodeHeight"].forEach(k=>delete c.scan[k])}
   return guestKeep(c)}
-function save(){if(NEWUSER){setSave("New user view: nothing is saved","err");return}if(!loaded){setSave("Not saved: your saved data has not loaded","err");return}dirty=true;setSave("Saving…","saving");clearTimeout(saveTimer);saveTimer=setTimeout(()=>{
+function save(){if(NEWUSER){nuSave();return}if(!loaded){setSave("Not saved: your saved data has not loaded","err");return}dirty=true;setSave("Saving…","saving");clearTimeout(saveTimer);saveTimer=setTimeout(()=>{
   if(linksHook)linksHook();S.savedAt=Date.now();store.save(JSON.stringify(slim(S)),()=>{dirty=false;if(cloudHook)cloudHook();else setSave("Saved","saved")},e=>setSave("Could not save: "+((e&&e.message)||e),"err"))},600)}
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
 function ask(msg,cancel=true){return new Promise(res=>{const d=document.getElementById("dlg");document.getElementById("dmsg").textContent=msg;document.getElementById("dno").hidden=!cancel;
@@ -4025,6 +4031,7 @@ try{const d=loadBest();if(d)S=Object.assign(clone(DEFAULT),d)}catch(e){report(e,
     document.querySelectorAll("main > section").forEach(sec=>{sec.classList.toggle("unlocked",on);});
     document.documentElement.classList.toggle("nuopen",on);tabArr=on;buildTabs();try{renderPoolsTab()}catch(e){}};
   ub.onclick=()=>{on=!on;apply()};
+  {const rb=$("nuresetbtn");if(rb){rb.hidden=false;rb.onclick=()=>{if(!confirm("Throw away everything this New User View has saved and start again from what is published?\n\nYour own view is not changed."))return;try{localStorage.removeItem(NUK)}catch(e){}location.reload()}}}
   pb.onclick=async()=>{
     if(!confirm("Publish everything as it is set up in this view as the default for everyone?\n\nIncluded: every tab's layout, the tab order, data sources, pools and pool info, the pool table layouts, and the Links tab.\nYour own saved data (addresses, nicknames, notes, machines) is not included. Visitors see it the next time they open the site."))return;
     pb.disabled=true;pm.textContent="Publishing…";const res=[];
@@ -4037,7 +4044,7 @@ try{const d=loadBest();if(d)S=Object.assign(clone(DEFAULT),d)}catch(e){report(e,
       try{if(linksHook)await linksHook(true)}catch(x){}
     }catch(x){res.push(String((x&&x.message)||x))}
     if(!res.length){ // show the new default right away
-      try{POPSITE=JSON.parse(localStorage.getItem("truenorth-pop-v1")||"null");LINKSITE=JSON.parse(localStorage.getItem("truenorth-links-v1")||"null");SITE2=JSON.parse(localStorage.getItem("truenorth-site2-v1")||"null");applySite();renderAll()}catch(x){report(x,"refresh")}}
+      try{POPSITE=JSON.parse(localStorage.getItem("truenorth-pop-v1")||"null");LINKSITE=JSON.parse(localStorage.getItem("truenorth-links-v1")||"null");SITE2=JSON.parse(localStorage.getItem("truenorth-site2-v1")||"null");applySite();renderAll();nuSave()}catch(x){report(x,"refresh")}}
     pm.textContent=res.length?"Not everything was published. "+res.join(" | "):"Published everything \u2713";pb.disabled=false}}})();
 (function(){const b=$("newuserbtn");if(!b)return;b.hidden=!(WASOWNER||NEWUSER);b.textContent="New User View: "+(NEWUSER?"On":"Off");b.setAttribute("aria-pressed",String(NEWUSER));
   b.onclick=()=>{try{if(NEWUSER)sessionStorage.removeItem("truenorth-newuser-v1");else sessionStorage.setItem("truenorth-newuser-v1","1")}catch(e){}location.reload()}})();
