@@ -197,7 +197,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v207</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v208</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><button type="button" id="nuresetbtn" hidden title="Throw away what this view saved and start again from what is published">Reset To Published</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -3998,7 +3998,7 @@ function netRender(){
     <tr><td>Average Time To Mine</td>${WA.map(w=>`<td class="n" colspan="2">${esc(fmtDur(C[w].span))}</td>`).join("")}</tr>
     ${pn.map(p=>`<tr><td><b>${esc(p)}</b></td>${WA.map(w=>{const b=C[w].pool[p]||0;return`<td class="n">${est(C[w].poolH[p]||0,b,w)}</td><td class="n">${fmt(b,0)} <small>(${pc(b,C[w].n)})</small></td>`}).join("")}</tr>`).join("")}
     <tr><td title="Blocks found straight to an address, not through a pool"><b>Other</b></td>${WA.map(w=>`<td class="n">${est(C[w].oh,C[w].ob,w)}</td><td class="n">${fmt(C[w].ob,0)} <small>(${pc(C[w].ob,C[w].n)})</small></td>`).join("")}</tr></tbody></table></div>`;
-  el.innerHTML=`<p><small>Blocks are counted from the shared chain data up to ${fmt(CH.tip-6,0)} (the newest 6 blocks are left out until they are settled).<br>Hash Rate estimate is calculated as added up difficulty of the blocks × 2³², divided by the time from the first block to the last.</small></p>`+hrT;
+  el.innerHTML=hrT+`<p><small>Blocks are counted from the shared chain data up to ${fmt(CH.tip-6,0)} (the newest 6 blocks are left out until they are settled).<br>Hash Rate estimate is calculated as added up difficulty of the blocks × 2³², divided by the time from the first block to the last.</small></p>`;
   const known=new Set((S.pools||[]).map(p=>p.addr).filter(Boolean)),rk=NET.rank,ot=rk==="24h"?"7d":"24h";
   const all=new Set([...Object.keys(C["24h"].by),...Object.keys(C["7d"].by)].filter(a=>!known.has(a)));
   const top=[...all].sort((a,b)=>(C[rk].by[b]||0)-(C[rk].by[a]||0)||(C[ot].by[b]||0)-(C[ot].by[a]||0)).slice(0,10);
