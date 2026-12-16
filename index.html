@@ -65,7 +65,8 @@ h4{margin:10px 0 6px;font-size:.9rem;color:var(--muted);display:flex;justify-con
 .panel.subhid{display:none!important}
 .subtabs{position:sticky;top:var(--navh,0px);z-index:45;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0 8px;margin:0 0 8px;border-bottom:1px solid var(--line)}
 #blocks .pager,#txs .pager,#addresses .pager{position:sticky;top:calc(var(--navh,0px) + var(--subh,0px));z-index:30;background:var(--surface);padding:6px 0}
-#blocks>.panel>h2 .mv,#txs>.panel>h2 .mv,#addresses>.panel>h2 .mv{display:none}
+/* Only the older sections can be collapsed; new sections are never collapsible, so a new tab needs no rule here */
+main>section:not(#backup):not(#pools):not(#testing):not(#earnings):not(#live):not(#chain):not(#links):not(#notes)>.panel>h2 .mv{display:none}
 #tspanel>h2 .mv{display:none}
 dialog{border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:min(420px,90vw)}
 [hidden]{display:none!important}
@@ -196,7 +197,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v204</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v205</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -832,6 +833,7 @@ const nf=n=>Number(n).toLocaleString(undefined,{minimumFractionDigits:8,maximumF
 const safeUrl=u=>/^https?:\/\//i.test(u)?u:"";
 
 const TABS=[["live","Live Data"],["earnings","Earnings"],["blocks","Blocks"],["txs","Transactions"],["pools","Pools"],["addresses","All Addresses"],["network","Network"],["links","Links"],["notes","Notes"],["testing","Testing"],["backup","Backup"]];
+const COLSEC=["backup","pools","testing","earnings","live","chain","links","notes"]; // the only sections whose panels can be collapsed
 const SUBSEL={},SUBTABS=["blocks","addresses","network"];
 function layoutStick(){const r=document.documentElement.style,nv=document.querySelector("nav"),b=document.querySelector("main > section.on > .subtabs");r.setProperty("--navh",(nv?nv.offsetHeight:0)+"px");r.setProperty("--subh",(b?b.offsetHeight:0)+"px")}
 /* Table headers stay in view while the page scrolls: the real header is copied into a fixed strip under the other fixed bars */
@@ -1521,7 +1523,7 @@ function setupMove(){
   secs.forEach(sec=>{
     [...new Set([...secPanels(sec),...[$("minerspanel")].filter(x=>x&&sec.contains(x))])].forEach(p=>{const h=p.querySelector("h2");if(!h||h.querySelector(":scope > .ud"))return;p.dataset.k=h.textContent.trim();p.dataset.home=sec.id;
       h.style.display="flex";h.style.justifyContent="flex-start";h.style.gap="8px";h.style.alignItems="center";
-      const hk="panel:"+sec.id+"|"+p.dataset.k,off=p.id!=="tspanel"&&!["blocks","txs","addresses"].includes(sec.id)&&!!S.layout.hide[hk];p.dataset.hk=hk;
+      const hk="panel:"+sec.id+"|"+p.dataset.k,off=p.id!=="tspanel"&&COLSEC.includes(sec.id)&&!!S.layout.hide[hk];p.dataset.hk=hk;
       h.insertAdjacentHTML("afterbegin",`<span class="ud owner-only lay"><button class="ghost" data-m="-1" aria-label="Move section up">▲</button><button class="ghost" data-m="1" aria-label="Move section down">▼</button></span><span class="lay owner-only"><button class="ghost" data-ho="${esc(hk)}" title="Hide this section from other people" aria-label="Hide this section from other people" aria-pressed="${!!(S.layout.pubhide||{})[hk]}">${(S.layout.pubhide||{})[hk]?"\u{1F648}":"\u{1F441}"}</button></span><span class="lay owner-only"><select data-pt="${esc(hk)}" aria-label="Move this section to another tab" style="width:auto;max-width:150px;padding:2px 4px;font-size:.8rem">${moveOpts(sec)}</select></span><span class="mv"><button class="ghost" data-t="${esc(hk)}" aria-label="Show or hide section">${off?"▸":"▾"}</button></span>`);
       if(off)p.classList.add("collapsed");if((S.layout.pubhide||{})[hk])p.classList.add("pubhidden")})});
   // sections moved to another tab
