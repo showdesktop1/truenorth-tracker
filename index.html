@@ -197,7 +197,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v217</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v218</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><button type="button" id="nuresetbtn" hidden title="Throw away what this view saved and start again from what is published">Reset To Published</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -807,7 +807,7 @@ function migrate(){if(S.notesOrder!=="manual"){S.notes.reverse();S.notesOrder="m
 norm();
 const store={
   save(json,ok,bad){
-    const ev=["truenorth-addr-details-v1","truenorth-chain-txs-v1","truenorth-tx-cache-v1"];
+    const ev=["truenorth-addr-details-v1","truenorth-chain-txs-v1","truenorth-tx-cache-v1","truenorth-chain-addrs-v1","truenorth-p2p-v1","truenorth-pool-miners-v1","truenorth-pool-scan-v1","truenorth-before-sync-v1"];
     for(let i=0;i<=ev.length;i++){try{localStorage.setItem(KEY,json);ok();return}catch(e){if(i===ev.length){bad(e);return}try{localStorage.removeItem(ev[i])}catch(x){}}}}
 };
 function loadBest(){let a=null,b=null;if(NEWUSER)return null;
