@@ -198,7 +198,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v226</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v227</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><button type="button" id="nuresetbtn" hidden title="Throw away what this view saved and start again from what is published">Reset To Published</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -2778,7 +2778,8 @@ function ipAgg(){const o={};Object.entries(IPC.m).forEach(([h,outs])=>{if(!Array
     if(t!==undefined){if(r[2]===undefined||t<r[2]){r[2]=t;r[5]=id}if(r[3]===undefined||t>r[3]){r[3]=t;r[4]=id}}})});return o}
 /* only addresses that received NORTH from the pool: payouts from its main address and, for NorthP2Pool and IronPool, block rewards paid in a coinbase */
 function ptList(P){
-  const m=new Map(),D=P.p2p?P2P.data[P.name]:MN.data[P.addr];
+  /* The list is built only from the shared data, so everyone sees the same one. Addresses the owner collected by hand (Find Pool Addresses) stay in that tool and are not mixed in here. */
+  const m=new Map(),D=P.p2p?P2P.data[P.name]:null;
   if(D)Object.entries(D.m).forEach(([a,r])=>m.set(a,{a,n:r[0],total:r[1],first:r[2],last:r[3],tx:r[4],ftx:r[5]}));
   if(/ironpool/i.test(P.name||""))Object.entries(ipAgg()).forEach(([a,r])=>{const o=m.get(a);
     if(!o){m.set(a,{a,n:r[0],total:r[1],first:r[2],last:r[3],tx:r[4],ftx:r[5]});return}
