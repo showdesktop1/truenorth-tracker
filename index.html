@@ -198,7 +198,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v230</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v231</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><button type="button" id="nuresetbtn" hidden title="Throw away what this view saved and start again from what is published">Reset To Published</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -978,7 +978,7 @@ function valueOf(j,f){
   return v}
 function fmtVal(v,u){if(v===undefined)return "N/A";const s=typeof v==="number"?(u==="NORTH"?nf(v):/H\/s$/i.test(u)?fmtH2(v):(u==="%"?fmtH2(v):fmt(v,8))):typeof v==="object"?JSON.stringify(v):String(v);return s+(u?" "+u:"")}
 const addrTabs=a=>` <a href="#" data-blk="${esc(a)}" class="tabl" title="Show the blocks this address found" aria-label="Show the blocks this address found">\u{1F9F1}</a> <a href="#" data-txa="${esc(a)}" class="tabl" title="Show the transactions of this address" aria-label="Show the transactions of this address">\u{1F4E1}</a> <a href="${esc(safeUrl((S.scan&&S.scan.base||"https://tnexplore.com").replace(/\/+$/,"")+"/address/"+encodeURIComponent(a)))}" target="_blank" rel="noopener noreferrer" class="tabl" title="Open this address on tnexplore" aria-label="Open this address on tnexplore">\u{1F9ED}</a>`;
-const groupTag=a=>{const g=(S.agroups||[]).find(x=>x.addrs.includes(a)),n=[];if(g)n.push(g.name||"Group");(S.wgroups||[]).forEach(w=>{if((w.addrs||[]).includes(a)&&w.name&&!n.includes(w.name))n.push(w.name)});if(!n.length)return"";return` <small style="color:var(--muted)"${g&&g.note?` class="tipt" tabindex="0" data-tip="${esc(g.note)}"`:""}>(${esc(n.join(", "))})</small>`};
+const groupTag=a=>{const gs=(S.agroups||[]).filter(x=>x.addrs.includes(a)),g=gs.find(x=>x.note)||gs[0],n=[];gs.forEach(x=>n.push(x.name||"Group"));(S.wgroups||[]).forEach(w=>{if((w.addrs||[]).includes(a)&&w.name&&!n.includes(w.name))n.push(w.name)});if(!n.length)return"";return` <small style="color:var(--muted)"${g&&g.note?` class="tipt" tabindex="0" data-tip="${esc(g.note)}"`:""}>(${esc(n.join(", "))})</small>`};
 function addrLink(a,o){
   if(a.length<=16)return esc(a);
   return `<a href="#" data-aipop="${esc(a)}" title="${esc(a)}. Click for details" style="color:var(--accent)">${esc(a.slice(0,7)+"..."+a.slice(-6))}</a>`+(o&&o.br?"<br>":"")+addrTabs(a)+(o&&o.plain?"":nickTag(a)+(o&&o.nogroup?"":groupTag(a)))}
@@ -3142,7 +3142,7 @@ function arRender(){
     return `<tr><td class="n">${r.h?xlink(base+"/block-height/"+r.h,fmt(r.h,0)):"–"}</td><td>${esc(fmtTsS(r.t*1000))}</td><td><small>${xlink(base+"/tx/"+r.id,r.id.length>12?r.id.slice(0,12)+"…":r.id)}</small></td><td style="text-align:center">${fmt(r.r.length,0)}</td><td class="n">${fmt(tot,2)}</td><td>${arPaidTo(r.r,r.id,q)}</td></tr>`}).join("")}</tbody></table></div>${pgr}`:'<p class="empty">No payments match.</p>'}
 /* ---- Testing: every pool in one section, a button for each ---- */
 const TS={sel:"",sub:"info",subs:{}};
-const tsSubs=k=>k==="IronPool"||k==="AriaPool"||k==="Polarka"||k==="Miners Haven"||k==="Miners Haven Solo"?(k==="IronPool"||k==="AriaPool"||k==="Polarka"?ipOrder():ipOrder().filter(x=>x!=="funding")):k==="NorthP2Pool"?ipOrder().filter(x=>x!=="pays"&&x!=="funding"):ipOrder().filter(x=>x==="info"||x==="pool");
+const tsSubs=k=>k==="IronPool"||k==="AriaPool"||k==="Polarka"||k==="Miners Haven"||k==="Miners Haven Solo"?(k==="IronPool"||k==="AriaPool"||k==="Polarka"||k==="Miners Haven"?ipOrder():ipOrder().filter(x=>x!=="funding")):k==="NorthP2Pool"?ipOrder().filter(x=>x!=="pays"&&x!=="funding"):ipOrder().filter(x=>x==="info"||x==="pool");
 const mhSolo=()=>{try{return PSTAT.minershaven.solo||null}catch(e){return null}};
 const tsKeys=()=>{const ks=ptPools().map(P=>mnPoolName(P.name));const o=(S.layout.tsorder||[]).filter(k=>ks.includes(k)),r=o.slice();ks.forEach(k=>{if(!r.includes(k))r.push(k)});return r};
 const tsHolds=()=>{const pn=$("ironpanel");return!!(pn&&pn.parentElement&&pn.parentElement.id==="tscontent")};
@@ -3432,7 +3432,7 @@ $("aasadd").onclick=()=>{
   const v=$("aasgrp").value,nm=$("aasname").value.trim(),m=$("aasmsg");m.style.color="var(--danger)";
   if(!AA.sel.size)return;if(!v){m.textContent="Choose a group first";return}
   if(v==="_new"&&!nm){m.textContent="Give the group a name";return}
-  const list=[...AA.sel];S.agroups.forEach(g=>{g.addrs=g.addrs.filter(x=>!AA.sel.has(x))});
+  const list=[...AA.sel];
   let g=v==="_new"?null:S.agroups.find(x=>String(x.id)===v);
   if(!g){g={id:String(uid()),name:nm,note:"",x:"",addrs:[],c:false};S.agroups.push(g)}
   list.forEach(a=>{if(!g.addrs.includes(a))g.addrs.push(a)});
@@ -3522,7 +3522,8 @@ async function aiPop(a){
   aiClose();const base=explorerBase();
   const lab=S.addresses.find(w=>w.addr===a&&w.label);
   const ST={nick:S.nicks[a]||(lab&&lab.label)||"",note:(S.nnotes&&S.nnotes[a])||"",x:(S.xnotes&&S.xnotes[a])||""};
-  const gOpts=()=>{const c=(S.agroups||[]).find(g=>g.addrs.includes(a));return'<option value="">No Group</option>'+(S.agroups||[]).map(g=>`<option value="${esc(g.id)}"${c===g?" selected":""}>${esc(g.name||"Group")}</option>`).join("")+'<option value="_new">New Group...</option>'};
+  const gOpts=()=>{const c=(S.agroups||[]).find(g=>g.addrs.includes(a));return'<option value="">No Group Selected</option>'+(S.agroups||[]).map(g=>`<option value="${esc(g.id)}"${c===g?" selected":""}>${esc(g.name||"Group")}</option>`).join("")+'<option value="_new">New Group...</option>'};
+  const gChecks=()=>(S.agroups||[]).length?(S.agroups||[]).map(g=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0 14px 4px 0;font-weight:normal"><input type="checkbox" data-aigm="${esc(g.id)}"${g.addrs.includes(a)?" checked":""}> ${esc(g.name||"Group")}</label>`).join(""):'<small style="color:var(--muted)">No groups yet. Choose New Group below to make one.</small>';
   const wrap=document.createElement("div");wrap.id="aipop";wrap.setAttribute("role","dialog");wrap.setAttribute("aria-modal","true");
   wrap.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:2000;padding:12px";
   const card=document.createElement("div");card.style.cssText="background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:16px;width:min(740px,96vw);max-height:92vh;overflow:auto";
@@ -3531,7 +3532,8 @@ async function aiPop(a){
     <div style="display:flex;gap:10px;flex-wrap:wrap"><label style="flex:1;min-width:200px;margin:0">Nickname<input id="aiNick" maxlength="40" autocomplete="off" value="${esc(ST.nick)}"></label><label style="flex:2;min-width:240px;margin:0">Hover Note<input id="aiNote" maxlength="300" autocomplete="off" placeholder="Shown when you hover over the nickname" value="${esc(ST.note)}"></label></div>
     <div id="aiInfo" style="margin-top:10px"></div>
     <label style="margin-top:10px;display:block">Extra Notes<div class="rted" id="aiX" contenteditable="true" style="min-height:130px"></div></label>
-    <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><label style="margin:0">Address Group<select id="aiG">${gOpts()}</select></label>
+    <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><div style="margin:0"><b>Address Groups</b><div id="aiGM" style="margin-top:4px">${gChecks()}</div><small style="color:var(--muted)">Tick every group this address belongs to.</small></div>
+    <label style="margin:10px 0 0">Edit Group Details<select id="aiG">${gOpts()}</select></label>
     <div id="aiGF" hidden style="margin-top:8px"><div style="display:flex;gap:10px;flex-wrap:wrap"><label style="flex:1;min-width:200px;margin:0">Group Name<input id="aiGn" maxlength="40" autocomplete="off"></label><label style="flex:2;min-width:240px;margin:0">Group Hover Note<input id="aiGh" maxlength="300" autocomplete="off" placeholder="Shown when you hover over the group name"></label></div>
     <label style="margin-top:8px;display:block">Group Extra Notes<div class="rted" id="aiGx" contenteditable="true"></div></label></div></div>
     <div style="margin-top:8px;display:flex;gap:10px;align-items:center"><button class="btn" type="button" id="aiSave">Save</button><small id="aiMsg"></small></div>`;
@@ -3558,10 +3560,11 @@ async function aiPop(a){
   card.querySelector("#aiSave").onclick=()=>{
     const nv=ST.nick.trim(),nt=ST.note.trim(),x=ST.x.trim(),gv=gsel.value,gm=card.querySelector("#aiMsg");
     if(gv&&!gn.value.trim()){gm.textContent="Give the group a name";gm.style.color="var(--danger)";return}
-    S.agroups.forEach(g=>{g.addrs=g.addrs.filter(y=>y!==a)});
-    if(gv){let g=gv==="_new"?null:S.agroups.find(y=>String(y.id)===gv);if(!g){g={id:String(uid()),name:"",note:"",x:"",addrs:[],c:false};S.agroups.push(g)}
-      g.name=gn.value.trim();g.note=gh.value.trim();g.x=rtGet(gx);g.addrs.push(a)}
-    gsel.innerHTML=gOpts();gfill();
+    card.querySelectorAll("[data-aigm]").forEach(cb=>{const g=S.agroups.find(y=>String(y.id)===cb.dataset.aigm);if(!g)return;const has=g.addrs.includes(a);if(cb.checked&&!has)g.addrs.push(a);else if(!cb.checked&&has)g.addrs=g.addrs.filter(y=>y!==a)});
+    if(gv){let g=gv==="_new"?null:S.agroups.find(y=>String(y.id)===gv);if(!g){g={id:String(uid()),name:"",note:"",x:"",addrs:[],c:false};S.agroups.push(g);g.addrs.push(a)}
+      g.name=gn.value.trim();g.note=gh.value.trim();g.x=rtGet(gx)}
+    const keep=gv==="_new"?String(S.agroups[S.agroups.length-1].id):gv;
+    gsel.innerHTML=gOpts();gsel.value=[...gsel.options].some(o=>o.value===keep)?keep:gsel.value;gfill();card.querySelector("#aiGM").innerHTML=gChecks();
     if(nv){S.nicks[a]=nv;S.addresses.forEach(w=>{if(w.addr===a)w.label=nv})}else{delete S.nicks[a];S.addresses.forEach(w=>{if(w.addr===a)w.label=""})}
     if(nt)S.nnotes[a]=nt;else delete S.nnotes[a];
     if(x)S.xnotes[a]=x;else delete S.xnotes[a];
