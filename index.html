@@ -75,7 +75,7 @@ tfoot td{font-weight:600;border-top:2px solid var(--line)}
 .gname{font:inherit;font-weight:650;background:none;border:1px solid transparent;border-radius:6px;padding:3px 6px;width:auto;min-width:12ch;max-width:100%}
 .gname:hover,.gname:focus{border-color:var(--line);background:var(--bg)}
 .ok{color:var(--accent)}.bad{color:var(--danger)}
-#nttop .scroll tr>:first-child{min-width:36px;width:36px;max-width:36px}#nttop .stk2{position:sticky;left:36px;z-index:1;background:var(--surface);box-shadow:inset -1px 0 0 var(--line)}#nttop .nc{cursor:pointer;user-select:none;white-space:nowrap}
+#nttop .scroll tr>:first-child,#ngtop .scroll tr>:first-child{min-width:36px;width:36px;max-width:36px}#nttop .stk2,#ngtop .stk2{position:sticky;left:36px;z-index:1;background:var(--surface);box-shadow:inset -1px 0 0 var(--line)}#nttop .nc,#ngtop .nc{cursor:pointer;user-select:none;white-space:nowrap}
 .scroll thead tr:first-child th:first-child,.scroll tbody td:first-child,.scroll tfoot td:first-child{position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:inset -1px 0 0 var(--line),inset 1px 0 0 var(--line)}
 .scroll thead tr:first-child th:first-child{z-index:2}
 .scroll th,th,th.n,th.grp{text-align:center}
@@ -198,7 +198,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v220</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v221</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><button type="button" id="nuresetbtn" hidden title="Throw away what this view saved and start again from what is published">Reset To Published</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -389,6 +389,11 @@ dialog .row button{flex:1}
     <h2>Recent Blocks</h2>
     <div class="row" style="margin:0 0 8px"><button class="ghost" type="button" id="netrb-refresh">Refresh</button></div>
     <div id="nttop"></div>
+  </div>
+  <div class="panel">
+    <h2>Recent Growth</h2>
+    <div class="row" style="margin:0 0 8px"><button class="ghost" type="button" id="netrg-refresh">Refresh</button></div>
+    <div id="ngtop"></div>
   </div>
 </section>
 
@@ -3996,6 +4001,7 @@ function netCalc(){
     out[w]={n:sel.length,by,pool,byH,poolH,ob:Object.values(by).reduce((a,b)=>a+b,0),oh:Object.values(byH).reduce((a,b)=>a+b,0),h0:sel.length?sel[0].h:null,span:sel.length>1?el/(sel.length-1):NaN,hr:ok?hs*(sel.length-1)/have/el:undefined,el,ok,dif:have?hs/K/have:undefined}});
   return out}
 function netRender(){
+  try{ngRender()}catch(e){}
   const el=$("nhbody"),tp=$("nttop");if(!el||!tp)return;
   if(!NET.rows){const m=`<p class="empty">${NET.err?esc(NET.err):"Loading…"}</p>`;el.innerHTML=m;tp.innerHTML=m;return}
   const C=netCalc(),W=Object.keys(NETW),WA=Object.keys(NETA),pc=(b,t)=>t?(b/t*100).toFixed(1)+"%":"–";
@@ -4018,6 +4024,33 @@ function netRender(){
     <div class="scroll"><table class="dense"><thead><tr><th rowspan="2" class="n">#</th><th rowspan="2" class="stk2">Address</th><th rowspan="2" class="n">Current Balance</th>${WA.map(w=>nh[w]?`<th rowspan="2" class="n nc" data-netcol="${w}" title="Click to show this period">▸ ${NETL[w]}<br><small>Blocks</small></th>`:`<th colspan="3" class="n nc" data-netcol="${w}" title="Click to hide this period">▾ ${NETL[w]}</th>`).join("")}</tr><tr>${WA.filter(w=>!nh[w]).map(()=>`<th class="n">${HR}</th><th class="n">${BL}</th><th class="n">~ Balance<br>Growth</th>`).join("")}</tr></thead><tbody>${trs||'<tr><td colspan="${3+WA.reduce((n,w)=>n+(nh[w]?1:3),0)}" class="empty">No blocks found by single addresses in this time.</td></tr>'}</tbody></table></div>
     <p><small>Only blocks found straight to an address that is not a known pool are counted.<br>Each address's hash rate is the difficulty of the blocks it found × 2³² divided by the time covered.<br>± is the usual luck error, which is large when an address found only a few blocks.<br>~ Balance Growth is the blocks found × the block reward (${fmt(rw,0)}).</small></p>`}
 function netShow(){if(!NET.busy&&(!NET.rows||Date.now()-NET.at>120000))netLoad();}
+/* Recent Growth: how much each address's balance grew in each period, counting everything it received minus everything it sent (so pool payouts count too). Read straight from the shared chain data. */
+const NG={rank:"24h",key:"",g:null};
+function ngCalc(){
+  const key=CH.tip+"|"+CH.txs.length+"|"+Math.floor(Date.now()/60000);if(NG.key===key&&NG.g)return NG.g;
+  const ws=Object.keys(NETA),now=Date.now(),st=ws.map(w=>now-NETA[w]),n=ws.length,g=new Map();
+  for(const t of CH.txs){const tm=t[1]*1000;let k=0;for(;k<n;k++)if(tm>=st[k])break;if(k>=n)continue;
+    const add=(ai,v)=>{if(ai<0)return;let a=g.get(ai);if(!a)g.set(ai,a=new Float64Array(n));for(let j=k;j<n;j++)if(tm>=st[j])a[j]+=v};
+    t[5].forEach(o=>add(o[0],o[1]));t[4].forEach(o=>add(o[0],-o[1]))}
+  NG.key=key;NG.g=g;return g}
+function ngRender(){
+  const el=$("ngtop");if(!el)return;
+  if(!CH||!CHI){el.innerHTML='<p class="empty">Loading…</p>';return}
+  const ws=Object.keys(NETA),g=ngCalc(),nh=(S.layout&&S.layout.nghide)||{},rk=NETA[NG.rank]!==undefined?NG.rank:"24h",ri=ws.indexOf(rk),oi=ws.indexOf(rk==="life"?"365d":"life");
+  const known=new Set((S.pools||[]).map(p=>p.addr).filter(Boolean)),A=CH.addrs,rows=[];
+  g.forEach((a,ai)=>{if(a[ri]>0&&!known.has(A[ai]))rows.push([ai,a])});
+  rows.sort((x,y)=>y[1][ri]-x[1][ri]||y[1][oi]-x[1][oi]);
+  const top=rows.slice(0,10),b8=1e8;
+  const trs=top.map(([ai,a],i)=>{const bal=(CHI.recv[ai]-CHI.sent[ai])/b8;
+    return`<tr><td class="n">${i+1}</td><td class="stk2"><small>${addrLink(A[ai])}</small></td><td class="n">${esc(nf(bal))}</td>${ws.map((w,j)=>{const v=a[j]/b8;
+      if(nh[w])return`<td class="n">${v?(v>0?"+":"")+fmt(v,0):"–"}</td>`;
+      const b0=bal-v,p=v&&b0>0?(v/b0*100):null;
+      return`<td class="n">${v?(v>0?"+":"")+fmt(v,0):"–"}</td><td class="n">${p===null?"–":(p>=1000?fmt(p,0):p.toFixed(1))+"%"}</td>`}).join("")}</tr>`}).join("");
+  el.innerHTML=`<h3 style="margin:0 0 4px">Top 10 Addresses By Growth</h3><div class="row" style="margin:0 0 6px"><span>Ranked by balance growth in the last</span>${ws.map(w=>`<button type="button" class="${w===rk?"btn":"ghost"}" data-ngrank="${w}">${NETL[w]}</button>`).join("")}</div>
+    <div class="scroll"><table class="dense"><thead><tr><th rowspan="2" class="n">#</th><th rowspan="2" class="stk2">Address</th><th rowspan="2" class="n">Current Balance</th>${ws.map(w=>nh[w]?`<th rowspan="2" class="n nc" data-ngcol="${w}" title="Click to show this period">▸ ${NETL[w]}<br><small>Growth</small></th>`:`<th colspan="2" class="n nc" data-ngcol="${w}" title="Click to hide this period">▾ ${NETL[w]}</th>`).join("")}</tr><tr>${ws.filter(w=>!nh[w]).map(()=>`<th class="n">Balance<br>Growth</th><th class="n">Growth<br>(%)</th>`).join("")}</tr></thead><tbody>${trs||`<tr><td colspan="${3+ws.reduce((n,w)=>n+(nh[w]?1:2),0)}" class="empty">No address grew in this time.</td></tr>`}</tbody></table></div>
+    <p><small>Balance Growth is everything the address received in the period minus everything it sent, so pool payouts count as well as blocks found straight to it.<br>Growth (%) is the growth compared with the balance the address had at the start of the period (blank if it started with nothing).<br>Known pool addresses are left out, because they only pass coins on.<br>Counted from the shared chain data up to block ${fmt(CH.tip,0)}.</small></p>`}
+$("ngtop").addEventListener("click",e=>{const b=e.target.closest("[data-ngrank]");if(b){NG.rank=b.dataset.ngrank;ngRender();return}const c=e.target.closest("[data-ngcol]");if(c){S.layout.nghide=S.layout.nghide||{};const w=c.dataset.ngcol;if(S.layout.nghide[w])delete S.layout.nghide[w];else S.layout.nghide[w]=1;save();ngRender()}});
+$("netrg-refresh").onclick=()=>{NG.g=null;netLoad()};
 $("nethr-refresh").onclick=()=>netLoad();$("netrb-refresh").onclick=()=>netLoad();
 $("nttop").addEventListener("click",e=>{const b=e.target.closest("[data-netrank]");if(b){NET.rank=b.dataset.netrank;netRender();return}const c=e.target.closest("[data-netcol]");if(c){S.layout.nethide=S.layout.nethide||{};const w=c.dataset.netcol;if(S.layout.nethide[w])delete S.layout.nethide[w];else S.layout.nethide[w]=1;save();netRender()}});
 /* ---- My Rigs: machines sorted into address groups ---- */
