@@ -198,7 +198,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v227</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v228</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><button type="button" id="nuresetbtn" hidden title="Throw away what this view saved and start again from what is published">Reset To Published</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -1679,15 +1679,15 @@ function analyzePool(ch,pool){
   const pi=ch.addrs.indexOf(pool),A={},fee=new Set();if(pi<0)return{A,fee,found:false};
   const pay=ch.txs.filter(t=>!t[3]&&t[4].some(x=>x[0]===pi)),fund=new Set();
   pay.forEach(t=>t[4].forEach(x=>{if(x[0]!==pi&&x[0]>=0){fund.add(x[0]);fee.add(ch.addrs[x[0]])}}));
-  for(const[,time,,,ins,outs]of pay){
+  for(const[,time,txid,,ins,outs]of pay){
     const inT=ins.reduce((t,x)=>t+x[1],0),outT=outs.reduce((t,x)=>t+x[1],0),fe=inT-outT;
     const other=ins.filter(x=>x[0]!==pi).reduce((t,x)=>t+x[1],0),change=other?other-fe:null;
     const inSet=new Set(ins.map(x=>x[0]));
     for(const[i,v]of outs){
       if(i<0||inSet.has(i)||fund.has(i))continue;
       if(change!==null&&Math.abs(v-change)<=2){fee.add(ch.addrs[i]);continue}
-      const a=ch.addrs[i],r=A[a]||(A[a]={n:0,tm:0,first:time,last:time});
-      r.n++;r.tm+=v;r.first=Math.min(r.first,time);r.last=Math.max(r.last,time)}}
+      const a=ch.addrs[i],r=A[a]||(A[a]={n:0,tm:0,first:time,last:time,ftx:txid,tx:txid});
+      r.n++;r.tm+=v;if(time<r.first){r.first=time;r.ftx=txid}if(time>=r.last){r.last=time;r.tx=txid}}}
   Object.values(A).forEach(r=>{r.total=r.tm/1e8;delete r.tm});
   return{A,fee,found:true}}
 function poolPayees(ch,pool){return analyzePool(ch,pool).A}
@@ -2776,16 +2776,40 @@ const ptCell=(a,pool,br)=>`<div style="display:flex;align-items:center;justify-c
 function ipAgg(){const o={};Object.entries(IPC.m).forEach(([h,outs])=>{if(!Array.isArray(outs)||notIronTag(Number(h)))return;const i=IPC.i[h],t=i?i[1]*1000:undefined,id=i?i[0]:undefined;
   outs.forEach(([a,v])=>{const r=o[a]||(o[a]=[0,0,undefined,undefined,undefined,undefined]);r[0]++;r[1]=r8(r[1]+v);
     if(t!==undefined){if(r[2]===undefined||t<r[2]){r[2]=t;r[5]=id}if(r[3]===undefined||t>r[3]){r[3]=t;r[4]=id}}})});return o}
-/* only addresses that received NORTH from the pool: payouts from its main address and, for NorthP2Pool and IronPool, block rewards paid in a coinbase */
+/* The miners of every pool, worked out from the shared chain data so everyone sees the same list.
+   A miner is an address the pool paid: from the pool's main address (the older share payouts) or straight in a block reward (the newer block system).
+   Left out: the pool's own addresses, addresses that only fund the pool or take its change, and the pool's fee wallet (the address that takes the same small cut of every block reward). */
+const PM={key:"",m:new Map()};
+function pmPoolOf(tag){
+  const t=String(tag||"").toLowerCase();if(!t)return"";
+  for(const p of S.p2pPools||[]){if([p.name,p.tag,...(p.aliases||[])].some(x=>x&&t.includes(String(x).toLowerCase())))return p.name}
+  for(const p of S.pools||[]){if(p.name&&t.includes(String(p.name).toLowerCase()))return p.name}
+  return t.includes("p2pool")?"NorthP2Pool":""}
+function pmBuild(){
+  if(!CH||!CH.txs||!CHT)return PM.m;
+  const top=Math.min(CH.tip-6,CHT.tip),key=[CH.tip,CH.txs.length,CHT.tip,(S.pools||[]).map(p=>p.name+"|"+p.addr).join(),(S.p2pPools||[]).map(p=>p.name+"|"+p.tag+"|"+(p.aliases||[]).join()).join()].join(";");
+  if(PM.key===key)return PM.m;
+  const A=CH.addrs,blocks={};
+  for(const t of CH.txs){if(!t[3]||t[0]>top)continue;const pn=pmPoolOf(CHT.tags[t[0]]);if(!pn)continue;
+    const outs=t[5].filter(v=>v[0]>=0&&v[1]>0);if(!outs.length)continue;
+    (blocks[pn]||(blocks[pn]=[])).push({t:t[1],id:t[2],outs:outs.map(v=>[A[v[0]],v[1]]),tot:outs.reduce((x,v)=>x+v[1],0)})}
+  const poolAddrs=new Set((S.pools||[]).map(p=>p.addr).filter(Boolean)),m=new Map();
+  const names=new Set([...(S.pools||[]).map(p=>p.name),...(S.p2pPools||[]).map(p=>p.name),...Object.keys(blocks)].filter(Boolean));
+  names.forEach(name=>{
+    const P=(S.pools||[]).find(p=>p.name===name),rows=new Map(),bl=blocks[name]||[],skip=new Set(poolAddrs);
+    // the fee wallet: an address that takes the same share of the reward in at least half of the pool's blocks
+    const cnt={};bl.forEach(b=>{if(b.outs.length<2)return;b.outs.forEach(([a,v])=>{const k=a+"|"+Math.round(v/b.tot*1000);cnt[k]=(cnt[k]||0)+1})});
+    Object.entries(cnt).forEach(([k,c])=>{if(c>=Math.max(5,bl.length*0.5))skip.add(k.slice(0,k.indexOf("|")))});
+    if(P&&P.addr){const r=analyzePool(CH,P.addr);r.fee.forEach(a=>skip.add(a));
+      Object.entries(r.A).forEach(([a,x])=>{if(skip.has(a))return;rows.set(a,{a,n:x.n,total:x.total,first:x.first*1000,last:x.last*1000,tx:x.tx,ftx:x.ftx})})}
+    bl.forEach(b=>{if(!(P&&P.addr)&&b.outs.length<2)return;b.outs.forEach(([a,v])=>{if(skip.has(a))return;const o=rows.get(a);const tm=b.t*1000,val=v/1e8;
+      if(!o){rows.set(a,{a,n:1,total:r8(val),first:tm,last:tm,tx:b.id,ftx:b.id});return}
+      o.n++;o.total=r8(o.total+val);if(tm<o.first){o.first=tm;o.ftx=b.id}if(tm>=o.last){o.last=tm;o.tx=b.id}})});
+    m.set(name,[...rows.values()])});
+  PM.key=key;PM.m=m;return m}
 function ptList(P){
-  /* The list is built only from the shared data, so everyone sees the same one. Addresses the owner collected by hand (Find Pool Addresses) stay in that tool and are not mixed in here. */
-  const m=new Map(),D=P.p2p?P2P.data[P.name]:null;
-  if(D)Object.entries(D.m).forEach(([a,r])=>m.set(a,{a,n:r[0],total:r[1],first:r[2],last:r[3],tx:r[4],ftx:r[5]}));
-  if(/ironpool/i.test(P.name||""))Object.entries(ipAgg()).forEach(([a,r])=>{const o=m.get(a);
-    if(!o){m.set(a,{a,n:r[0],total:r[1],first:r[2],last:r[3],tx:r[4],ftx:r[5]});return}
-    o.n+=r[0];o.total=r8(o.total+r[1]);if(r[2]!==undefined&&(o.first===undefined||r[2]<o.first)){o.first=r[2];o.ftx=r[5]}if(r[3]!==undefined&&(o.last===undefined||r[3]>o.last)){o.last=r[3];o.tx=r[4]}});
-  if(P.addr)m.delete(P.addr);
-  return[...m.values()].sort((x,y)=>(y.total-x.total)||x.a.localeCompare(y.a))}
+  const l=(pmBuild().get(P.name)||[]).filter(r=>!P.addr||r.a!==P.addr);
+  return l.slice().sort((x,y)=>(y.total-x.total)||x.a.localeCompare(y.a))}
 /* Add a pool by hand, or from a reward tag the chain scan has not matched to a pool yet (owner only). */
 function npScan(){
   if(!CHT||!CHT.tags)return null;
