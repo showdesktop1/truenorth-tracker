@@ -198,7 +198,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v225</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v226</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><button type="button" id="nuresetbtn" hidden title="Throw away what this view saved and start again from what is published">Reset To Published</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -2385,8 +2385,8 @@ async function blRun(){
 const BLP2={req:new Set(),fail:new Set(),need:[]},BLS={req:new Set(),need:[]};
 /* IronPool blocks whose reward is paid straight from the coinbase show like NorthP2Pool blocks */
 const IPC={m:{},i:{},req:new Set(),fail:new Set(),need:[],t:0,busy:false,at:0};
-idb({k:"ipci"}).then(x=>{if(x)Object.assign(IPC.i,x)}).catch(()=>{});
-idb({k:"ipc"}).then(x=>{if(x)Object.keys(x).forEach(h=>{if(IPC.m[h]===undefined)IPC.m[h]=x[h]})}).catch(()=>{});
+IPC.ld=[idb({k:"ipci"}).then(x=>{if(x)Object.assign(IPC.i,x)}).catch(()=>{}),
+idb({k:"ipc"}).then(x=>{if(x)Object.keys(x).forEach(h=>{if(IPC.m[h]===undefined)IPC.m[h]=x[h]})}).catch(()=>{})];
 const blIron=r=>r.type==="ironpool"||(r.type!=="address"&&String(r.who||"").toLowerCase()==="ironpool");
 const ipOutsOf=r=>blIron(r)&&Array.isArray(IPC.m[r.h])&&IPC.m[r.h].length?IPC.m[r.h]:null;
 const ipDirect=outs=>{const pm=(poolInfo("IronPool")||{}).addr;return outs.length>1||(outs.length===1&&!!pm&&outs[0][0]!==pm)};
@@ -3231,6 +3231,14 @@ $("ironpanel").addEventListener("click",e=>{const sb=e.target.closest("[data-ips
 /* ---- All Addresses and the address pop-up ---- */
 const AAD={},AA={page:1,busy:false,stop:false,req:new Set(),sel:new Set(),pageRows:[]};
 let chainWait=true,chainDone,chainReady=new Promise(r=>chainDone=r);
+/* The coinbase payouts kept in this browser were read from the explorer. If a block was replaced afterwards (two miners found the same height), what was kept belongs to the block that lost. Check every kept block against the chain data and drop the ones that differ, so they are read again. */
+function ipcPurge(){try{if(!CH||!CH.txs)return 0;let bad=0;
+  CH.txs.forEach(t=>{if(!t[3])return;const h=t[0],o=IPC.m[h];if(o===undefined)return;
+    const have=new Set(t[5].filter(v=>v[0]>=0&&v[1]>0).map(v=>CH.addrs[v[0]])),i=IPC.i[h];
+    const wrong=i&&i[0]!==t[2]?true:Array.isArray(o)&&(o.length!==have.size||o.some(x=>!have.has(x[0])));
+    if(wrong){delete IPC.m[h];delete IPC.i[h];IPC.fail.delete(h);bad++}});
+  if(bad){idb({w:1,k:"ipc",v:IPC.m}).catch(()=>{});idb({w:1,k:"ipci",v:IPC.i}).catch(()=>{});try{renderPoolsTab()}catch(e){}}return bad}catch(e){return 0}}
+Promise.all([chainReady,...IPC.ld]).then(ipcPurge);
 /* The pool's block and payment history, kept as shared files by the update job so no visitor has to read hundreds of its pages */
 let PSITE=null,WAL=null;
 async function getWallets(){
