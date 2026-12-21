@@ -198,7 +198,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v232</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v233</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><button type="button" id="nuresetbtn" hidden title="Throw away what this view saved and start again from what is published">Reset To Published</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -4122,60 +4122,88 @@ function ngRender(){
 $("ngtop").addEventListener("click",e=>{const b=e.target.closest("[data-ngrank]");if(b){NG.rank=b.dataset.ngrank;NG.page=1;ngRender();return}const c=e.target.closest("[data-ngcol]");if(c){S.layout.nghide=S.layout.nghide||{};const w=c.dataset.ngcol;if(S.layout.nghide[w])delete S.layout.nghide[w];else S.layout.nghide[w]=1;save();ngRender()}});
 $("netrg-refresh").onclick=()=>{NG.g=null;netLoad()};
 
-/* Linked Addresses: addresses that were spent together in one transaction must belong to the same owner (one wallet signed for all of them), so they are grouped.
-   This is certain linking only. Addresses that merely received coins from, or sent coins to, a group are not added. */
-const LK={key:"",c:null,sel:null,q:"",pg:1,mpg:1,s:{k:"bal",d:-1},ms:{k:"",d:0}};
+/* Linked Addresses.
+   Certain: addresses that were spent together in one transaction must belong to the same owner (one wallet signed for all of them).
+   Less certain: also follows two habits that usually, but not always, mean the same owner: a transaction that sends one address's coins whole to one other address (a self transfer), and the new address that takes the change of a two-output transaction.
+   An address with a lot of traffic (a pool, an exchange) is never used to join groups this way, and two large groups are never merged by a less certain link. */
+const LK={key:"",d:null,mode:"cert",sel:null,q:"",pg:1,mpg:1,s:{k:"bal",d:-1},ms:{k:"",d:0}};
 function lkBuild(){
   if(!CH||!CHI)return null;
-  const key=CH.tip+"|"+CH.txs.length+"|"+(S.pools||[]).map(p=>p.addr).join();if(LK.key===key&&LK.c)return LK.c;
+  const key=CH.tip+"|"+CH.txs.length+"|"+(S.pools||[]).map(p=>p.addr).join();if(LK.key===key&&LK.d)return LK.d;
   const n=CH.addrs.length,par=new Int32Array(n);for(let i=0;i<n;i++)par[i]=i;
   const f=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x};
   for(const t of CH.txs){if(t[3])continue;let first=-1;for(const v of t[4]){const a=v[0];if(a<0)continue;if(first<0){first=a;continue}const x=f(first),y=f(a);if(x!==y)par[x]=y}}
-  const g=new Map();for(let i=0;i<n;i++){const r=f(i);let l=g.get(r);if(!l)g.set(r,l=[]);l.push(i)}
-  const pools=new Map((S.pools||[]).filter(p=>p.addr).map(p=>[p.addr,p.name])),out=[];
-  g.forEach((mem,root)=>{if(mem.length<2)return;let bal=0;const seen=new Set();let first,last,name="";
+  const pools=new Map((S.pools||[]).filter(p=>p.addr).map(p=>[p.addr,p.name]));
+  const mk=(root,mem,par2f)=>{let bal=0;const seen=new Set();let first,last,name="";
     mem.forEach(i=>{bal+=CHI.recv[i]-CHI.sent[i];(CHI.atx[i]||[]).forEach(p=>seen.add(p));const a=CH.addrs[i];if(!name&&pools.has(a))name=pools.get(a)});
     seen.forEach(p=>{const x=CH.txs[p][1]*1000;if(first===undefined||x<first)first=x;if(last===undefined||x>last)last=x});
-    out.push({root,mem,bal:bal/1e8,n:seen.size,first,last,name,size:mem.length})});
-  LK.key=key;LK.c=out;return out}
+    return{root,mem,bal:bal/1e8,n:seen.size,first,last,name,size:mem.length}};
+  // certain groups
+  const g=new Map();for(let i=0;i<n;i++){const r=f(i);let l=g.get(r);if(!l)g.set(r,l=[]);l.push(i)}
+  const cert=[];g.forEach((mem,root)=>{if(mem.length>1)cert.push(mk(root,mem))});
+  const csize=new Int32Array(n);g.forEach(mem=>{mem.forEach(i=>{csize[i]=mem.length})});
+  // less certain: start from the certain groups and add the two habits
+  const p2=Int32Array.from(par),f2=x=>{while(p2[x]!==x){p2[x]=p2[p2[x]];x=p2[x]}return x},sz=Int32Array.from(csize);
+  const hub=x=>(CHI.atx[x]||[]).length>200||pools.has(CH.addrs[x]);
+  const why=new Map(),edges=[];let skipped=0;
+  const edge=(a,b,w)=>{if(a===b||hub(a)||hub(b))return;const ra=f2(a),rb=f2(b);if(ra===rb)return;
+    if(sz[ra]>=50&&sz[rb]>=50){skipped++;return}
+    if(sz[rb]===1&&!why.has(b))why.set(b,w);else if(sz[ra]===1&&!why.has(a))why.set(a,w);
+    p2[ra]=rb;sz[rb]+=sz[ra];edges.push([a,w])};
+  for(let p=0;p<CH.txs.length;p++){const t=CH.txs[p];if(t[3])continue;
+    const ins=[...new Set(t[4].filter(v=>v[0]>=0).map(v=>v[0]))];if(!ins.length)continue;
+    const outs=[...new Set(t[5].filter(v=>v[0]>=0&&v[1]>0).map(v=>v[0]))];
+    if(ins.length===1&&outs.length===1&&t[5].length===1){edge(ins[0],outs[0],"Self Transfer");continue}
+    if(outs.length===2&&t[5].filter(v=>v[0]>=0&&v[1]>0).length===2&&!outs.some(o=>ins.includes(o))){
+      const fr=outs.map(o=>(CHI.atx[o]||[])[0]===p);
+      if(fr[0]!==fr[1])edge(ins[0],fr[0]?outs[0]:outs[1],"Change")}}
+  const g2=new Map();for(let i=0;i<n;i++){const r=f2(i);let l=g2.get(r);if(!l)g2.set(r,l=[]);l.push(i)}
+  const ecount=new Map();edges.forEach(([a])=>{const r=f2(a);ecount.set(r,(ecount.get(r)||0)+1)});
+  const less=[];g2.forEach((mem,root)=>{if(mem.length<2)return;const e=ecount.get(root)||0;if(!e)return;
+    const c=mk(root,mem);c.links=e;c.weak=mem.filter(i=>why.has(i)).length;less.push(c)});
+  LK.key=key;LK.d={cert,less,why,skipped,csize};return LK.d}
 const lkKnown=c=>c.name||(()=>{for(const i of c.mem){const a=CH.addrs[i];if(S.nicks&&S.nicks[a])return S.nicks[a]}return""})();
-function lkMembers(c){return c.mem.map(i=>{const l=CHI.atx[i]||[];let f,t;l.forEach(p=>{const x=CH.txs[p][1]*1000;if(f===undefined||x<f)f=x;if(t===undefined||x>t)t=x});
-  return{a:CH.addrs[i],bal:(CHI.recv[i]-CHI.sent[i])/1e8,recv:CHI.recv[i]/1e8,sent:CHI.sent[i]/1e8,n:l.length,first:f,last:t}})}
+function lkMembers(c,D){return c.mem.map(i=>{const l=CHI.atx[i]||[];let f,t;l.forEach(p=>{const x=CH.txs[p][1]*1000;if(f===undefined||x<f)f=x;if(t===undefined||x>t)t=x});
+  return{a:CH.addrs[i],bal:(CHI.recv[i]-CHI.sent[i])/1e8,recv:CHI.recv[i]/1e8,sent:CHI.sent[i]/1e8,n:l.length,first:f,last:t,by:D.why.get(i)||(D.csize[i]>1?"Spent Together":"")}})}
 function lkRender(){
   const el=$("nlbody");if(!el)return;
   if(!CH||!CHI){el.innerHTML='<p class="empty">Loading the chain data\u2026</p>';chainReady.then(()=>lkRender());return}
-  const cl=lkBuild(),nn=v=>esc(nf(v)),tt=v=>typeof v==="number"?esc(fmtTsS(v)):"\u2013";
-  const info=`<p><small>Addresses that were spent together in one transaction must belong to the same owner, so they are listed as one linked group. This is certain linking only: an address that just received coins from a group, or sent coins to it, is not added. ${fmt(cl.length,0)} groups of two or more addresses, counted from the shared chain data up to block ${fmt(CH.tip,0)}.</small></p>`;
+  const D=lkBuild(),less=LK.mode==="less",cl=less?D.less:D.cert,nn=v=>esc(nf(v)),tt=v=>typeof v==="number"?esc(fmtTsS(v)):"\u2013";
+  const tog=`<div class="row" style="gap:8px;margin:0 0 8px">${[["cert","Certain"],["less","Less Certain"]].map(([k,l])=>`<button type="button" class="${LK.mode===k?"btn":"ghost"}" data-lkmode="${k}">${l}</button>`).join("")}</div>`;
+  const info=less?`<p><small>Starts from the certain groups and adds two habits that usually, but not always, mean the same owner: coins sent whole from one address to one other address (Self Transfer), and the new address that takes the change of a two-output transaction (Change). Addresses with a lot of traffic, such as pools, are never used to join groups this way, and two large groups are never merged. ${fmt(cl.length,0)} groups, counted from the shared chain data up to block ${fmt(CH.tip,0)}${D.skipped?`. ${fmt(D.skipped,0)} link${D.skipped===1?"":"s"} left out because ${D.skipped===1?"it":"they"} would have merged two large groups`:""}.</small></p>`
+    :`<p><small>Addresses that were spent together in one transaction must belong to the same owner, so they are listed as one linked group. This is certain linking only: an address that just received coins from a group, or sent coins to it, is not added. ${fmt(cl.length,0)} groups of two or more addresses, counted from the shared chain data up to block ${fmt(CH.tip,0)}.</small></p>`;
   const search=`<form class="row" id="lkform" style="gap:10px;align-items:flex-end;margin:0 0 8px"><label style="flex:1;min-width:260px">Search<input id="lkq" value="${esc(LK.q)}" placeholder="Address or nickname" autocomplete="off"></label><button class="btn" type="submit">Search</button><button class="ghost" type="button" id="lkclr">Clear</button></form>`;
   if(LK.sel!==null){
     const c=cl.find(x=>x.root===LK.sel);
     if(!c){LK.sel=null;lkRender();return}
-    const rows=lkMembers(c),st=LK.ms,ps=pageSize("lkm");
-    rows.sort(st.k?((x,y)=>st.d*(st.k==="a"?x.a.localeCompare(y.a):((x[st.k]===undefined?-Infinity:x[st.k])-(y[st.k]===undefined?-Infinity:y[st.k])))||x.a.localeCompare(y.a)):((x,y)=>(y.last||0)-(x.last||0)||x.a.localeCompare(y.a)));
+    const rows=lkMembers(c,D),st=LK.ms,ps=pageSize("lkm");
+    rows.sort(st.k?((x,y)=>st.d*(st.k==="a"||st.k==="by"?String(x[st.k]).localeCompare(String(y[st.k])):((x[st.k]===undefined?-Infinity:x[st.k])-(y[st.k]===undefined?-Infinity:y[st.k])))||x.a.localeCompare(y.a)):((x,y)=>(y.last||0)-(x.last||0)||x.a.localeCompare(y.a)));
     const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,LK.mpg),pages),list=rows.slice((pg-1)*ps,pg*ps),pgr=pagerHtml("lkm",pg,pages,ps,rows.length);
     const th=(k,l,cls)=>`<th class="${cls}" data-lksort="m|${k}" style="cursor:pointer" title="Click to sort">${l}${st.k===k?(st.d<0?" \u25bc":" \u25b2"):""}</th>`;
     const known=lkKnown(c),gopt='<option value="">Choose a group</option>'+(S.agroups||[]).map(g=>`<option value="${esc(g.id)}">${esc(g.name||"Group")}</option>`).join("")+'<option value="_new">New Group...</option>';
-    el.innerHTML=info+`<p style="margin:0 0 8px"><button class="ghost" type="button" id="lkback">\u2039 All Linked Groups</button> <b>${known?esc(known)+" \u00b7 ":""}${fmt(c.size,0)} linked addresses</b> <small>· balance ${nn(c.bal)} · ${fmt(c.n,0)} transactions</small></p>
+    el.innerHTML=tog+info+`<p style="margin:0 0 8px"><button class="ghost" type="button" id="lkback">\u2039 All Linked Groups</button> <b>${known?esc(known)+" \u00b7 ":""}${fmt(c.size,0)} linked addresses</b> <small>· balance ${nn(c.bal)} · ${fmt(c.n,0)} transactions</small></p>
       <div class="row" style="gap:8px;align-items:flex-end;margin:0 0 8px"><label style="margin:0">Add All To Address Group<select id="lkgrp">${gopt}</select></label><label id="lknl" style="margin:0" hidden>Group Name<input id="lkgn" maxlength="40" autocomplete="off"></label><button class="btn" type="button" id="lkadd">Add All ${fmt(c.size,0)}</button><small id="lkmsg"></small></div>`
-      +pgr+`<div class="scroll"><table class="dense"><thead><tr>${th("a","Address","")}${th("bal","Balance","n")}${th("recv","Total Received","n")}${th("sent","Total Sent","n")}${th("n","Transactions","n")}${th("first","First Active","")}${th("last","Last Active","")}</tr></thead><tbody>${list.map(r=>`<tr><td><small>${addrLink(r.a)}</small></td><td class="n">${nn(r.bal)}</td><td class="n">${nn(r.recv)}</td><td class="n">${nn(r.sent)}</td><td class="n">${fmt(r.n,0)}</td><td>${tt(r.first)}</td><td>${tt(r.last)}</td></tr>`).join("")}</tbody></table></div>`+pgr;return}
+      +pgr+`<div class="scroll"><table class="dense"><thead><tr>${th("a","Address","")}${th("bal","Balance","n")}${th("recv","Total Received","n")}${th("sent","Total Sent","n")}${th("n","Transactions","n")}${th("first","First Active","")}${th("last","Last Active","")}${less?th("by","Linked By",""):""}</tr></thead><tbody>${list.map(r=>`<tr><td><small>${addrLink(r.a)}</small></td><td class="n">${nn(r.bal)}</td><td class="n">${nn(r.recv)}</td><td class="n">${nn(r.sent)}</td><td class="n">${fmt(r.n,0)}</td><td>${tt(r.first)}</td><td>${tt(r.last)}</td>${less?`<td>${esc(r.by||"\u2013")}</td>`:""}</tr>`).join("")}</tbody></table></div>`+pgr;return}
   const q=LK.q.trim().toLowerCase(),st=LK.s,ps=pageSize("lk");
   let rows=cl.map(c=>Object.assign({known:lkKnown(c)},c));
   if(q)rows=rows.filter(c=>c.mem.some(i=>{const a=CH.addrs[i];return a.toLowerCase().includes(q)||((S.nicks||{})[a]||"").toLowerCase().includes(q)})||c.known.toLowerCase().includes(q));
-  rows.sort((x,y)=>st.d*(st.k==="known"?x.known.localeCompare(y.known):((x[st.k]===undefined?-Infinity:x[st.k])-(y[st.k]===undefined?-Infinity:y[st.k])))||y.size-x.size);
+  const sk=!less&&st.k==="links"?"bal":st.k;
+  rows.sort((x,y)=>st.d*(sk==="known"?x.known.localeCompare(y.known):((x[sk]===undefined?-Infinity:x[sk])-(y[sk]===undefined?-Infinity:y[sk])))||y.size-x.size);
   const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,LK.pg),pages),list=rows.slice((pg-1)*ps,pg*ps),pgr=pagerHtml("lk",pg,pages,ps,rows.length);
   const th=(k,l,cls)=>`<th class="${cls}" data-lksort="g|${k}" style="cursor:pointer" title="Click to sort">${l}${st.k===k?(st.d<0?" \u25bc":" \u25b2"):""}</th>`;
-  const none=q&&!rows.length?(()=>{const a=CH.addrs.find(x=>x.toLowerCase()===q);return a?`<p class="empty">This address is not linked to any other address by shared spending.</p>`:'<p class="empty">No linked group matches.</p>'})():"";
-  el.innerHTML=info+search+(rows.length?pgr+`<div class="scroll"><table class="dense"><thead><tr><th class="n">#</th>${th("known","Known As","")}${th("size","Addresses","n")}${th("bal","Balance","n")}${th("n","Transactions","n")}${th("first","First Active","")}${th("last","Last Active","")}<th></th></tr></thead><tbody>${list.map((c,i)=>`<tr><td class="n">${(pg-1)*ps+i+1}</td><td>${c.known?esc(c.known):"\u2013"}</td><td class="n">${fmt(c.size,0)}</td><td class="n">${nn(c.bal)}</td><td class="n">${fmt(c.n,0)}</td><td>${tt(c.first)}</td><td>${tt(c.last)}</td><td><button class="ghost" type="button" data-lkview="${c.root}">View</button></td></tr>`).join("")}</tbody></table></div>`+pgr:none||'<p class="empty">No linked groups found.</p>')}
+  const none=q&&!rows.length?(()=>{const a=CH.addrs.find(x=>x.toLowerCase()===q);return a?`<p class="empty">This address is not linked to any other address${less?" by these links":" by shared spending"}.</p>`:'<p class="empty">No linked group matches.</p>'})():"";
+  el.innerHTML=tog+info+search+(rows.length?pgr+`<div class="scroll"><table class="dense"><thead><tr><th class="n">#</th>${th("known","Known As","")}${th("size","Addresses","n")}${less?th("links","Less Certain Links","n"):""}${th("bal","Balance","n")}${th("n","Transactions","n")}${th("first","First Active","")}${th("last","Last Active","")}<th></th></tr></thead><tbody>${list.map((c,i)=>`<tr><td class="n">${(pg-1)*ps+i+1}</td><td>${c.known?esc(c.known):"\u2013"}</td><td class="n">${fmt(c.size,0)}</td>${less?`<td class="n">${fmt(c.links,0)}</td>`:""}<td class="n">${nn(c.bal)}</td><td class="n">${fmt(c.n,0)}</td><td>${tt(c.first)}</td><td>${tt(c.last)}</td><td><button class="ghost" type="button" data-lkview="${c.root}">View</button></td></tr>`).join("")}</tbody></table></div>`+pgr:none||'<p class="empty">No linked groups found.</p>')}
 (function(){const el=$("nlbody");if(!el)return;
   el.addEventListener("submit",e=>{if(!e.target.closest("#lkform"))return;e.preventDefault();LK.q=$("lkq").value;LK.pg=1;const q=LK.q.trim().toLowerCase();
     // an exact address goes straight to its group
-    if(q&&CH&&CHI){const i=CHI.aidx.get(LK.q.trim());if(i!==undefined){const c=(lkBuild()||[]).find(x=>x.mem.includes(i));if(c){LK.sel=c.root;LK.mpg=1;LK.ms={k:"",d:0}}}}lkRender()});
+    if(q&&CH&&CHI){const i=CHI.aidx.get(LK.q.trim());if(i!==undefined){const D=lkBuild(),c=(LK.mode==="less"?D.less:D.cert).find(x=>x.mem.includes(i));if(c){LK.sel=c.root;LK.mpg=1;LK.ms={k:"",d:0}}}}lkRender()});
   el.addEventListener("click",async e=>{
+    const md=e.target.closest("[data-lkmode]");if(md){LK.mode=md.dataset.lkmode;LK.sel=null;LK.pg=1;LK.mpg=1;LK.s={k:LK.mode==="less"?"links":"bal",d:-1};LK.ms={k:"",d:0};lkRender();return}
     if(e.target.closest("#lkclr")){LK.q="";LK.pg=1;lkRender();return}
     const v=e.target.closest("[data-lkview]");if(v){LK.sel=Number(v.dataset.lkview);LK.mpg=1;LK.ms={k:"",d:0};lkRender();return}
     if(e.target.closest("#lkback")){LK.sel=null;lkRender();return}
-    const so=e.target.closest("[data-lksort]");if(so){const[w,k]=so.dataset.lksort.split("|"),o=w==="m"?LK.ms:LK.s;if(o.k===k)o.d=o.d<0?1:-1;else{o.k=k;o.d=(k==="a"||k==="known")?1:-1}if(w==="m")LK.mpg=1;else LK.pg=1;lkRender();return}
-    if(e.target.closest("#lkadd")){const c=(lkBuild()||[]).find(x=>x.root===LK.sel),sel=$("lkgrp"),m=$("lkmsg");if(!c)return;m.style.color="var(--danger)";
+    const so=e.target.closest("[data-lksort]");if(so){const[w,k]=so.dataset.lksort.split("|"),o=w==="m"?LK.ms:LK.s;if(o.k===k)o.d=o.d<0?1:-1;else{o.k=k;o.d=(k==="a"||k==="known"||k==="by")?1:-1}if(w==="m")LK.mpg=1;else LK.pg=1;lkRender();return}
+    if(e.target.closest("#lkadd")){const D=lkBuild(),c=(LK.mode==="less"?D.less:D.cert).find(x=>x.root===LK.sel),sel=$("lkgrp"),m=$("lkmsg");if(!c)return;m.style.color="var(--danger)";
       if(!sel.value){m.textContent="Choose a group first";return}
       const nm=$("lkgn").value.trim();if(sel.value==="_new"&&!nm){m.textContent="Give the group a name";return}
       if(c.size>200&&!await ask(`Add all ${fmt(c.size,0)} addresses to the group?`))return;
