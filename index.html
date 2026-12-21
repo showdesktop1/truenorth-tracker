@@ -198,7 +198,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v231</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v232</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><button type="button" id="nuresetbtn" hidden title="Throw away what this view saved and start again from what is published">Reset To Published</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -395,6 +395,11 @@ dialog .row button{flex:1}
     <h2>Recent Growth</h2>
     <div class="row" style="margin:0 0 8px"><button class="ghost" type="button" id="netrg-refresh">Refresh</button></div>
     <div id="ngtop"></div>
+  </div>
+  <div class="panel">
+    <h2>Linked Addresses</h2>
+    <div class="row" style="margin:0 0 8px"><button class="ghost" type="button" id="netlk-refresh">Refresh</button></div>
+    <div id="nlbody"></div>
   </div>
 </section>
 
@@ -3799,7 +3804,7 @@ document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest
 function pagerHtml(k,page,pages,ps,total){
   const b=(a,t,dis)=>`<button class="ghost" type="button" data-pg="${a}" data-pk="${k}"${dis?" disabled":""}>${t}</button>`;
   return `<div class="pager" data-cur="${page}" data-max="${pages}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0">${b("first","\u00ab First",page<=1)}${b("prev","\u2039 Prev",page<=1)}<span style="display:inline-flex;align-items:center;gap:6px">Page <input type="number" min="1" max="${pages}" value="${page}" data-pgin="${k}" style="width:76px" aria-label="Go to page"> of ${fmt(pages,0)}</span>${b("go","Go",false)}${b("next","Next \u203a",page>=pages)}${b("last","Last \u00bb",page>=pages)}<label style="display:inline-flex;align-items:center;gap:6px;margin:0">Per page <select data-pgsize="${k}" style="width:auto">${[10,25,50,100].map(n=>`<option value="${n}"${n===ps?" selected":""}>${n}</option>`).join("")}</select></label><small>${fmt(total,0)} total</small></div>`}
-function pgGo(k,p){if(k==="blocks")blGoto(p);else if(k==="ng"){NG.page=p;ngRender()}else if(k==="nt"){NET.page=p;netRender()}else if(k==="aa"){AA.page=p;aaRender()}else if(k==="arb"){AR.bpg=p;arRender()}else if(k==="arp"){AR.ppg=p;arRender()}else if(k.startsWith("fd|")){const n=k.slice(3);(FND[n]||(FND[n]={k:"",d:0,pg:1})).pg=p;fundRefresh(n)}else if(k==="ipb"){IPT.bpg=p;ipRender()}else if(k==="ipp"){IPT.ppg=p;ipRender()}else if(k.startsWith("pt|")){PTPG[k.slice(3)]=p;renderPoolsTab()}else txGo(p)}
+function pgGo(k,p){if(k==="blocks")blGoto(p);else if(k==="lk"){LK.pg=p;lkRender()}else if(k==="lkm"){LK.mpg=p;lkRender()}else if(k==="ng"){NG.page=p;ngRender()}else if(k==="nt"){NET.page=p;netRender()}else if(k==="aa"){AA.page=p;aaRender()}else if(k==="arb"){AR.bpg=p;arRender()}else if(k==="arp"){AR.ppg=p;arRender()}else if(k.startsWith("fd|")){const n=k.slice(3);(FND[n]||(FND[n]={k:"",d:0,pg:1})).pg=p;fundRefresh(n)}else if(k==="ipb"){IPT.bpg=p;ipRender()}else if(k==="ipp"){IPT.ppg=p;ipRender()}else if(k.startsWith("pt|")){PTPG[k.slice(3)]=p;renderPoolsTab()}else txGo(p)}
 document.addEventListener("click",e=>{
   const b=e.target.closest&&e.target.closest("[data-pg]");if(!b||b.disabled)return;
   const box=b.closest(".pager"),cur=Number(box.dataset.cur)||1,max=Number(box.dataset.max)||1,inp=box.querySelector("[data-pgin]");
@@ -3818,7 +3823,7 @@ document.addEventListener("change",e=>{
   else if(k==="aa"){AA.page=1;if($("aabody")&&$("aabody").innerHTML)aaRender()}
   else if(k==="arb"){AR.bpg=1;arRender()}else if(k==="arp"){AR.ppg=1;arRender()}
   else if(k.startsWith("fd|")){const n=k.slice(3);(FND[n]||(FND[n]={k:"",d:0,pg:1})).pg=1;fundRefresh(n)}else if(k==="ipb"){IPT.bpg=1;try{ipRender()}catch(e){}}else if(k==="ipp"){IPT.ppg=1;try{ipRender()}catch(e){}}
-  else if(k==="ng"){NG.page=1;ngRender()}else if(k==="nt"){NET.page=1;netRender()}});
+  else if(k==="lk"){LK.pg=1;lkRender()}else if(k==="lkm"){LK.mpg=1;lkRender()}else if(k==="ng"){NG.page=1;ngRender()}else if(k==="nt"){NET.page=1;netRender()}});
 
 /* ---- Transactions ---- */
 const TX={by:{},h:{},loaded:false,busy:false,rid:0,view:[],page:1,tip:0,scope:new Set(),at:0};
@@ -4086,7 +4091,7 @@ function netRender(){
   tp.innerHTML=`<h3 style="margin:0 0 4px">Independent Addresses</h3><div class="row" style="margin:0 0 6px"><span>Ranked by blocks found in the last</span>${WA.map(w=>`<button type="button" class="${w===rk?"btn":"ghost"}" data-netrank="${w}">${NETL[w]}</button>`).join("")}</div>
     ${pgh}<div class="scroll"><table class="dense"><thead><tr><th rowspan="2" class="n">#</th><th rowspan="2" class="stk2">Address</th><th rowspan="2" class="n">Current Balance</th>${WA.map(w=>nh[w]?`<th rowspan="2" class="n nc" data-netcol="${w}" title="Click to show this period">▸ ${NETL[w]}<br><small>Blocks</small></th>`:`<th colspan="3" class="n nc" data-netcol="${w}" title="Click to hide this period">▾ ${NETL[w]}</th>`).join("")}</tr><tr>${WA.filter(w=>!nh[w]).map(()=>`<th class="n">${HR}</th><th class="n">${BL}</th><th class="n">~ Balance<br>Growth</th>`).join("")}</tr></thead><tbody>${trs||'<tr><td colspan="${3+WA.reduce((n,w)=>n+(nh[w]?1:3),0)}" class="empty">No blocks found by single addresses in this time.</td></tr>'}</tbody></table></div>${pgh}
     <p><small>Only addresses that found at least one block in the chosen period are listed, and only blocks found straight to an address that is not a known pool are counted.<br>Each address's hash rate is the difficulty of the blocks it found × 2³² divided by the time covered.<br>± is the usual luck error, which is large when an address found only a few blocks.<br>~ Balance Growth is the blocks found × the block reward (${fmt(rw,0)}).</small></p>`}
-function netShow(){if(!NET.busy&&(!NET.rows||Date.now()-NET.at>120000))netLoad();}
+function netShow(){try{lkRender()}catch(e){}if(!NET.busy&&(!NET.rows||Date.now()-NET.at>120000))netLoad();}
 /* Recent Growth: how much each address's balance grew in each period, counting everything it received minus everything it sent (so pool payouts count too). Read straight from the shared chain data. */
 const NG={rank:"24h",key:"",g:null,page:1,min:512};
 function ngCalc(){
@@ -4116,6 +4121,69 @@ function ngRender(){
     <p><small>Balance Growth is everything the address received in the period minus everything it sent, so pool payouts count as well as blocks found straight to it.<br>Growth (%) is the growth compared with the balance the address had at the start of the period (blank if it started with nothing).<br>Known pool addresses are left out, because they only pass coins on.<br>Counted from the shared chain data up to block ${fmt(CH.tip,0)}.</small></p>`}
 $("ngtop").addEventListener("click",e=>{const b=e.target.closest("[data-ngrank]");if(b){NG.rank=b.dataset.ngrank;NG.page=1;ngRender();return}const c=e.target.closest("[data-ngcol]");if(c){S.layout.nghide=S.layout.nghide||{};const w=c.dataset.ngcol;if(S.layout.nghide[w])delete S.layout.nghide[w];else S.layout.nghide[w]=1;save();ngRender()}});
 $("netrg-refresh").onclick=()=>{NG.g=null;netLoad()};
+
+/* Linked Addresses: addresses that were spent together in one transaction must belong to the same owner (one wallet signed for all of them), so they are grouped.
+   This is certain linking only. Addresses that merely received coins from, or sent coins to, a group are not added. */
+const LK={key:"",c:null,sel:null,q:"",pg:1,mpg:1,s:{k:"bal",d:-1},ms:{k:"",d:0}};
+function lkBuild(){
+  if(!CH||!CHI)return null;
+  const key=CH.tip+"|"+CH.txs.length+"|"+(S.pools||[]).map(p=>p.addr).join();if(LK.key===key&&LK.c)return LK.c;
+  const n=CH.addrs.length,par=new Int32Array(n);for(let i=0;i<n;i++)par[i]=i;
+  const f=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x};
+  for(const t of CH.txs){if(t[3])continue;let first=-1;for(const v of t[4]){const a=v[0];if(a<0)continue;if(first<0){first=a;continue}const x=f(first),y=f(a);if(x!==y)par[x]=y}}
+  const g=new Map();for(let i=0;i<n;i++){const r=f(i);let l=g.get(r);if(!l)g.set(r,l=[]);l.push(i)}
+  const pools=new Map((S.pools||[]).filter(p=>p.addr).map(p=>[p.addr,p.name])),out=[];
+  g.forEach((mem,root)=>{if(mem.length<2)return;let bal=0;const seen=new Set();let first,last,name="";
+    mem.forEach(i=>{bal+=CHI.recv[i]-CHI.sent[i];(CHI.atx[i]||[]).forEach(p=>seen.add(p));const a=CH.addrs[i];if(!name&&pools.has(a))name=pools.get(a)});
+    seen.forEach(p=>{const x=CH.txs[p][1]*1000;if(first===undefined||x<first)first=x;if(last===undefined||x>last)last=x});
+    out.push({root,mem,bal:bal/1e8,n:seen.size,first,last,name,size:mem.length})});
+  LK.key=key;LK.c=out;return out}
+const lkKnown=c=>c.name||(()=>{for(const i of c.mem){const a=CH.addrs[i];if(S.nicks&&S.nicks[a])return S.nicks[a]}return""})();
+function lkMembers(c){return c.mem.map(i=>{const l=CHI.atx[i]||[];let f,t;l.forEach(p=>{const x=CH.txs[p][1]*1000;if(f===undefined||x<f)f=x;if(t===undefined||x>t)t=x});
+  return{a:CH.addrs[i],bal:(CHI.recv[i]-CHI.sent[i])/1e8,recv:CHI.recv[i]/1e8,sent:CHI.sent[i]/1e8,n:l.length,first:f,last:t}})}
+function lkRender(){
+  const el=$("nlbody");if(!el)return;
+  if(!CH||!CHI){el.innerHTML='<p class="empty">Loading the chain data\u2026</p>';chainReady.then(()=>lkRender());return}
+  const cl=lkBuild(),nn=v=>esc(nf(v)),tt=v=>typeof v==="number"?esc(fmtTsS(v)):"\u2013";
+  const info=`<p><small>Addresses that were spent together in one transaction must belong to the same owner, so they are listed as one linked group. This is certain linking only: an address that just received coins from a group, or sent coins to it, is not added. ${fmt(cl.length,0)} groups of two or more addresses, counted from the shared chain data up to block ${fmt(CH.tip,0)}.</small></p>`;
+  const search=`<form class="row" id="lkform" style="gap:10px;align-items:flex-end;margin:0 0 8px"><label style="flex:1;min-width:260px">Search<input id="lkq" value="${esc(LK.q)}" placeholder="Address or nickname" autocomplete="off"></label><button class="btn" type="submit">Search</button><button class="ghost" type="button" id="lkclr">Clear</button></form>`;
+  if(LK.sel!==null){
+    const c=cl.find(x=>x.root===LK.sel);
+    if(!c){LK.sel=null;lkRender();return}
+    const rows=lkMembers(c),st=LK.ms,ps=pageSize("lkm");
+    rows.sort(st.k?((x,y)=>st.d*(st.k==="a"?x.a.localeCompare(y.a):((x[st.k]===undefined?-Infinity:x[st.k])-(y[st.k]===undefined?-Infinity:y[st.k])))||x.a.localeCompare(y.a)):((x,y)=>(y.last||0)-(x.last||0)||x.a.localeCompare(y.a)));
+    const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,LK.mpg),pages),list=rows.slice((pg-1)*ps,pg*ps),pgr=pagerHtml("lkm",pg,pages,ps,rows.length);
+    const th=(k,l,cls)=>`<th class="${cls}" data-lksort="m|${k}" style="cursor:pointer" title="Click to sort">${l}${st.k===k?(st.d<0?" \u25bc":" \u25b2"):""}</th>`;
+    const known=lkKnown(c),gopt='<option value="">Choose a group</option>'+(S.agroups||[]).map(g=>`<option value="${esc(g.id)}">${esc(g.name||"Group")}</option>`).join("")+'<option value="_new">New Group...</option>';
+    el.innerHTML=info+`<p style="margin:0 0 8px"><button class="ghost" type="button" id="lkback">\u2039 All Linked Groups</button> <b>${known?esc(known)+" \u00b7 ":""}${fmt(c.size,0)} linked addresses</b> <small>· balance ${nn(c.bal)} · ${fmt(c.n,0)} transactions</small></p>
+      <div class="row" style="gap:8px;align-items:flex-end;margin:0 0 8px"><label style="margin:0">Add All To Address Group<select id="lkgrp">${gopt}</select></label><label id="lknl" style="margin:0" hidden>Group Name<input id="lkgn" maxlength="40" autocomplete="off"></label><button class="btn" type="button" id="lkadd">Add All ${fmt(c.size,0)}</button><small id="lkmsg"></small></div>`
+      +pgr+`<div class="scroll"><table class="dense"><thead><tr>${th("a","Address","")}${th("bal","Balance","n")}${th("recv","Total Received","n")}${th("sent","Total Sent","n")}${th("n","Transactions","n")}${th("first","First Active","")}${th("last","Last Active","")}</tr></thead><tbody>${list.map(r=>`<tr><td><small>${addrLink(r.a)}</small></td><td class="n">${nn(r.bal)}</td><td class="n">${nn(r.recv)}</td><td class="n">${nn(r.sent)}</td><td class="n">${fmt(r.n,0)}</td><td>${tt(r.first)}</td><td>${tt(r.last)}</td></tr>`).join("")}</tbody></table></div>`+pgr;return}
+  const q=LK.q.trim().toLowerCase(),st=LK.s,ps=pageSize("lk");
+  let rows=cl.map(c=>Object.assign({known:lkKnown(c)},c));
+  if(q)rows=rows.filter(c=>c.mem.some(i=>{const a=CH.addrs[i];return a.toLowerCase().includes(q)||((S.nicks||{})[a]||"").toLowerCase().includes(q)})||c.known.toLowerCase().includes(q));
+  rows.sort((x,y)=>st.d*(st.k==="known"?x.known.localeCompare(y.known):((x[st.k]===undefined?-Infinity:x[st.k])-(y[st.k]===undefined?-Infinity:y[st.k])))||y.size-x.size);
+  const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,LK.pg),pages),list=rows.slice((pg-1)*ps,pg*ps),pgr=pagerHtml("lk",pg,pages,ps,rows.length);
+  const th=(k,l,cls)=>`<th class="${cls}" data-lksort="g|${k}" style="cursor:pointer" title="Click to sort">${l}${st.k===k?(st.d<0?" \u25bc":" \u25b2"):""}</th>`;
+  const none=q&&!rows.length?(()=>{const a=CH.addrs.find(x=>x.toLowerCase()===q);return a?`<p class="empty">This address is not linked to any other address by shared spending.</p>`:'<p class="empty">No linked group matches.</p>'})():"";
+  el.innerHTML=info+search+(rows.length?pgr+`<div class="scroll"><table class="dense"><thead><tr><th class="n">#</th>${th("known","Known As","")}${th("size","Addresses","n")}${th("bal","Balance","n")}${th("n","Transactions","n")}${th("first","First Active","")}${th("last","Last Active","")}<th></th></tr></thead><tbody>${list.map((c,i)=>`<tr><td class="n">${(pg-1)*ps+i+1}</td><td>${c.known?esc(c.known):"\u2013"}</td><td class="n">${fmt(c.size,0)}</td><td class="n">${nn(c.bal)}</td><td class="n">${fmt(c.n,0)}</td><td>${tt(c.first)}</td><td>${tt(c.last)}</td><td><button class="ghost" type="button" data-lkview="${c.root}">View</button></td></tr>`).join("")}</tbody></table></div>`+pgr:none||'<p class="empty">No linked groups found.</p>')}
+(function(){const el=$("nlbody");if(!el)return;
+  el.addEventListener("submit",e=>{if(!e.target.closest("#lkform"))return;e.preventDefault();LK.q=$("lkq").value;LK.pg=1;const q=LK.q.trim().toLowerCase();
+    // an exact address goes straight to its group
+    if(q&&CH&&CHI){const i=CHI.aidx.get(LK.q.trim());if(i!==undefined){const c=(lkBuild()||[]).find(x=>x.mem.includes(i));if(c){LK.sel=c.root;LK.mpg=1;LK.ms={k:"",d:0}}}}lkRender()});
+  el.addEventListener("click",async e=>{
+    if(e.target.closest("#lkclr")){LK.q="";LK.pg=1;lkRender();return}
+    const v=e.target.closest("[data-lkview]");if(v){LK.sel=Number(v.dataset.lkview);LK.mpg=1;LK.ms={k:"",d:0};lkRender();return}
+    if(e.target.closest("#lkback")){LK.sel=null;lkRender();return}
+    const so=e.target.closest("[data-lksort]");if(so){const[w,k]=so.dataset.lksort.split("|"),o=w==="m"?LK.ms:LK.s;if(o.k===k)o.d=o.d<0?1:-1;else{o.k=k;o.d=(k==="a"||k==="known")?1:-1}if(w==="m")LK.mpg=1;else LK.pg=1;lkRender();return}
+    if(e.target.closest("#lkadd")){const c=(lkBuild()||[]).find(x=>x.root===LK.sel),sel=$("lkgrp"),m=$("lkmsg");if(!c)return;m.style.color="var(--danger)";
+      if(!sel.value){m.textContent="Choose a group first";return}
+      const nm=$("lkgn").value.trim();if(sel.value==="_new"&&!nm){m.textContent="Give the group a name";return}
+      if(c.size>200&&!await ask(`Add all ${fmt(c.size,0)} addresses to the group?`))return;
+      let g=sel.value==="_new"?null:S.agroups.find(x=>String(x.id)===sel.value);if(!g){g={id:String(uid()),name:nm,note:"",x:"",addrs:[],c:false};S.agroups.push(g)}
+      let add=0;c.mem.forEach(i=>{const a=CH.addrs[i];if(!g.addrs.includes(a)){g.addrs.push(a);add++}});
+      save();try{renderAG()}catch(x){}try{aaRender()}catch(x){}lkRender();const m2=$("lkmsg");m2.style.color="";m2.textContent="Added "+fmt(add,0)+" address"+(add===1?"":"es")+" to "+(g.name||"the group")}});
+  el.addEventListener("change",e=>{if(e.target.id==="lkgrp")$("lknl").hidden=e.target.value!=="_new"});
+  $("netlk-refresh").onclick=()=>{LK.key="";lkRender()}})();
 $("nethr-refresh").onclick=()=>netLoad();$("netrb-refresh").onclick=()=>netLoad();
 $("nttop").addEventListener("click",e=>{const b=e.target.closest("[data-netrank]");if(b){NET.rank=b.dataset.netrank;NET.page=1;netRender();return}const c=e.target.closest("[data-netcol]");if(c){S.layout.nethide=S.layout.nethide||{};const w=c.dataset.netcol;if(S.layout.nethide[w])delete S.layout.nethide[w];else S.layout.nethide[w]=1;save();netRender()}});
 /* ---- My Rigs: machines sorted into address groups ---- */
