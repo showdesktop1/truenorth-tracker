@@ -198,7 +198,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v224</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v225</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><button type="button" id="nuresetbtn" hidden title="Throw away what this view saved and start again from what is published">Reset To Published</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -477,7 +477,7 @@ dialog .row button{flex:1}
 <script src="supabase.js"></script>
 <script id="account-code">
 // Table sorting, filters and page sizes the owner publishes as the starting view; visitors can still change their own
-var VIEW_KEYS=["tsorder","ipsorder","sort","aasort","ptsort","txsort","blksort","usort","rsort","aahz","aaf","pthide","ptcol","ptgrp","ptcols","pagesize","ptpage","tgmin","tgmax","tgslash","tgrand","blxall","livecfg"];
+var VIEW_KEYS=["tsorder","ipsorder","sort","aasort","ptsort","txsort","blksort","usort","rsort","aahz","aaf","pthide","ptcol","ptgrp","ptcols","pagesize","pgs","ptpage","tgmin","tgmax","tgslash","tgrand","blxall","livecfg"];
 var cloudHook=null,SITE=null,IS_OWNER=false,LINKSITE=null,POPSITE=null,SITE2=null,linksHook=null;try{SITE2=JSON.parse(localStorage.getItem("truenorth-site2-v1")||"null")}catch(e){}try{POPSITE=JSON.parse(localStorage.getItem("truenorth-pop-v1")||"null")}catch(e){}try{LINKSITE=JSON.parse(localStorage.getItem("truenorth-links-v1")||"null")}catch(e){}
 try{SITE=JSON.parse(localStorage.getItem("truenorth-site-v1"))}catch(e){}
 try{IS_OWNER=localStorage.getItem("truenorth-owner-v1")==="1"}catch(e){}
@@ -490,7 +490,7 @@ if(NEWUSER)document.documentElement.classList.add("newuser");
 const OWNER="showdesktop@gmail.com",SITEK="truenorth-site-v1",OWNK="truenorth-owner-v1";
 function setOwner(on){if(NEWUSER)return;IS_OWNER=!!on;{const nb=document.getElementById("newuserbtn");if(nb)nb.hidden=!on}document.documentElement.classList.toggle("owner",IS_OWNER);try{localStorage.setItem(OWNK,IS_OWNER?"1":"0")}catch(e){}try{if(document.getElementById("tabs"))buildTabs()}catch(e){}}
 // Each tab is published on its own (key "tab:<id>"). Data sources and pools go out together as "data".
-const TABVIEW={links:[],notes:[],testing:[],live:["sort","usort","rsort","livecfg"],earnings:[],blocks:["blksort","blxall","pagesize"],txs:["txsort","pagesize"],pools:["tsorder","ptsort","pthide","ptcol","ptgrp","ptcols","ptpage","pagesize","ipsorder"],addresses:["aasort","aahz","aaf","pagesize"],chain:["tgmin","tgmax","tgslash","tgrand"]};
+const TABVIEW={links:[],notes:[],testing:[],live:["sort","usort","rsort","livecfg"],earnings:[],blocks:["blksort","blxall","pagesize","pgs"],txs:["txsort","pagesize","pgs"],pools:["tsorder","ptsort","pthide","ptcol","ptgrp","ptcols","ptpage","pagesize","pgs","ipsorder"],addresses:["aasort","aahz","aaf","pagesize","pgs"],chain:["tgmin","tgmax","tgslash","tgrand"]};
 function tabConfig(id){
   const L=S.layout,pre="panel:"+id+"|",hide={},pubhide={},view={};
   const here=new Set([...document.querySelectorAll("#"+id+" > .panel")].map(x=>x.dataset.hk).filter(Boolean));
@@ -2231,7 +2231,7 @@ $("calbtn").onclick=()=>calLoad();
 /* ---- Block List: blocks from the explorer with an address search ---- */
 let BLTAG=null;
 const BL={all:false,rows:[],tip:-1,latest:[],found:[],busy:false,loaded:false,q:"",at:0,shown:20,lowH:0,top:-1,pc:{},page:1};
-const pageSize=()=>S.layout.pagesize||50;
+const pageSize=k=>(k&&(S.layout.pgs||{})[k])||S.layout.pagesize||50;
 function blkLink(a,t){return `<a href="#" data-blk="${esc(a)}" style="color:var(--accent)" title="Show the blocks this address found">${esc(t)}</a>`}
 function blkCell(a,v){return `<td class="n">${typeof v==="number"?(v>0?blkLink(a,fmt(v,0)):"0"):"–"}</td>`}
 function blParse(text){
@@ -2243,7 +2243,7 @@ function blParse(text){
   return out}
 async function blFetch(from){return blParse(await csvBlocks(from))}
 async function blLoadPage(p){
-  const ps=pageSize(),key=ps+":"+p;if(BL.pc[key])return BL.pc[key];
+  const ps=pageSize("blocks"),key=ps+":"+p;if(BL.pc[key])return BL.pc[key];
   const hi=BL.top-(p-1)*ps,lo=Math.max(0,hi-ps+1);if(hi<0)return[];
   const rows=blParse(await csvBlocks(lo,hi)).reverse();BL.pc[key]=rows;return rows}
 async function blLatest(){
@@ -2254,10 +2254,10 @@ const blTotal=()=>BL.q?BL.found.length:BL.top+1;
 BL.exp=BL.exp||new Set();BL.tog=BL.tog||new Map();
 const blTh=(k,l,cls,attr)=>{if(k!=="h")return `<th class="${cls}"${attr||""}>${l}</th>`;const so=S.layout.blksort||{k:"",d:0};return `<th class="${cls}"${attr||""} data-blksort="${k}" style="cursor:pointer" title="Click to sort">${l}${so.k===k?((k==="m"?-so.d:so.d)<0?" \u25bc":" \u25b2"):""}</th>`};
 async function blLoadPageAsc(p){
-  const ps=pageSize(),key="a"+ps+":"+p;if(BL.pc[key])return BL.pc[key];
+  const ps=pageSize("blocks"),key="a"+ps+":"+p;if(BL.pc[key])return BL.pc[key];
   const lo=(p-1)*ps,hi=Math.min(BL.top,lo+ps-1);if(lo>BL.top)return[];
   const rows=blParse(await csvBlocks(lo,hi));BL.pc[key]=rows;return rows}
-const blPages=()=>Math.max(1,Math.ceil(blTotal()/pageSize()));
+const blPages=()=>Math.max(1,Math.ceil(blTotal()/pageSize("blocks")));
 async function blGoto(p){
   if(BL.busy)return;p=Math.min(Math.max(1,Math.floor(p)||1),blPages());BL.page=p;
   if(BL.q){blRender();return}
@@ -2357,7 +2357,7 @@ function blRender(){
       return `<b>${viaName(P2.name)}</b>${poolTabs(P2.name)} <small style="color:var(--muted)">reading the block reward\u2026</small>`}
     const PF=poolFind(r.who);if(PF.addr)return `<b>${viaName(PF.name)}</b>${poolTabs(PF.name)}`;
     const pi=poolInfo(r.who);return pi&&pi.addr?`<small>${addrLink(pi.addr)}</small>`:esc(r.who)};
-  const ps=pageSize(),pages=blPages(),pg=Math.min(BL.page,pages);
+  const ps=pageSize("blocks"),pages=blPages(),pg=Math.min(BL.page,pages);
   const list=q?rows.slice((pg-1)*ps,pg*ps):rows;
   const tgNote=BLTAG&&BLTAG.n&&BLTAG.n!==rows.length?` (the Block Tags table counted ${fmt(BLTAG.n,0)}; blocks newer than the saved chain tags may be missing from this list)`:"",head=BL.allMode?`${fmt(rows.length,0)} blocks, sorted by miner`:q?`${fmt(rows.length,0)} block${rows.length===1?"":"s"} found for ${esc(q)}${tgNote}`:BL.asc?`Blocks ${fmt(list[0].h,0)} to ${fmt(list[list.length-1].h,0)} of ${fmt(BL.top+1,0)}, oldest first`:`Blocks ${fmt(Math.max(0,BL.top-(pg-1)*ps-list.length+1),0)} to ${fmt(BL.top-(pg-1)*ps,0)} of ${fmt(BL.top+1,0)}`;
   const pgr=pagerHtml("blocks",pg,pages,ps,blTotal());
@@ -3099,7 +3099,7 @@ function arShell(){
 function arRender(){
   const el=$("arbody");if(!el||!arIs(TS.sel))return;
   if(!arBuild()){el.innerHTML='<p class="empty">Loading the chain data…</p>';return}
-  const ps=S.layout.pagesize||50,base=explorerBase(),cfg=ARCFG[TS.sel];
+  let ps=pageSize("arb");const base=explorerBase(),cfg=ARCFG[TS.sel];
   if(TS.sub==="blocks"){
     const q=AR.bq.trim().toLowerCase(),qn=/^[\d,]+$/.test(q)?Number(q.replace(/,/g,"")):0;
     const rows=AR.B.filter(r=>(AR.bst===""||String(r.st)===AR.bst)&&(!q||(qn&&r.h===qn)||arFinderMatch(r.a,q)||(r.id||"").toLowerCase().includes(q)||(r.o&&r.o.some(x=>x[0].toLowerCase().includes(q)))));
@@ -3110,7 +3110,7 @@ function arRender(){
   const q=AR.pq.trim().toLowerCase(),qn=/^[\d,]+$/.test(q)?Number(q.replace(/,/g,"")):0;
   const rows=AR.P.filter(r=>!q||r.id.toLowerCase().includes(q)||(qn&&r.h===qn)||r.r.some(x=>x[0].toLowerCase().includes(q)));
   const so=AR.ps;if(so.k)rows.sort((x,y)=>so.d*((so.k==="h"?x.h-y.h:x.t-y.t))||y.t-x.t);
-  const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,AR.ppg),pages),list=rows.slice((pg-1)*ps,pg*ps),pgr=pagerHtml("arp",pg,pages,ps,rows.length);
+  ps=pageSize("arp");const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,AR.ppg),pages),list=rows.slice((pg-1)*ps,pg*ps),pgr=pagerHtml("arp",pg,pages,ps,rows.length);
   el.innerHTML=rows.length?pgr+`<div class="scroll"><table class="dense"><thead><tr>${arTh("ps","h","Height","n")}${arTh("ps","t","Time","")}<th>Transaction</th><th style="text-align:center">Paid (#)</th><th class="n">Total</th><th>Paid To ${arXall()}</th></tr></thead><tbody>${list.map(r=>{
     const tot=r.r.reduce((t,x)=>t+x[1],0)/1e8;
     return `<tr><td class="n">${r.h?xlink(base+"/block-height/"+r.h,fmt(r.h,0)):"–"}</td><td>${esc(fmtTsS(r.t*1000))}</td><td><small>${xlink(base+"/tx/"+r.id,r.id.length>12?r.id.slice(0,12)+"…":r.id)}</small></td><td style="text-align:center">${fmt(r.r.length,0)}</td><td class="n">${fmt(tot,2)}</td><td>${arPaidTo(r.r,r.id,q)}</td></tr>`}).join("")}</tbody></table></div>${pgr}`:'<p class="empty">No payments match.</p>'}
@@ -3199,13 +3199,13 @@ const ipTxH=(id,t)=>ipPayH(id,t).h;
 function ipRender(){
   ipChk();
   if(IPT.sub==="blocks"&&IPT.B){
-    const q=IPT.bq.trim().toLowerCase(),st=IPT.bst,ps=S.layout.pagesize||50,base=explorerBase();
+    const q=IPT.bq.trim().toLowerCase(),st=IPT.bst,ps=pageSize("ipb"),base=explorerBase();
     const rows=IPT.B.filter(r=>(st===""||String(r.st)===st)&&(!q||r.a.toLowerCase().includes(q)||String(r.h)===q||(r.hash||"").toLowerCase().includes(q)));
     rows.sort(ipCmp(IPT.bs,(k,r)=>k==="h"?r.h:k==="t"?r.t:r.st,(x,y)=>y.h-x.h||y.t-x.t));
     const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,IPT.bpg),pages),list=rows.slice((pg-1)*ps,pg*ps),pgr=pagerHtml("ipb",pg,pages,ps,rows.length);
     $("ipbbody").innerHTML=rows.length?pgr+`<div class="scroll"><table class="dense"><thead><tr>${ipTh("bs","h","Height","n")}${ipTh("bs","t","Time","")}${ipTh("bs","st","Result","")}<th>Mined By Address</th><th>Block Hash</th></tr></thead><tbody>${list.map(r=>`<tr><td class="n">${xlink(base+"/block-height/"+r.h,fmt(r.h,0))}</td><td>${esc(fmtTsS(r.t*1000))}</td><td${r.st>1?' class="bad"':r.st===1?"":' class="ok"'}>${IPRES[r.st]}</td><td><small>${addrLink(r.a)}</small></td><td><small>${esc((r.hash||"").slice(0,16))}${r.hash?"…":""}</small></td></tr>`).join("")}</tbody></table></div>${pgr}`:'<p class="empty">No blocks found.</p>'}
   if(IPT.sub==="pays"&&IPT.P){
-    const q=IPT.pq.trim().toLowerCase(),ps=S.layout.pagesize||50,base=explorerBase();
+    const q=IPT.pq.trim().toLowerCase(),ps=pageSize("ipp"),base=explorerBase();
     const qn=/^[\d,]+$/.test(q)?Number(q.replace(/,/g,"")):0,rows=IPT.P.filter(r=>!q||r.id.toLowerCase().includes(q)||r.r.some(x=>x[0].toLowerCase().includes(q))||(qn&&ipTxH(r.id,r.t)===qn));
     rows.sort(ipCmp(IPT.ps,(k,r)=>k==="h"?ipTxH(r.id,r.t):r.t,(x,y)=>y.t-x.t));
     const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,IPT.ppg),pages),list=rows.slice((pg-1)*ps,pg*ps),pgr=pagerHtml("ipp",pg,pages,ps,rows.length);
@@ -3352,7 +3352,7 @@ function aaRender(){
       if(HZ[k]&&Math.round(v*1e8)===0)return false;const f=AF[k]||{};if(f.min!=null&&v<f.min)return false;if(f.max!=null&&v>f.max)return false}
     if(un)unread++;return true});
   aaSortList(list);
-  const ps=pageSize(),pages=Math.max(1,Math.ceil(list.length/ps));AA.page=Math.min(Math.max(1,AA.page),pages);
+  const ps=pageSize("aa"),pages=Math.max(1,Math.ceil(list.length/ps));AA.page=Math.min(Math.max(1,AA.page),pages);
   const rows=(AA.pageRows=list.slice((AA.page-1)*ps,AA.page*ps)),loaded=list.filter(a=>AAD[a]&&AAD[a].ok).length;
   const need=chainWait?[]:rows.filter(a=>(!AAD[a]||AAD[a].lite||Date.now()-(AAD[a].at||0)>300000)&&!AA.req.has(a));
   if(need.length){need.forEach(a=>AA.req.add(a));runPool(need,4,a=>aaLoad(a,true)).then(()=>{need.forEach(a=>AA.req.delete(a));try{aaRender()}catch(e){}})}
@@ -3753,10 +3753,13 @@ document.addEventListener("keydown",e=>{
 document.addEventListener("change",e=>{
   const sel=e.target.closest&&e.target.closest("[data-pgsize]");if(!sel)return;
   if(sel.dataset.pgsize.startsWith("pt|")){const k=sel.dataset.pgsize.slice(3);S.layout.ptpage=S.layout.ptpage||{};S.layout.ptpage[k]=Number(sel.value)||50;PTPG[k]=1;save();renderPoolsTab();return}
-  S.layout.pagesize=Number(sel.value)||50;save();
-  NG.page=1;NET.page=1;try{ngRender()}catch(e){}try{netRender()}catch(e){}BL.page=1;TX.page=1;AA.page=1;IPT.bpg=1;IPT.ppg=1;try{ipRender()}catch(e){}if($("aabody")&&$("aabody").innerHTML)aaRender();Object.keys(PTPG).forEach(k=>PTPG[k]=1);renderPoolsTab();
-  if(BL.loaded){if(BL.q)blRender();else blGoto(1)}
-  if(TX.loaded)txRender()});
+  const k=sel.dataset.pgsize,v=Number(sel.value)||50;S.layout.pgs=S.layout.pgs||{};S.layout.pgs[k]=v;save();
+  if(k==="blocks"){BL.page=1;if(BL.loaded){if(BL.q)blRender();else blGoto(1)}}
+  else if(k==="txs"){TX.page=1;if(TX.loaded)txRender()}
+  else if(k==="aa"){AA.page=1;if($("aabody")&&$("aabody").innerHTML)aaRender()}
+  else if(k==="arb"){AR.bpg=1;arRender()}else if(k==="arp"){AR.ppg=1;arRender()}
+  else if(k==="ipb"){IPT.bpg=1;try{ipRender()}catch(e){}}else if(k==="ipp"){IPT.ppg=1;try{ipRender()}catch(e){}}
+  else if(k==="ng"){NG.page=1;ngRender()}else if(k==="nt"){NET.page=1;netRender()}});
 
 /* ---- Transactions ---- */
 const TX={by:{},h:{},loaded:false,busy:false,rid:0,view:[],page:1,tip:0,scope:new Set(),at:0};
@@ -3900,7 +3903,7 @@ const txXcell=(L,id,w)=>{if(L.length<2)return L[0]||"\u2013";TX.xall=TX.xall||{}
 async function txRender(){
   const el=$("txbody");if(!el)return;
   if(!TX.loaded){el.innerHTML="";return}
-  const rid=++TX.rid,ps=pageSize(),total=TX.view.length,pages=Math.max(1,Math.ceil(total/ps));
+  const rid=++TX.rid,ps=pageSize("txs"),total=TX.view.length,pages=Math.max(1,Math.ceil(total/ps));
   TX.page=Math.min(Math.max(1,TX.page),pages);
   const tso=S.layout.txsort||{k:"",d:0};TX.sortNote="";
   const order=tso.k?await txSortedView(tso,rid):TX.view;if(rid!==TX.rid)return;
@@ -4017,7 +4020,7 @@ function netRender(){
   el.innerHTML=hrT+`<p><small>Blocks are counted from the shared chain data up to ${fmt(CH.tip-6,0)} (the newest 6 blocks are left out until they are settled).<br>Hash Rate estimate is calculated as added up difficulty of the blocks × 2³², divided by the time from the first block to the last.</small></p>`;
   const known=new Set((S.pools||[]).map(p=>p.addr).filter(Boolean)),rk=NETA[NET.rank]!==undefined?NET.rank:"24h",ot=rk==="life"?"365d":"life";
   const all=new Set(WA.flatMap(w=>Object.keys(C[w].by)).filter(a=>!known.has(a)));
-  const lst=[...all].filter(a=>(C[rk].by[a]||0)>0).sort((a,b)=>(C[rk].by[b]||0)-(C[rk].by[a]||0)||(C[ot].by[b]||0)-(C[ot].by[a]||0)),ps=S.layout.pagesize||50,pages=Math.max(1,Math.ceil(lst.length/ps));if(NET.page>pages)NET.page=pages;if(NET.page<1)NET.page=1;
+  const lst=[...all].filter(a=>(C[rk].by[a]||0)>0).sort((a,b)=>(C[rk].by[b]||0)-(C[rk].by[a]||0)||(C[ot].by[b]||0)-(C[ot].by[a]||0)),ps=pageSize("nt"),pages=Math.max(1,Math.ceil(lst.length/ps));if(NET.page>pages)NET.page=pages;if(NET.page<1)NET.page=1;
   const off=(NET.page-1)*ps,top=lst.slice(off,off+ps),pgh=pagerHtml("nt",NET.page,pages,ps,lst.length);
   const nh=(S.layout&&S.layout.nethide)||{},rw=NET.reward||512,bal=a=>{const i=CHI.aidx.get(a);return i===undefined?undefined:(CHI.recv[i]-CHI.sent[i])/1e8};
   const trs=top.map((a,i)=>`<tr><td class="n">${off+i+1}</td><td class="stk2"><small>${addrLink(a)}</small></td><td class="n">${typeof bal(a)==="number"?esc(nf(bal(a))):"–"}</td>${WA.map(w=>{const b=C[w].by[a]||0;if(nh[w])return`<td class="n">${fmt(b,0)}</td>`;return`<td class="n">${est(C[w].byH[a]||0,b,w)}</td><td class="n">${fmt(b,0)} <small>(${pc(b,C[w].n)})</small></td><td class="n">${fmt(b*rw,0)}</td>`}).join("")}</tr>`).join("");
@@ -4042,7 +4045,7 @@ function ngRender(){
   const b8=1e8,zero=new Float64Array(ws.length);
   for(let ai=0;ai<A.length;ai++){if((CHI.recv[ai]-CHI.sent[ai])/b8>NG.min&&!known.has(A[ai])){const a=g.get(ai)||zero;if(a[ri]>0)rows.push([ai,a])}}
   rows.sort((x,y)=>y[1][ri]-x[1][ri]||y[1][oi]-x[1][oi]||(CHI.recv[y[0]]-CHI.sent[y[0]])-(CHI.recv[x[0]]-CHI.sent[x[0]]));
-  const ps=S.layout.pagesize||50,pages=Math.max(1,Math.ceil(rows.length/ps));if(NG.page>pages)NG.page=pages;if(NG.page<1)NG.page=1;
+  const ps=pageSize("ng"),pages=Math.max(1,Math.ceil(rows.length/ps));if(NG.page>pages)NG.page=pages;if(NG.page<1)NG.page=1;
   const off=(NG.page-1)*ps,top=rows.slice(off,off+ps),pg=pagerHtml("ng",NG.page,pages,ps,rows.length);
   const trs=top.map(([ai,a],i)=>{const bal=(CHI.recv[ai]-CHI.sent[ai])/b8;
     return`<tr><td class="n">${off+i+1}</td><td class="stk2"><small>${addrLink(A[ai])}</small></td><td class="n">${esc(nf(bal))}</td>${ws.map((w,j)=>{const v=a[j]/b8;
