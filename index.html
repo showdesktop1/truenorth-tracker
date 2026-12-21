@@ -198,7 +198,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v233</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v234</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><button type="button" id="nuresetbtn" hidden title="Throw away what this view saved and start again from what is published">Reset To Published</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -3388,17 +3388,17 @@ function aaSortList(list){const sl=msList(S.layout.aasort);
     return x.localeCompare(y)});
   return list}
 function aaTbl(rows,i0,o){
-  const sl=msList(S.layout.aasort),base=explorerBase(),HZ=S.layout.aahz||{},AF=S.layout.aaf||{},GM=gcMap();
+  const sl=msList(S.layout.aasort),base=explorerBase(),HZ=o.hz||S.layout.aahz||{},AF=o.af||S.layout.aaf||{},GM=gcMap();
   const th=(k,l,cls,tip)=>`<th class="${cls}" data-aasort="${k}" style="cursor:pointer" title="${esc(tip)} Click to sort.">${l}${msArrow(sl,k,k==="a")}</th>`;
   const dv=(a,k,f)=>{const v=aaGet(a,k);return v===undefined?(AAD[a]&&AAD[a].err?'<span class="bad" title="'+esc(AAD[a].err)+'">!</span>':"\u2026"):esc(f(v))};
   const tcell=(a,k,idk)=>{const v=aaGet(a,k);if(v===undefined)return`<td>${AAD[a]&&(AAD[a].err||AAD[a].ok)?"\u2013":"\u2026"}</td>`;return`<td>${AAD[a]&&AAD[a][idk]&&AAD[a][k==="first"?"first":"last"]===v?xlink(base+"/tx/"+AAD[a][idk],fmtTsS(v)):esc(fmtTsS(v))}</td>`};
   const body=rows.map((a,i)=>`<tr${tint(GM[a])}>${o.sel?`<td><input type="checkbox" data-aasel="${esc(a)}" aria-label="Select this address" style="width:auto"${AA.sel.has(a)?" checked":""}></td>`:""}<td class="n">${fmt(i0+i+1,0)}</td><td><small>${addrLink(a,o.totals?{nogroup:1}:undefined)}</small></td><td class="n">${dv(a,"bal",nf)}</td><td class="n">${dv(a,"recv",nf)}</td><td class="n">${dv(a,"sent",nf)}</td><td class="n">${dv(a,"tx",I0)}</td><td class="n">${aaBlocks(a)===undefined?"\u2026":fmt(aaBlocks(a),0)}</td>${tcell(a,"first","fx")}${tcell(a,"last","lx")}</tr>`).join("");
-  const tot=o.totals&&rows.length?(()=>{
-    const sm=(k,f)=>{let t=0,miss=false;rows.forEach(a=>{const v=aaGet(a,k);if(typeof v==="number")t+=v;else miss=true});return`<td class="n"><b>${esc(f(t))}</b>${miss?" \u2026":""}</td>`};
-    const fl=rows.map(a=>aaGet(a,"first")).filter(x=>typeof x==="number"),ll=rows.map(a=>aaGet(a,"last")).filter(x=>typeof x==="number");
-    return`<tr style="font-weight:600"><td></td><td>Total (${fmt(rows.length,0)})</td>${sm("bal",v=>nf(r8(v)))}${sm("recv",v=>nf(r8(v)))}${sm("sent",v=>nf(r8(v)))}${sm("tx",v=>fmt(v,0))}${sm("blocks",v=>fmt(v,0))}<td>${fl.length?esc(fmtTsS(Math.min(...fl))):"\u2013"}</td><td>${ll.length?esc(fmtTsS(Math.max(...ll))):"\u2013"}</td></tr>`})():"";
-  const nb=(k,b,ph)=>`<input type="number" step="any" data-aaf="${k}:${b}" placeholder="${ph}" aria-label="${ph}imum" value="${AF[k]&&AF[k][b]!=null?AF[k][b]:""}" style="width:74px;padding:2px 4px">`;
-  const fr=o.filters?`<tr>${o.sel?"<th></th>":""}${["","","bal","recv","sent","tx","blocks","",""].map(k=>`<th class="n">${k?`<label style="flex-direction:row;gap:4px;align-items:center;margin:0;white-space:nowrap"><input type="checkbox" data-aahz="${k}" style="width:auto"${HZ[k]?" checked":""}> Hide Zero</label><div style="display:flex;gap:4px;margin-top:4px">${nb(k,"min","Min")}${nb(k,"max","Max")}</div>`:""}</th>`).join("")}</tr>`:"";
+  const TR=o.tot||rows,tot=o.totals&&TR.length?(()=>{
+    const sm=(k,f)=>{let t=0,miss=false;TR.forEach(a=>{const v=aaGet(a,k);if(typeof v==="number")t+=v;else miss=true});return`<td class="n"><b>${esc(f(t))}</b>${miss?" \u2026":""}</td>`};
+    const fl=TR.map(a=>aaGet(a,"first")).filter(x=>typeof x==="number"),ll=TR.map(a=>aaGet(a,"last")).filter(x=>typeof x==="number");
+    return`<tr style="font-weight:600"><td></td><td>Total (${fmt(TR.length,0)})</td>${sm("bal",v=>nf(r8(v)))}${sm("recv",v=>nf(r8(v)))}${sm("sent",v=>nf(r8(v)))}${sm("tx",v=>fmt(v,0))}${sm("blocks",v=>fmt(v,0))}<td>${fl.length?esc(fmtTsS(Math.min(...fl))):"\u2013"}</td><td>${ll.length?esc(fmtTsS(Math.max(...ll))):"\u2013"}</td></tr>`})():"";
+  const nb=(k,b,ph)=>`<input type="number" step="any" ${o.gid?`data-agaf="${esc(o.gid)}|${k}:${b}"`:`data-aaf="${k}:${b}"`} placeholder="${ph}" aria-label="${ph}imum" value="${AF[k]&&AF[k][b]!=null?AF[k][b]:""}" style="width:74px;padding:2px 4px">`;
+  const fr=o.filters?`<tr>${o.sel?"<th></th>":""}${["","","bal","recv","sent","tx","blocks","",""].map(k=>`<th class="n">${k?`<label style="flex-direction:row;gap:4px;align-items:center;margin:0;white-space:nowrap"><input type="checkbox" ${o.gid?`data-aghz="${esc(o.gid)}|${k}"`:`data-aahz="${k}"`} style="width:auto"${HZ[k]?" checked":""}> Hide Zero</label><div style="display:flex;gap:4px;margin-top:4px">${nb(k,"min","Min")}${nb(k,"max","Max")}</div>`:""}</th>`).join("")}</tr>`:"";
   return `<table class="dense"><thead><tr>${o.sel?`<th><input type="checkbox" data-aasall aria-label="Select all addresses on this page" style="width:auto"${rows.length&&rows.every(a=>AA.sel.has(a))?" checked":""}></th>`:""}<th class="n">#</th>${th("a","Address","","Sorts by nickname first when an address has one, then by address.")}${th("bal","Balance","n","Current balance of the address.")}${th("recv","Total Received","n","Total ever received by the address.")}${th("sent","Total Sent","n","Total ever sent from the address.")}${th("tx","Transactions","n","Number of transactions of the address.")}${th("blocks","Blocks Mined","n","Blocks found under this address, plus a pool\'s blocks for the pool\'s main address.")}${th("first","First Active","","Time of the first transaction.")}${th("last","Last Active","","Time of the latest transaction.")}</tr>${fr}</thead><tbody>${tot}${body||'<tr><td colspan="${o.sel?10:9}" class="empty">No addresses.</td></tr>'}</tbody></table>`}
 function aaRender(){
   const el=$("aabody");if(!el)return;aaPersist();
@@ -3502,12 +3502,18 @@ $("aabody").addEventListener("click",e=>{const t=e.target.closest("[data-aasort]
   enhance();
 })();
 /* ---- Address groups ---- */
+const AGF={pg:{},force:false};
 function renderAG(){
   const el=$("aglist");if(!el)return;try{aaSelBar()}catch(e){}
   const need=[...new Set(S.agroups.flatMap(g=>g.addrs))].filter(a=>(!AAD[a]||AAD[a].lite||Date.now()-(AAD[a].at||0)>300000)&&!AA.req.has(a));
   if(need.length){need.forEach(a=>AA.req.add(a));runPool(need,4,a=>aaLoad(a,true)).then(()=>{need.forEach(a=>AA.req.delete(a));try{renderAG()}catch(e){}})}
+  const ae=document.activeElement;if(!AGF.force&&ae&&ae.matches&&ae.matches("[data-agaf]")&&el.contains(ae))return;AGF.force=false;
   el.innerHTML=S.agroups.length?S.agroups.map(g=>{const open=!g.c,n=g.addrs.length,id=esc(g.id);
-    return `<div class="card"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="ud"><button class="ghost" data-agm="${id}:-1" aria-label="Move up">\u25b2</button><button class="ghost" data-agm="${id}:1" aria-label="Move down">\u25bc</button></span><button class="ghost" data-agc="${id}" aria-label="Show or hide this group">${open?"\u25be":"\u25b8"}</button><button class="x" data-agd="${id}" aria-label="Delete group">\u2715</button><b${g.note?` class="tipt" tabindex="0" data-tip="${esc(g.note)}"`:""}>${esc(g.name||"Group")}</b><small>${n} address${n===1?"":"es"}</small></div>${open?`${g.x?`<div class="rt" style="margin-top:8px">${rtHtml(g.x)}</div>`:""}${n?`<div class="scroll" style="margin-top:8px">${aaTbl(aaSortList(g.addrs.slice()),0,{totals:true})}</div>`:'<p class="empty">No addresses yet. Click an address and choose this group.</p>'}`:""}</div>`}).join(""):'<p class="empty">No groups yet. Click any address and choose New Group at the bottom of its pop-up.</p>'}
+    const hz=g.hz||{},af=g.af||{},act=["bal","recv","sent","tx","blocks"].filter(k=>hz[k]||(af[k]&&(af[k].min!=null||af[k].max!=null)));
+    let gl=g.addrs.slice();if(act.length)gl=gl.filter(a=>{for(const k of act){const v=aaVal(a,k);if(v===undefined)continue;if(hz[k]&&Math.round(v*1e8)===0)return false;const f=af[k]||{};if(f.min!=null&&v<f.min)return false;if(f.max!=null&&v>f.max)return false}return true});
+    aaSortList(gl);const ps=pageSize("ag|"+g.id),pages=Math.max(1,Math.ceil(gl.length/ps)),pgn=Math.min(Math.max(1,AGF.pg[g.id]||1),pages);AGF.pg[g.id]=pgn;
+    const pgr=pagerHtml("ag|"+g.id,pgn,pages,ps,gl.length),rowsP=gl.slice((pgn-1)*ps,pgn*ps);
+    return `<div class="card"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="ud"><button class="ghost" data-agm="${id}:-1" aria-label="Move up">\u25b2</button><button class="ghost" data-agm="${id}:1" aria-label="Move down">\u25bc</button></span><button class="ghost" data-agc="${id}" aria-label="Show or hide this group">${open?"\u25be":"\u25b8"}</button><button class="x" data-agd="${id}" aria-label="Delete group">\u2715</button><b${g.note?` class="tipt" tabindex="0" data-tip="${esc(g.note)}"`:""}>${esc(g.name||"Group")}</b><small>${act.length?fmt(gl.length,0)+" of ":""}${n} address${n===1?"":"es"}</small>${open&&n?`<button class="ghost" type="button" data-agrst="${id}" title="Clear the Hide Zero ticks and the Min and Max boxes of this group">Reset</button>`:""}</div>${open?`${g.x?`<div class="rt" style="margin-top:8px">${rtHtml(g.x)}</div>`:""}${n?`<div class="scroll" style="margin-top:8px">${pgr}${aaTbl(rowsP,(pgn-1)*ps,{totals:true,filters:true,gid:g.id,hz,af,tot:gl})}${pgr}</div>`:'<p class="empty">No addresses yet. Click an address and choose this group.</p>'}`:""}</div>`}).join(""):'<p class="empty">No groups yet. Click any address and choose New Group at the bottom of its pop-up.</p>'}
 $("agpanel").addEventListener("click",async e=>{
   const st=e.target.closest("[data-aasort]");if(st){S.layout.aasort=msNext(S.layout.aasort,st.dataset.aasort);save();aaRender();renderAG();return}
   const t=e.target.closest("button");if(!t)return;const D=t.dataset,L=S.agroups,f=id=>L.find(g=>String(g.id)===id);
@@ -3515,8 +3521,14 @@ $("agpanel").addEventListener("click",async e=>{
   else if(D.agc){const g=f(D.agc);if(g)g.c=!g.c}
   else if(D.agd){const g=f(D.agd);if(!g||!await ask("Delete the group "+(g.name||"")+"? Its addresses stay in the tracker."))return;S.agroups=L.filter(x=>x!==g)}
   else if(D.agr){const[id,a]=D.agr.split("|"),g=f(id);if(g)g.addrs=g.addrs.filter(x=>x!==a)}
+  else if(D.agrst){const g=f(D.agrst);if(g){g.hz={};g.af={};AGF.pg[g.id]=1}}
   else return;
   save();renderAG()});
+$("agpanel").addEventListener("change",e=>{const c=e.target.closest("[data-aghz]"),x=e.target.closest("[data-agaf]");if(!c&&!x)return;
+  const raw=(c||x).dataset[c?"aghz":"agaf"],i=raw.indexOf("|"),id=raw.slice(0,i),rest=raw.slice(i+1),g=S.agroups.find(y=>String(y.id)===id);if(!g)return;
+  if(c){g.hz=g.hz||{};g.hz[rest]=c.checked}
+  else{const[k,b]=rest.split(":");g.af=g.af||{};const o=g.af[k]=g.af[k]||{};o[b]=x.value===""||isNaN(Number(x.value))?null:Number(x.value)}
+  AGF.pg[g.id]=1;AGF.force=true;save();renderAG()});
 $("agform").onsubmit=e=>{e.preventDefault();const v=$("agname").value.trim();if(!v)return;S.agroups.push({id:String(uid()),name:v,note:"",x:"",addrs:[],c:false});$("agname").value="";save();renderAG()};
 /* pop-up with the same details */
 function aiClose(){const p=$("aipop");if(p)p.remove()}
@@ -3804,7 +3816,7 @@ document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest
 function pagerHtml(k,page,pages,ps,total){
   const b=(a,t,dis)=>`<button class="ghost" type="button" data-pg="${a}" data-pk="${k}"${dis?" disabled":""}>${t}</button>`;
   return `<div class="pager" data-cur="${page}" data-max="${pages}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0">${b("first","\u00ab First",page<=1)}${b("prev","\u2039 Prev",page<=1)}<span style="display:inline-flex;align-items:center;gap:6px">Page <input type="number" min="1" max="${pages}" value="${page}" data-pgin="${k}" style="width:76px" aria-label="Go to page"> of ${fmt(pages,0)}</span>${b("go","Go",false)}${b("next","Next \u203a",page>=pages)}${b("last","Last \u00bb",page>=pages)}<label style="display:inline-flex;align-items:center;gap:6px;margin:0">Per page <select data-pgsize="${k}" style="width:auto">${[10,25,50,100].map(n=>`<option value="${n}"${n===ps?" selected":""}>${n}</option>`).join("")}</select></label><small>${fmt(total,0)} total</small></div>`}
-function pgGo(k,p){if(k==="blocks")blGoto(p);else if(k==="lk"){LK.pg=p;lkRender()}else if(k==="lkm"){LK.mpg=p;lkRender()}else if(k==="ng"){NG.page=p;ngRender()}else if(k==="nt"){NET.page=p;netRender()}else if(k==="aa"){AA.page=p;aaRender()}else if(k==="arb"){AR.bpg=p;arRender()}else if(k==="arp"){AR.ppg=p;arRender()}else if(k.startsWith("fd|")){const n=k.slice(3);(FND[n]||(FND[n]={k:"",d:0,pg:1})).pg=p;fundRefresh(n)}else if(k==="ipb"){IPT.bpg=p;ipRender()}else if(k==="ipp"){IPT.ppg=p;ipRender()}else if(k.startsWith("pt|")){PTPG[k.slice(3)]=p;renderPoolsTab()}else txGo(p)}
+function pgGo(k,p){if(k==="blocks")blGoto(p);else if(k==="lk"){LK.pg=p;lkRender()}else if(k==="lkm"){LK.mpg=p;lkRender()}else if(k==="ng"){NG.page=p;ngRender()}else if(k==="nt"){NET.page=p;netRender()}else if(k==="aa"){AA.page=p;aaRender()}else if(k==="arb"){AR.bpg=p;arRender()}else if(k==="arp"){AR.ppg=p;arRender()}else if(k.startsWith("fd|")){const n=k.slice(3);(FND[n]||(FND[n]={k:"",d:0,pg:1})).pg=p;fundRefresh(n)}else if(k.startsWith("ag|")){AGF.pg[k.slice(3)]=p;AGF.force=true;renderAG()}else if(k==="ipb"){IPT.bpg=p;ipRender()}else if(k==="ipp"){IPT.ppg=p;ipRender()}else if(k.startsWith("pt|")){PTPG[k.slice(3)]=p;renderPoolsTab()}else txGo(p)}
 document.addEventListener("click",e=>{
   const b=e.target.closest&&e.target.closest("[data-pg]");if(!b||b.disabled)return;
   const box=b.closest(".pager"),cur=Number(box.dataset.cur)||1,max=Number(box.dataset.max)||1,inp=box.querySelector("[data-pgin]");
@@ -3822,7 +3834,7 @@ document.addEventListener("change",e=>{
   else if(k==="txs"){TX.page=1;if(TX.loaded)txRender()}
   else if(k==="aa"){AA.page=1;if($("aabody")&&$("aabody").innerHTML)aaRender()}
   else if(k==="arb"){AR.bpg=1;arRender()}else if(k==="arp"){AR.ppg=1;arRender()}
-  else if(k.startsWith("fd|")){const n=k.slice(3);(FND[n]||(FND[n]={k:"",d:0,pg:1})).pg=1;fundRefresh(n)}else if(k==="ipb"){IPT.bpg=1;try{ipRender()}catch(e){}}else if(k==="ipp"){IPT.ppg=1;try{ipRender()}catch(e){}}
+  else if(k.startsWith("fd|")){const n=k.slice(3);(FND[n]||(FND[n]={k:"",d:0,pg:1})).pg=1;fundRefresh(n)}else if(k.startsWith("ag|")){AGF.pg[k.slice(3)]=1;AGF.force=true;renderAG()}else if(k==="ipb"){IPT.bpg=1;try{ipRender()}catch(e){}}else if(k==="ipp"){IPT.ppg=1;try{ipRender()}catch(e){}}
   else if(k==="lk"){LK.pg=1;lkRender()}else if(k==="lkm"){LK.mpg=1;lkRender()}else if(k==="ng"){NG.page=1;ngRender()}else if(k==="nt"){NET.page=1;netRender()}});
 
 /* ---- Transactions ---- */
