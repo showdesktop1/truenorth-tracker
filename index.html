@@ -198,7 +198,7 @@ dialog .row button{flex:1}
 </head>
 <body>
 <div id="topbar"><header>
-  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v228</small></h1>
+  <h1>TrueNorth Mining Tracker <small id="appver" class="ver" title="Page version: goes up with every change that is published" style="font-size:.5em;font-weight:400;color:var(--muted);white-space:nowrap">v229</small></h1>
   <p>A private view of your addresses and pools with links and notes. <span id="savewhere">Saved only in this browser.</span> <span id="savestate"></span></p>
   <button type="button" id="themebtn" aria-pressed="false">Dark Mode: Off</button><button type="button" id="newuserbtn" aria-pressed="false" hidden>New User View: Off</button><button type="button" id="unlockbtn" aria-pressed="false" hidden>Unlock Everything: Off</button><button type="button" id="pubAllBtn" hidden>Publish Everything</button><button type="button" id="nuresetbtn" hidden title="Throw away what this view saved and start again from what is published">Reset To Published</button><small id="pubAllMsg"></small><span id="acct" hidden><button type="button" class="acctbtn" id="signin">Sign In with Google</button><span id="acctinfo" hidden><span id="acctmail"></span><button type="button" class="acctbtn" id="signout">Sign Out</button></span></span>
 </header>
@@ -312,6 +312,7 @@ dialog .row button{flex:1}
       <form id="ippform" class="row" style="gap:10px;align-items:flex-end"><label style="flex:1;min-width:260px">Search<input id="ippq" placeholder="Address, Block Height, or Transaction ID" autocomplete="off"></label><button class="btn" type="submit">Search</button><button class="ghost" type="button" id="ippclr">Latest Payments</button></form>
       <div id="ippbody"></div>
     </div>
+    <div id="ipsub-funding" hidden><div id="ipfbody"></div></div>
     <p><small>Blocks and payments here come only from ironpoolmining.com, kept as our own copy that is topped up every few minutes and checked against the pool site's full history once a week.</small></p>
     <div id="ipchk" class="calstat"></div>
   </div>
@@ -2779,7 +2780,7 @@ function ipAgg(){const o={};Object.entries(IPC.m).forEach(([h,outs])=>{if(!Array
 /* The miners of every pool, worked out from the shared chain data so everyone sees the same list.
    A miner is an address the pool paid: from the pool's main address (the older share payouts) or straight in a block reward (the newer block system).
    Left out: the pool's own addresses, addresses that only fund the pool or take its change, and the pool's fee wallet (the address that takes the same small cut of every block reward). */
-const PM={key:"",m:new Map()};
+const PM={key:"",m:new Map(),fc:new Map()};
 function pmPoolOf(tag){
   const t=String(tag||"").toLowerCase();if(!t)return"";
   for(const p of S.p2pPools||[]){if([p.name,p.tag,...(p.aliases||[])].some(x=>x&&t.includes(String(x).toLowerCase())))return p.name}
@@ -2800,7 +2801,7 @@ function pmBuild(){
     // the fee wallet: an address that takes the same share of the reward in at least half of the pool's blocks
     const cnt={};bl.forEach(b=>{if(b.outs.length<2)return;b.outs.forEach(([a,v])=>{const k=a+"|"+Math.round(v/b.tot*1000);cnt[k]=(cnt[k]||0)+1})});
     Object.entries(cnt).forEach(([k,c])=>{if(c>=Math.max(5,bl.length*0.5))skip.add(k.slice(0,k.indexOf("|")))});
-    if(P&&P.addr){const r=analyzePool(CH,P.addr);r.fee.forEach(a=>skip.add(a));
+    if(P&&P.addr){const r=analyzePool(CH,P.addr);r.fee.forEach(a=>skip.add(a));PM.fc.set(name,r.fee);
       Object.entries(r.A).forEach(([a,x])=>{if(skip.has(a))return;rows.set(a,{a,n:x.n,total:x.total,first:x.first*1000,last:x.last*1000,tx:x.tx,ftx:x.ftx})})}
     bl.forEach(b=>{if(!(P&&P.addr)&&b.outs.length<2)return;b.outs.forEach(([a,v])=>{if(skip.has(a))return;const o=rows.get(a);const tm=b.t*1000,val=v/1e8;
       if(!o){rows.set(a,{a,n:1,total:r8(val),first:tm,last:tm,tx:b.id,ftx:b.id});return}
@@ -3141,7 +3142,7 @@ function arRender(){
     return `<tr><td class="n">${r.h?xlink(base+"/block-height/"+r.h,fmt(r.h,0)):"–"}</td><td>${esc(fmtTsS(r.t*1000))}</td><td><small>${xlink(base+"/tx/"+r.id,r.id.length>12?r.id.slice(0,12)+"…":r.id)}</small></td><td style="text-align:center">${fmt(r.r.length,0)}</td><td class="n">${fmt(tot,2)}</td><td>${arPaidTo(r.r,r.id,q)}</td></tr>`}).join("")}</tbody></table></div>${pgr}`:'<p class="empty">No payments match.</p>'}
 /* ---- Testing: every pool in one section, a button for each ---- */
 const TS={sel:"",sub:"info",subs:{}};
-const tsSubs=k=>k==="IronPool"||k==="AriaPool"||k==="Polarka"||k==="Miners Haven"||k==="Miners Haven Solo"?ipOrder():k==="NorthP2Pool"?ipOrder().filter(x=>x!=="pays"):ipOrder().filter(x=>x==="info"||x==="pool");
+const tsSubs=k=>k==="IronPool"||k==="AriaPool"||k==="Polarka"||k==="Miners Haven"||k==="Miners Haven Solo"?(k==="IronPool"?ipOrder():ipOrder().filter(x=>x!=="funding")):k==="NorthP2Pool"?ipOrder().filter(x=>x!=="pays"&&x!=="funding"):ipOrder().filter(x=>x==="info"||x==="pool");
 const mhSolo=()=>{try{return PSTAT.minershaven.solo||null}catch(e){return null}};
 const tsKeys=()=>{const ks=ptPools().map(P=>mnPoolName(P.name));const o=(S.layout.tsorder||[]).filter(k=>ks.includes(k)),r=o.slice();ks.forEach(k=>{if(!r.includes(k))r.push(k)});return r};
 const tsHolds=()=>{const pn=$("ironpanel");return!!(pn&&pn.parentElement&&pn.parentElement.id==="tscontent")};
@@ -3189,11 +3190,11 @@ $("tspanel").addEventListener("click",e=>{
   const ss=e.target.closest("[data-tssub]");if(ss){IPT.reset=true;TS.want=null;TS.sub=ss.dataset.tssub;tsRender();return}
   const ms=e.target.closest("[data-tsmvs]");if(ms){const[k,d]=ms.dataset.tsmvs.split(":"),vis=tsSubs(TS.sel);if(ipMove(k,Number(d),vis))tsRender();return}
   const mv=e.target.closest("[data-tsmv]");if(mv){const[k,d]=mv.dataset.tsmv.split(/:(?=-?1$)/),o=tsKeys(),i=o.indexOf(k),j=i+Number(d);if(i<0||j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.layout.tsorder=o;save();tsRender()}});
-const IPT={bs:{k:"",d:0},ps:{k:"",d:0},xall:false,exp:new Set(),tog:new Map(),qo:true,sub:"pool",B:null,P:null,V:null,bq:"",bst:"",bpg:1,pq:"",ppg:1,err:"",busy:false};
+const IPT={bs:{k:"",d:0},ps:{k:"",d:0},fs:{k:"",d:0},fpg:1,xall:false,exp:new Set(),tog:new Map(),qo:true,sub:"pool",B:null,P:null,V:null,bq:"",bst:"",bpg:1,pq:"",ppg:1,err:"",busy:false};
 /* remember which buttons were last chosen (this device only), so a refresh or a visit to another tab comes back to the same place */
 const UIK="truenorth-ui-v1";
 function uiSave(){try{localStorage.setItem(UIK,JSON.stringify({ts:TS.sel,tb:TS.sub,ip:IPT.sub,subs:TS.subs,sub:SUBSEL}))}catch(e){}}
-try{const u=JSON.parse(localStorage.getItem(UIK)||"null");if(u){if(typeof u.ts==="string"&&typeof u.tb==="string")TS.want={s:u.ts,b:u.tb};if(u.subs&&typeof u.subs==="object")TS.subs=u.subs;if(u.sub&&typeof u.sub==="object")Object.assign(SUBSEL,u.sub);if(["pool","blocks","pays"].includes(u.ip))IPT.sub=u.ip}}catch(e){}
+try{const u=JSON.parse(localStorage.getItem(UIK)||"null");if(u){if(typeof u.ts==="string"&&typeof u.tb==="string")TS.want={s:u.ts,b:u.tb};if(u.subs&&typeof u.subs==="object")TS.subs=u.subs;if(u.sub&&typeof u.sub==="object")Object.assign(SUBSEL,u.sub);if(["pool","blocks","pays","funding"].includes(u.ip))IPT.sub=u.ip}}catch(e){}
 const IPRES=["Accepted","Pending","Orphaned","Stale"];
 async function ipLoad(){
   if(IPT.busy||(IPT.B&&IPT.P))return;IPT.busy=true;
@@ -3235,8 +3236,24 @@ function ipRender(){
     rows.sort(ipCmp(IPT.ps,(k,r)=>k==="h"?ipTxH(r.id,r.t):r.t,(x,y)=>y.t-x.t));
     const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,IPT.ppg),pages),list=rows.slice((pg-1)*ps,pg*ps),pgr=pagerHtml("ipp",pg,pages,ps,rows.length);
     $("ippbody").innerHTML=rows.length?pgr+`<div class="scroll"><table class="dense"><thead><tr>${ipTh("ps","h","Height","n")}${ipTh("ps","t","Time","")}<th>Transaction</th><th style="text-align:center">Paid (#)</th><th class="n">Total</th><th>Paid To ${xBtn("ip",IPT.xall,"ipxall")}</th></tr></thead><tbody>${list.map(r=>{const tot=r.r.reduce((t,x)=>t+x[1],0),rs=q?r.r.slice().sort((x,y)=>(y[0].toLowerCase().includes(q)?1:0)-(x[0].toLowerCase().includes(q)?1:0)):r.r,ln=x=>`<small>${addrLink(x[0])}</small> <small>${esc(nf(x[1]))}</small>`,multi=rs.length>1,open=IPT.tog.has(r.id)?IPT.tog.get(r.id):IPT.xall;const bp=ipPayH(r.id,r.t),bh=bp.h;return `<tr${open&&multi?' class="exp"':""}><td class="n">${bh?xlink(base+"/block-height/"+bh,(bp.est?"~":"")+fmt(bh,0)):"\u2013"}</td><td>${esc(fmtTsS(r.t*1000))}</td><td><small>${xlink(base+"/tx/"+r.id,r.id.slice(0,16)+"\u2026")}</small></td><td style="text-align:center">${fmt(r.r.length,0)}</td><td class="n">${esc(nf(tot))}</td><td>${multi?`<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px"><div>${open?rs.map(ln).join("<br>"):`<small>${fmt(rs.length,0)} addresses total</small>`}</div><button class="ghost" data-ipx="${esc(r.id)}" style="padding:0 8px;min-height:0;height:auto;line-height:1.3" aria-label="Show or hide the addresses">${open?"\u25be":"\u25b8"}</button></div>`:ln(rs[0])}</td></tr>`}).join("")}</tbody></table></div>${pgr}`:'<p class="empty">No payments found.</p>'}
+  if(IPT.sub==="funding")ipFundRender();
   if(IPT.sub==="pool")renderPoolsInto($("ipptpanels"),true)}
-const IPLBL={info:"Info",pool:"Miners",blocks:"Blocks",pays:"Payments"};
+/* The addresses that only fund IronPool's main address or take its change. They are not miners, so the Miners list leaves them out. */
+function ipFundRows(){
+  const P=(S.pools||[]).find(p=>isIronPool(p));if(!P||!CH||!CHI)return null;pmBuild();
+  const set=PM.fc.get(P.name)||new Set(),out=[];
+  set.forEach(a=>{const i=CHI.aidx.get(a);if(i===undefined)return;const l=CHI.atx[i]||[];let f,t;l.forEach(p=>{const x=CH.txs[p][1]*1000;if(f===undefined||x<f)f=x;if(t===undefined||x>t)t=x});
+    out.push({a,bal:(CHI.recv[i]-CHI.sent[i])/1e8,recv:CHI.recv[i]/1e8,sent:CHI.sent[i]/1e8,n:l.length,first:f,last:t})});
+  return out}
+function ipFundRender(){
+  const el=$("ipfbody");if(!el)return;
+  if(!CH||!CHI){el.innerHTML='<p class="empty">Loading the chain data…</p>';chainReady.then(()=>{if(IPT.sub==="funding")ipFundRender()});return}
+  const rows=ipFundRows();if(!rows){el.innerHTML='<p class="empty">No IronPool main address is set.</p>';return}
+  const ps=pageSize("ipf"),so=IPT.fs;
+  rows.sort(ipCmp(so,(k,r)=>k==="a"?0:(r[k]===undefined?-Infinity:r[k]),(x,y)=>(y.last||0)-(x.last||0)||x.a.localeCompare(y.a)));
+  const pages=Math.max(1,Math.ceil(rows.length/ps)),pg=Math.min(Math.max(1,IPT.fpg),pages),list=rows.slice((pg-1)*ps,pg*ps),pgr=pagerHtml("ipf",pg,pages,ps,rows.length),nn=v=>esc(nf(v)),tt=v=>typeof v==="number"?esc(fmtTsS(v)):"\u2013";
+  el.innerHTML=`<p><small>Addresses that put coins into IronPool's main address to pay miners, and addresses that took its change. They are not miners, so they are not in the Miners list.</small></p>`+(rows.length?pgr+`<div class="scroll"><table class="dense"><thead><tr>${ipTh("fs","a","Address","")}${ipTh("fs","bal","Balance","n")}${ipTh("fs","recv","Total Received","n")}${ipTh("fs","sent","Total Sent","n")}${ipTh("fs","n","Transactions","n")}${ipTh("fs","first","First Active","")}${ipTh("fs","last","Last Active","")}</tr></thead><tbody>${list.map(r=>`<tr><td><small>${addrLink(r.a)}</small></td><td class="n">${nn(r.bal)}</td><td class="n">${nn(r.recv)}</td><td class="n">${nn(r.sent)}</td><td class="n">${fmt(r.n,0)}</td><td>${tt(r.first)}</td><td>${tt(r.last)}</td></tr>`).join("")}</tbody></table></div>`+pgr:'<p class="empty">No funding or change addresses found.</p>')}
+const IPLBL={info:"Info",pool:"Miners",blocks:"Blocks",pays:"Payments",funding:"Funding & Change"};
 const ipOrder=()=>{const o=(S.layout.ipsorder||[]).filter((k,i,a)=>IPLBL[k]&&a.indexOf(k)===i),r=o.slice();if(!r.includes("info"))r.unshift("info");Object.keys(IPLBL).forEach(k=>{if(!r.includes(k))r.push(k)});return r};
 const ipSubKeys=()=>ipOrder().filter(k=>k!=="info");
 function ipMove(k,d,vis){const o=ipOrder(),i=vis.indexOf(k),n=vis[i+d];if(i<0||!n)return false;const a=o.indexOf(k),b=o.indexOf(n);[o[a],o[b]]=[o[b],o[a]];S.layout.ipsorder=o;save();return true}
@@ -3244,7 +3261,7 @@ function ipBtns(){const el=$("ipbtns");if(!el)return;el.style.display=tsHolds()?
 function ipSub(k){const ts=tsHolds();if(k==="info"&&!ts)k="pool";if(IPT.reset){IPT.reset=false;if(k==="pays"){IPT.xall=false;IPT.tog.clear();IPT.qo=false}} // opening Payments from its button starts with every line collapsed
   IPT.sub=k;
   if(ts&&TS.sel==="IronPool"){TS.sub=k;TS.subs.IronPool=k;document.querySelectorAll("#tssubs [data-tssub]").forEach(b=>{b.className=b.dataset.tssub===k?"btn":"ghost"})} // links inside the pool (a miner's blocks or payments) keep the top buttons in step
-  uiSave();["pool","blocks","pays"].forEach(x=>{$("ipsub-"+x).hidden=x!==k});$("iphead").hidden=ts&&k!=="info";ipBtns();ipLoad();ipRender()}
+  uiSave();["pool","blocks","pays","funding"].forEach(x=>{$("ipsub-"+x).hidden=x!==k});$("iphead").hidden=ts&&k!=="info";ipBtns();ipLoad();ipRender()}
 function ipShow(){ipSub(IPT.sub)}
 function ipGo(v){const i=v.indexOf("|"),k=v.slice(0,i),a=v.slice(i+1);if(k==="blocks"){IPT.bq=a;IPT.bst="0";IPT.bpg=1;IPT.bs={k:"",d:0};$("ipbq").value=a;$("ipbst").value="0";ipSub("blocks")}else{IPT.pq=a;IPT.ppg=1;IPT.qo=true;IPT.tog.clear();$("ippq").value=a;ipSub("pays")}}
 $("ipbform").onsubmit=e=>{e.preventDefault();IPT.bq=$("ipbq").value;IPT.bst=$("ipbst").value;IPT.bpg=1;ipRender()};
@@ -3773,7 +3790,7 @@ document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest
 function pagerHtml(k,page,pages,ps,total){
   const b=(a,t,dis)=>`<button class="ghost" type="button" data-pg="${a}" data-pk="${k}"${dis?" disabled":""}>${t}</button>`;
   return `<div class="pager" data-cur="${page}" data-max="${pages}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0">${b("first","\u00ab First",page<=1)}${b("prev","\u2039 Prev",page<=1)}<span style="display:inline-flex;align-items:center;gap:6px">Page <input type="number" min="1" max="${pages}" value="${page}" data-pgin="${k}" style="width:76px" aria-label="Go to page"> of ${fmt(pages,0)}</span>${b("go","Go",false)}${b("next","Next \u203a",page>=pages)}${b("last","Last \u00bb",page>=pages)}<label style="display:inline-flex;align-items:center;gap:6px;margin:0">Per page <select data-pgsize="${k}" style="width:auto">${[10,25,50,100].map(n=>`<option value="${n}"${n===ps?" selected":""}>${n}</option>`).join("")}</select></label><small>${fmt(total,0)} total</small></div>`}
-function pgGo(k,p){if(k==="blocks")blGoto(p);else if(k==="ng"){NG.page=p;ngRender()}else if(k==="nt"){NET.page=p;netRender()}else if(k==="aa"){AA.page=p;aaRender()}else if(k==="arb"){AR.bpg=p;arRender()}else if(k==="arp"){AR.ppg=p;arRender()}else if(k==="ipb"){IPT.bpg=p;ipRender()}else if(k==="ipp"){IPT.ppg=p;ipRender()}else if(k.startsWith("pt|")){PTPG[k.slice(3)]=p;renderPoolsTab()}else txGo(p)}
+function pgGo(k,p){if(k==="blocks")blGoto(p);else if(k==="ng"){NG.page=p;ngRender()}else if(k==="nt"){NET.page=p;netRender()}else if(k==="aa"){AA.page=p;aaRender()}else if(k==="arb"){AR.bpg=p;arRender()}else if(k==="arp"){AR.ppg=p;arRender()}else if(k==="ipf"){IPT.fpg=p;ipRender()}else if(k==="ipb"){IPT.bpg=p;ipRender()}else if(k==="ipp"){IPT.ppg=p;ipRender()}else if(k.startsWith("pt|")){PTPG[k.slice(3)]=p;renderPoolsTab()}else txGo(p)}
 document.addEventListener("click",e=>{
   const b=e.target.closest&&e.target.closest("[data-pg]");if(!b||b.disabled)return;
   const box=b.closest(".pager"),cur=Number(box.dataset.cur)||1,max=Number(box.dataset.max)||1,inp=box.querySelector("[data-pgin]");
@@ -3791,7 +3808,7 @@ document.addEventListener("change",e=>{
   else if(k==="txs"){TX.page=1;if(TX.loaded)txRender()}
   else if(k==="aa"){AA.page=1;if($("aabody")&&$("aabody").innerHTML)aaRender()}
   else if(k==="arb"){AR.bpg=1;arRender()}else if(k==="arp"){AR.ppg=1;arRender()}
-  else if(k==="ipb"){IPT.bpg=1;try{ipRender()}catch(e){}}else if(k==="ipp"){IPT.ppg=1;try{ipRender()}catch(e){}}
+  else if(k==="ipf"){IPT.fpg=1;try{ipRender()}catch(e){}}else if(k==="ipb"){IPT.bpg=1;try{ipRender()}catch(e){}}else if(k==="ipp"){IPT.ppg=1;try{ipRender()}catch(e){}}
   else if(k==="ng"){NG.page=1;ngRender()}else if(k==="nt"){NET.page=1;netRender()}});
 
 /* ---- Transactions ---- */
